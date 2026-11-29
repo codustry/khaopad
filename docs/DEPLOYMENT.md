@@ -118,6 +118,19 @@ Shown in the README but worth repeating:
 
 After first deploy: visit `cms.your-domain.com` → see the "No admin exists yet" banner → `/signup` → bootstrap the first super_admin.
 
+## Media on a shared CDN bucket (optional)
+
+By default media lives at `media/<id>/<file>` in the `MEDIA_BUCKET` R2 bucket and is served through `/api/media/<id>`. Two optional plain vars (`wrangler.toml` `[vars]`) change that for sites that keep media in a shared bucket with a custom domain:
+
+| Var                     | Effect                                                                                                                                            |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MEDIA_KEY_PREFIX`      | Prepended to **new** R2 keys: `${prefix}media/<id>/<file>`. Exactly one `/` separates prefix and `media/`. Default empty = today's keys.          |
+| `MEDIA_PUBLIC_BASE_URL` | Absolute URL of the bucket's custom domain. `/api/media/<id>` 302-redirects to `${MEDIA_PUBLIC_BASE_URL}/${r2Key}`. Trailing slashes are trimmed. |
+
+Example: `MEDIA_PUBLIC_BASE_URL=https://cdn.example.com` + `MEDIA_KEY_PREFIX=website/` serves a new upload at `https://cdn.example.com/website/media/<id>/<file>`.
+
+Both are unset by default and behaviour is then unchanged. Existing media rows keep working: serve and delete always use the `r2_key` stored on the row, never a recomputed key, so changing the prefix later does not orphan old files. `/api/media/<id>` keeps working regardless, so old links never break.
+
 ## Environments (prod/staging/dev)
 
 Cloudflare Workers supports `[env.staging]` / `[env.production]` blocks in `wrangler.toml`, and Khao Pad now ships with both. Each env gets its own D1 database, R2 bucket, and KV namespace — **never share state across envs** or a destructive migration run against staging will wipe prod.

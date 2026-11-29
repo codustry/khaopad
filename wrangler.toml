@@ -74,6 +74,19 @@ PUBLIC_SITE_URL = "https://example.com"
 CMS_SITE_URL = "https://example.com"
 BETTER_AUTH_URL = "https://example.com"
 
+# ─── Media on a shared CDN bucket (optional) ──────────────────
+# Both are unset by default: media is stored at `media/<id>/<file>` and
+# served via /api/media/<id>, exactly as before.
+#
+# MEDIA_PUBLIC_BASE_URL — absolute URL of an R2 bucket custom domain. When
+#   set, a media item's public URL is `${MEDIA_PUBLIC_BASE_URL}/${r2Key}`
+#   and /api/media/<id> 302-redirects there (old links keep working).
+# MEDIA_KEY_PREFIX — prepended to NEW object keys (existing rows keep the
+#   key stored on the row). With both set below, an upload is served at
+#   https://cdn.example.com/website/media/<id>/<file>.
+# MEDIA_PUBLIC_BASE_URL = "https://cdn.example.com"
+# MEDIA_KEY_PREFIX = "website/"
+
 # ─── @khaopad/plugin-careers (optional) ───────────────────────
 # Public job feed for /{locale}/careers, in the Tonbab People
 # (Greenhouse/Lever-shaped) format. Leave UNSET to disable: the careers
