@@ -57,6 +57,14 @@ declare global {
          * KV-backed limiter remains underneath.
          */
         AUTH_RATE_LIMITER?: import("$lib/server/auth/rate-limit-guard").RateLimitBinding;
+        /**
+         * Optional. Absolute base URL of an R2 bucket custom domain
+         * (e.g. https://cdn.example.com). When set, media URLs resolve to
+         * `${MEDIA_PUBLIC_BASE_URL}/${r2Key}` and `/api/media/<id>` 302s there.
+         */
+        MEDIA_PUBLIC_BASE_URL?: string;
+        /** Optional. Prefix for NEW R2 object keys, e.g. "website/". */
+        MEDIA_KEY_PREFIX?: string;
         SUPPORTED_LOCALES: string;
         DEFAULT_LOCALE: string;
         PUBLIC_SITE_URL: string;

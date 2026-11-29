@@ -114,6 +114,10 @@ const bindingsHook: Handle = async ({ event, resolve }) => {
           void pending;
         }
       },
+      {
+        keyPrefix: env!.MEDIA_KEY_PREFIX,
+        cdnBaseUrl: env!.MEDIA_PUBLIC_BASE_URL,
+      },
     );
     event.locals.platformReady = true;
     event.locals.configurationError = null;
