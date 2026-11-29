@@ -1,6 +1,6 @@
 # The Engine↔Theme Contract
 
-**Version: 1.1.0** (`THEME_CONTRACT_VERSION` in `src/lib/theme-contract.ts` — that constant, not this file, is authoritative)
+**Version: 1.2.0** (`THEME_CONTRACT_VERSION` in `src/lib/theme-contract.ts` — that constant, not this file, is authoritative)
 
 Khao Pad splits every install into two layers:
 
@@ -82,6 +82,79 @@ setHomeLoader(async ({ platform, locale }) => {
 ```
 
 (Adjust the `findCached` arguments to your registry's actual signature.)
+
+#### Home SEO overrides — reserved `seoOverrides` key (since 1.2.0)
+
+The engine home `seo` is engine-owned, but a CMS-driven home usually needs its own meta description / OG image. The home loader may return a reserved key `seoOverrides` (`Partial<Pick<PageSeo, "title" | "description" | "image" | "ogType" | "jsonLd">>`). It is stripped from `data.deployment` and merged over the engine seo:
+
+- `title`, `description`, `image`: a non-empty string replaces the engine value; empty / non-string is ignored.
+- `ogType`: one of `website | article | product`.
+- `jsonLd`: **appended** after the engine's WebSite entry.
+- `canonical`, `alternates`, `locale`, `robots` and any other key are ignored — a deployment cannot break hreflang/canonical.
+- A throwing loader yields no overrides (engine seo unchanged). No `seoOverrides`: unchanged.
+
+```ts
+setHomeLoader(async ({ platform, locale }) => {
+  const home = await loadHome(platform!.env, locale);
+  return {
+    home,
+    seoOverrides: { description: home.metaDescription, image: home.ogImage },
+  };
+});
+```
+
+#### Sitemap source — `$lib/server/sitemap-source.ts` (since 1.2.0)
+
+`setSitemapSource(fn)` appends deployment-owned URLs (e.g. `/{locale}/brands/[slug]`) to each per-locale child sitemap `/sitemap-{locale}.xml` (the `/sitemap.xml` index is unchanged).
+
+```ts
+type SitemapSourceEntry = {
+  path: string; // site-relative, starts with "/"
+  lastmod?: string;
+  changefreq?:
+    | "always"
+    | "hourly"
+    | "daily"
+    | "weekly"
+    | "monthly"
+    | "yearly"
+    | "never";
+  priority?: number;
+  alternates?: Partial<Record<Locale, string>>; // locale -> path or absolute URL; emitted as xhtml:link hreflang
+};
+type SitemapSourceContext = {
+  locale: Locale;
+  origin: string;
+  platform: App.Platform | undefined;
+  locals: App.Locals;
+};
+type SitemapSource = (
+  ctx: SitemapSourceContext,
+) => Promise<SitemapSourceEntry[]> | SitemapSourceEntry[];
+```
+
+- Register from `src/lib/deployment/sitemap-source.server.ts` (auto-loaded by `$lib/server/deployment-entry`), server-only like the home loader.
+- Called once per child-sitemap request with that locale. URLs are made absolute from `origin` (honours `PUBLIC_SITE_URL`); the route's existing `Cache-Control` applies.
+- A throwing source (or non-array result) is logged (`[sitemap-source] …`) and contributes nothing; the engine sitemap is still served. Entries with a non-`/` path are dropped.
+- No source registered: output is unchanged.
+
+```ts
+// src/lib/deployment/sitemap-source.server.ts
+import { setSitemapSource } from "$lib/server/sitemap-source";
+
+setSitemapSource(async ({ locale, platform }) => {
+  const brands = await listBrands(platform!.env); // your registry collection
+  return brands.map((b) => ({
+    path: `/${locale}/brands/${b.slug}`,
+    lastmod: b.updatedAt,
+    alternates: { en: `/en/brands/${b.slug}`, th: `/th/brands/${b.slug}` },
+  }));
+});
+```
+
+#### Error page brand (since 1.2.0)
+
+The `(www)` error page `<title>` now uses the operator's `siteName` setting (from layout `siteSettings`), falling back to the Paraglide `site_name` when unset or when layout data is unavailable.
 
 ### 2. Checkout slots — `$plugins/shop/checkout-extensions.ts`
 

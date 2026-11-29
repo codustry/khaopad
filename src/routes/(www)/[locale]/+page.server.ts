@@ -12,6 +12,7 @@ import { trackView } from "$lib/server/analytics";
 import { CONSENT_COOKIE, parseConsent } from "$lib/consent";
 import "$lib/server/deployment-entry";
 import { runHomeLoader } from "$lib/server/home-loader";
+import { mergeHomeSeo, splitHomeSeoOverrides } from "$lib/server/home-seo";
 
 export const load: PageServerLoad = async ({
   params,
@@ -78,10 +79,18 @@ export const load: PageServerLoad = async ({
     cookies,
   });
 
+  // Reserved `seoOverrides` key from the loader result: stripped from
+  // `deployment` and merged over the engine seo (title/description/image/
+  // jsonLd only — canonical/alternates/locale stay engine-owned).
+  const { rest, overrides } = splitHomeSeoOverrides(deployment.deployment);
+  if ("deployment" in deployment && rest !== undefined) {
+    deployment.deployment = rest;
+  }
+
   return {
     ...deployment,
     locale,
-    seo,
+    seo: mergeHomeSeo(seo, overrides),
     hero: {
       title: heroTitle?.[locale] ?? heroTitle?.en ?? null,
       subtitle: heroSubtitle?.[locale] ?? heroSubtitle?.en ?? null,
