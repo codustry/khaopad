@@ -64,6 +64,8 @@ function extract() {
   const checkout = read("src/plugins/shop/checkout-extensions.ts");
   const contract = read("src/lib/theme-contract.ts");
   const homeLoader = read("src/lib/server/home-loader.ts");
+  const sitemapSource = read("src/lib/server/sitemap-source.ts");
+  const homeSeo = read("src/lib/server/home-seo.ts");
 
   const version = contract.match(
     /THEME_CONTRACT_VERSION = "(\d+\.\d+\.\d+)"/,
@@ -107,6 +109,11 @@ function extract() {
     siteFooterProps: typeFields(chrome, "SiteFooterProps"),
     homePageProps: typeFields(chrome, "HomePageProps"),
     homeLoaderContext: typeFields(homeLoader, "HomeLoaderContext"),
+    sitemapSourceContext: typeFields(sitemapSource, "SitemapSourceContext"),
+    sitemapSourceEntry: typeFields(sitemapSource, "SitemapSourceEntry"),
+    homeSeoOverrideKey: [
+      homeSeo.match(/HOME_SEO_OVERRIDE_KEY = "(\w+)"/)?.[1] ?? "",
+    ],
     checkoutSlots,
     checkoutSlotProps: typeFields(checkout, "CheckoutSlotProps"),
     billingAddressFields,
