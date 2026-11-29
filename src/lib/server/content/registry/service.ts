@@ -337,6 +337,15 @@ export class RegistryService {
     // A relation/component field must point at collections that exist,
     // or populate would fail at read time on every entry.
     await this.assertTargetsExist(input.type, config);
+    if (input.type === "relation") {
+      await this.assertInverseNameFree(
+        collectionApiId,
+        input.apiId,
+        config as RelationFieldConfig,
+      );
+    }
+
+    await this.assertNotShadowingInverse(collectionApiId, input.apiId);
 
     const duplicate = await this.db
       .select({ id: collectionFields.id })
@@ -878,6 +887,73 @@ export class RegistryService {
   }
 
   // ─── Internals ────────────────────────────────────────────
+
+  /** The mirror check: a new field must not take an existing inverse name. */
+  private async assertNotShadowingInverse(
+    collectionApiId: string,
+    fieldApiId: string,
+  ): Promise<void> {
+    for (const c of await this.listCollectionsWithFields()) {
+      for (const f of c.fields) {
+        if (f.type !== "relation") continue;
+        const cfg = this.parseConfig(f) as RelationFieldConfig;
+        if (cfg.target === collectionApiId && cfg.inverseOf === fieldApiId) {
+          throw new RegistryError(
+            `Field "${fieldApiId}" collides with the inverse name declared by ${c.apiId}.${f.apiId}`,
+            "DUPLICATE_API_ID",
+          );
+        }
+      }
+    }
+  }
+
+  /**
+   * An `inverseOf` name becomes a populate name on the TARGET
+   * collection, so it must be a legal apiId and must not collide with
+   * anything already addressable there: one of the target's own fields,
+   * the synthesized `localizations`/`*`, or another field's inverse
+   * (two inverses of one name would be ambiguous).
+   *
+   * The read side tolerates violations (own field wins, first inverse
+   * wins) so a bad stored row can't break queries — this is what stops
+   * new ones being written.
+   */
+  private async assertInverseNameFree(
+    ownerApiId: string,
+    fieldApiId: string,
+    config: RelationFieldConfig,
+  ): Promise<void> {
+    const name = config.inverseOf;
+    if (name === undefined) return;
+    assertValidApiId(name, "inverseOf name");
+    if (name === "localizations") {
+      throw new RegistryError(
+        `inverseOf "${name}" is reserved for the target's localizations`,
+        "INVALID_CONFIG",
+      );
+    }
+    const target = await this.getCollection(config.target);
+    if (!target) return; // assertTargetsExist already rejected this
+    if (target.fields.some((f) => f.apiId === name)) {
+      throw new RegistryError(
+        `inverseOf "${name}" collides with a field on "${config.target}"`,
+        "DUPLICATE_API_ID",
+      );
+    }
+    for (const c of await this.listCollectionsWithFields()) {
+      for (const f of c.fields) {
+        if (f.type !== "relation") continue;
+        if (c.apiId === ownerApiId && f.apiId === fieldApiId) continue;
+        const other = this.parseConfig(f) as RelationFieldConfig;
+        if (other.target === config.target && other.inverseOf === name) {
+          throw new RegistryError(
+            `inverseOf "${name}" on "${config.target}" is already declared by ${c.apiId}.${f.apiId}`,
+            "DUPLICATE_API_ID",
+          );
+        }
+      }
+    }
+  }
 
   private async requireCollection(
     apiId: string,

@@ -139,6 +139,41 @@ The interface is cheap to maintain (one extra method call per query) and earns i
 
 What we explicitly do **not** do: ship a second active backend. An earlier draft of this project envisioned a GitHub-backed provider as a "Mode B" alongside D1; it was removed because it doubled the bug surface, broke down at media (R2 isn't versioned), and confused the product pitch. See [the v1.1 release notes](./MILESTONES.md) for the rationale.
 
+## Registry collections: inverse relations (`inverseOf`)
+
+A user-defined `relation` field can name its back-edge with
+`config.inverseOf`. The target collection can then populate that name
+without declaring a field of its own:
+
+```ts
+// product_line.brand → brand, inverseOf "product_lines"
+await registry.find("brand", {
+  onlyPublished: true,
+  populate: { product_lines: { populate: { variants: true } } },
+});
+```
+
+- **Always a list**, even when the owning field is `cardinality: "one"`
+  (a brand has many product lines).
+- **Ordered** by the edge `position`, then the source entry's
+  `createdAt`, then its id — deterministic, but for a `one` field every
+  edge has position 0, so in practice creation order. There is no
+  per-populate `sort`.
+- **Same options as forward populate**: nested `populate`, `fields`,
+  inherited `locale`, and `onlyPublished` (draft/embargoed sources are
+  dropped). Two queries per level regardless of parent count, chunked for
+  D1's 100-bound-parameter limit.
+- **Opt-in by name**: not expanded by `populate=*`.
+- **Name clashes**: `addField` rejects an `inverseOf` that is not a legal
+  apiId, is `localizations`, collides with a field on the target, or is
+  already declared by another field on that target — and rejects a new
+  field that would take an existing inverse name. If such rows exist
+  anyway, a field the target owns wins, then the first declaring
+  collection/field by apiId.
+- **Caching**: `findCached` records the owning collection as touched, so
+  writing a product line invalidates cached brand queries that populated
+  `product_lines`.
+
 ---
 
 _Last touched: 2026-04-18 · Files: `src/lib/server/content/types.ts`, `src/lib/server/content/schema.ts`, `src/lib/server/content/providers/d1.ts`, `src/lib/utils.ts`, `drizzle/0000_nice_thor.sql`._
