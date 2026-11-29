@@ -10,6 +10,8 @@ import {
 } from "$lib/seo";
 import { trackView } from "$lib/server/analytics";
 import { CONSENT_COOKIE, parseConsent } from "$lib/consent";
+import "$lib/server/deployment-entry";
+import { runHomeLoader } from "$lib/server/home-loader";
 
 export const load: PageServerLoad = async ({
   params,
@@ -65,7 +67,19 @@ export const load: PageServerLoad = async ({
     | Partial<Record<Locale, string>>
     | undefined;
 
+  // Deployment-owned data (setHomeLoader) — namespaced under `deployment`
+  // and spread FIRST so it can never overwrite an engine key. Absent when no
+  // loader is registered; null when it failed. See $lib/server/home-loader.
+  const deployment = await runHomeLoader({
+    locale,
+    url,
+    platform,
+    locals,
+    cookies,
+  });
+
   return {
+    ...deployment,
     locale,
     seo,
     hero: {

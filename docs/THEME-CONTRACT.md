@@ -1,6 +1,6 @@
 # The Engine↔Theme Contract
 
-**Version: 1.0.0** (`THEME_CONTRACT_VERSION` in `src/lib/theme-contract.ts` — that constant, not this file, is authoritative)
+**Version: 1.1.0** (`THEME_CONTRACT_VERSION` in `src/lib/theme-contract.ts` — that constant, not this file, is authoritative)
 
 Khao Pad splits every install into two layers:
 
@@ -36,6 +36,52 @@ A MAJOR bump means every registered theme must be re-checked against the new sur
 The props types' field lists are part of the contract (guard-pinned). Partial registration is supported — override one slot, keep the defaults for the rest.
 
 Not overridable, deliberately: SEO tags, the cookie banner, the analytics beacon, the theme-token style. A theme cannot accidentally drop consent handling or canonical URLs.
+
+#### Home data loader — `$lib/server/home-loader.ts` (since 1.1.0)
+
+`setChrome({ home })` replaces the homepage _markup_; `setHomeLoader(fn)` supplies its _data_, so a CMS-driven home (hero slides, logo walls, sections from a registry `single`) is server-rendered without editing the engine route.
+
+```ts
+type HomeLoaderContext = {
+  locale: string;
+  url: URL;
+  platform: App.Platform | undefined;
+  locals: App.Locals; // locals.content = engine content provider
+  cookies: Cookies;
+};
+type HomeLoader = (
+  ctx: HomeLoaderContext,
+) => Promise<Record<string, unknown>> | Record<string, unknown>;
+```
+
+- **Registration is server-only.** The loader reads the CMS, which is server code, so it cannot be registered from `registrations.ts` (that file is in the client bundle). Create `src/lib/deployment/home-loader.server.ts` and call `setHomeLoader` there; the engine loads it automatically (`$lib/server/deployment-entry`). Only the loader's _return value_ reaches the client, as page data.
+- **Namespaced.** The result appears as `data.deployment` on `HomePageProps`. It can never overwrite engine keys (`locale`, `seo`, `hero`, …). SEO stays engine-owned.
+- **Failure degrades, not 500s.** If the loader throws or rejects, the error is logged (`[home-loader] …`) and `data.deployment` is `null`; the page still renders. A home component must handle `null` (fall back to static copy).
+- **No loader registered:** the `deployment` key is absent and the load's shape is unchanged.
+
+```ts
+// src/lib/deployment/home-loader.server.ts
+import { setHomeLoader } from "$lib/server/home-loader";
+import { createRegistryQuery } from "$lib/server/content/registry";
+
+setHomeLoader(async ({ platform, locale }) => {
+  const registry = createRegistryQuery(platform!.env);
+  const home = await registry.findCached("home_page", { locale }); // your single
+  return { home };
+});
+```
+
+```svelte
+<!-- src/lib/deployment/Home.svelte, registered via setChrome({ home: Home }) -->
+<script lang="ts">
+  import type { HomePageProps } from "$lib/components/www/chrome";
+  let { data }: HomePageProps = $props();
+  const home = $derived((data.deployment as { home?: { slides?: unknown[] } } | null)?.home);
+</script>
+{#if home}...{:else}<!-- static fallback -->{/if}
+```
+
+(Adjust the `findCached` arguments to your registry's actual signature.)
 
 ### 2. Checkout slots — `$plugins/shop/checkout-extensions.ts`
 

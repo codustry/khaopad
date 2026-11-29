@@ -1,5 +1,5 @@
 {
-  "contractVersion": "1.0.0",
+  "contractVersion": "1.1.0",
   "chromeSlots": ["footer", "header", "home"],
   "siteHeaderProps": [
     "alternateHref",
@@ -12,6 +12,7 @@
   ],
   "siteFooterProps": ["footerNav", "locale"],
   "homePageProps": ["data"],
+  "homeLoaderContext": ["cookies", "locale", "locals", "platform", "url"],
   "checkoutSlots": ["afterAddress", "beforeContact", "beforePayment"],
   "checkoutSlotProps": [
     "contribute",
