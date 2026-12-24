@@ -37,7 +37,7 @@
     "guard:contract:update": "node scripts/contract-guard.mjs --update"
   },
   "dependencies": {
-    "@inlang/paraglide-js": "^2.0.0",
+    "@inlang/paraglide-js": "^3.5.1",
     "@sveltejs/adapter-cloudflare": "^6.0.1",
     "@sveltejs/kit": "^2.70.4",
     "@sveltejs/vite-plugin-svelte": "^4.0.4",
