@@ -12,8 +12,8 @@ importers:
         specifier: ^2.0.0
         version: 2.16.0
       '@sveltejs/adapter-cloudflare':
-        specifier: ^5.0.0
-        version: 5.1.0(@sveltejs/kit@2.70.4(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@4.0.4(svelte@5.63.0(@typescript-eslint/types@8.58.2))(vite@5.4.21(@types/node@26.1.2)(lightningcss@1.32.0)))(svelte@5.63.0(@typescript-eslint/types@8.58.2))(typescript@5.9.3)(vite@5.4.21(@types/node@26.1.2)(lightningcss@1.32.0)))(wrangler@3.114.17(@cloudflare/workers-types@4.20260417.1))
+        specifier: ^6.0.1
+        version: 6.0.1(@sveltejs/kit@2.70.4(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@4.0.4(svelte@5.63.0(@typescript-eslint/types@8.58.2))(vite@5.4.21(@types/node@26.1.2)(lightningcss@1.32.0)))(svelte@5.63.0(@typescript-eslint/types@8.58.2))(typescript@5.9.3)(vite@5.4.21(@types/node@26.1.2)(lightningcss@1.32.0)))(wrangler@3.114.17(@cloudflare/workers-types@4.20260417.1))
       '@sveltejs/kit':
         specifier: ^2.70.4
         version: 2.70.4(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@4.0.4(svelte@5.63.0(@typescript-eslint/types@8.58.2))(vite@5.4.21(@types/node@26.1.2)(lightningcss@1.32.0)))(svelte@5.63.0(@typescript-eslint/types@8.58.2))(typescript@5.9.3)(vite@5.4.21(@types/node@26.1.2)(lightningcss@1.32.0))
@@ -50,10 +50,6 @@ importers:
       tailwind-variants:
         specifier: ^0.3.0
         version: 0.3.1(tailwindcss@4.2.2)
-    optionalDependencies:
-      '@opentelemetry/api':
-        specifier: ^1.9.1
-        version: 1.9.1
     devDependencies:
       '@cloudflare/workers-types':
         specifier: ^4.0.0
@@ -133,6 +129,10 @@ importers:
       wrangler:
         specifier: ^3.100.0
         version: 3.114.17(@cloudflare/workers-types@4.20260417.1)
+    optionalDependencies:
+      '@opentelemetry/api':
+        specifier: ^1.9.1
+        version: 1.9.1
 
 packages:
 
@@ -1532,8 +1532,8 @@ packages:
     peerDependencies:
       '@sveltejs/kit': ^2.0.0
 
-  '@sveltejs/adapter-cloudflare@5.1.0':
-    resolution: {integrity: sha512-moQwTcJTYY3cV/SA0FJClsJS+u7zjrziYNlDHLbb+lIbBc0Ze4Cki8MSYwY1qMmP3iarQIb8OXFn7m9TEisW1A==}
+  '@sveltejs/adapter-cloudflare@6.0.1':
+    resolution: {integrity: sha512-peHS0P9UKwqA7LODR6nKUumq3vJym8aJebY/LUSzmcf963j4cIS9G0CHmeazOt1CenjjuejO7AufxzRKPyb1iQ==}
     peerDependencies:
       '@sveltejs/kit': ^2.0.0
       wrangler: ^3.87.0 || ^4.0.0
@@ -2534,6 +2534,7 @@ packages:
 
   lucide-svelte@0.460.1:
     resolution: {integrity: sha512-guJjJSeWlKivsEG51Xg41egunBMJcobhDmkLv/NYTXmXyCEwxMf1A+HX7RvDEKiXbXYgtLImih67tI08MSUOkA==}
+    deprecated: Package deprecated. Please use @lucide/svelte instead.
     peerDependencies:
       svelte: ^3 || ^4 || ^5.0.0-next.42
 
@@ -3955,7 +3956,7 @@ snapshots:
       '@sveltejs/kit': 2.70.4(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@4.0.4(svelte@5.63.0(@typescript-eslint/types@8.58.2))(vite@5.4.21(@types/node@26.1.2)(lightningcss@1.32.0)))(svelte@5.63.0(@typescript-eslint/types@8.58.2))(typescript@5.9.3)(vite@5.4.21(@types/node@26.1.2)(lightningcss@1.32.0))
       import-meta-resolve: 4.2.0
 
-  '@sveltejs/adapter-cloudflare@5.1.0(@sveltejs/kit@2.70.4(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@4.0.4(svelte@5.63.0(@typescript-eslint/types@8.58.2))(vite@5.4.21(@types/node@26.1.2)(lightningcss@1.32.0)))(svelte@5.63.0(@typescript-eslint/types@8.58.2))(typescript@5.9.3)(vite@5.4.21(@types/node@26.1.2)(lightningcss@1.32.0)))(wrangler@3.114.17(@cloudflare/workers-types@4.20260417.1))':
+  '@sveltejs/adapter-cloudflare@6.0.1(@sveltejs/kit@2.70.4(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@4.0.4(svelte@5.63.0(@typescript-eslint/types@8.58.2))(vite@5.4.21(@types/node@26.1.2)(lightningcss@1.32.0)))(svelte@5.63.0(@typescript-eslint/types@8.58.2))(typescript@5.9.3)(vite@5.4.21(@types/node@26.1.2)(lightningcss@1.32.0)))(wrangler@3.114.17(@cloudflare/workers-types@4.20260417.1))':
     dependencies:
       '@cloudflare/workers-types': 4.20260417.1
       '@sveltejs/kit': 2.70.4(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@4.0.4(svelte@5.63.0(@typescript-eslint/types@8.58.2))(vite@5.4.21(@types/node@26.1.2)(lightningcss@1.32.0)))(svelte@5.63.0(@typescript-eslint/types@8.58.2))(typescript@5.9.3)(vite@5.4.21(@types/node@26.1.2)(lightningcss@1.32.0))
