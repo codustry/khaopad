@@ -128,7 +128,7 @@ if [[ -n "$wf" && "$ALLOW_WORKFLOW_CHANGES" != "true" ]]; then
   {
     echo "### Needs a developer: workflow files changed"
     echo
-    echo "Without the updater push App (\`KHAOPAD_UPDATER_APP_ID\`, \`KHAOPAD_UPDATER_APP_PRIVATE_KEY\`) these cannot be pushed:"
+    echo "Without the updater push App (\`KHAOPAD_UPDATER_PUSH_APP_ID\`, \`KHAOPAD_UPDATER_PUSH_APP_PRIVATE_KEY\`) these cannot be pushed:"
     echo
     printf '%s\n' "$wf" | sed 's/.*/- `&`/'
   } >>"$SUMMARY"

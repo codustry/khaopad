@@ -456,8 +456,8 @@ jobs:
       - name: Check for the updater push App
         id: push-app
         env:
-          APP_ID: ${{ vars.KHAOPAD_UPDATER_APP_ID }}
-          HAS_KEY: ${{ secrets.KHAOPAD_UPDATER_APP_PRIVATE_KEY != '' }}
+          APP_ID: ${{ vars.KHAOPAD_UPDATER_PUSH_APP_ID }}
+          HAS_KEY: ${{ secrets.KHAOPAD_UPDATER_PUSH_APP_PRIVATE_KEY != '' }}
         run: |
           set -euo pipefail
           if [[ -n "$APP_ID" && "$HAS_KEY" == "true" ]]; then
@@ -471,8 +471,8 @@ jobs:
         if: steps.push-app.outputs.configured == 'true'
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
-          client-id: ${{ vars.KHAOPAD_UPDATER_APP_ID }}
-          private-key: ${{ secrets.KHAOPAD_UPDATER_APP_PRIVATE_KEY }}
+          client-id: ${{ vars.KHAOPAD_UPDATER_PUSH_APP_ID }}
+          private-key: ${{ secrets.KHAOPAD_UPDATER_PUSH_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: ${{ github.event.repository.name }}
           permission-contents: write

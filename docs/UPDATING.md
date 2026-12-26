@@ -259,10 +259,10 @@ Create it once per organisation:
    repositories** → select each site repository that should use it.
 8. Organisation → **Settings → Secrets and variables → Actions**:
    - **Variables** tab → **New organization variable**:
-     `KHAOPAD_UPDATER_APP_ID` = the App ID. Repository access: the same
+     `KHAOPAD_UPDATER_PUSH_APP_ID` = the App ID. Repository access: the same
      site repositories.
    - **Secrets** tab → **New organization secret**:
-     `KHAOPAD_UPDATER_APP_PRIVATE_KEY` = the whole content of the `.pem`
+     `KHAOPAD_UPDATER_PUSH_APP_PRIVATE_KEY` = the whole content of the `.pem`
      file, from `-----BEGIN` to `END … KEY-----`. Repository access:
      **Selected repositories**, the same site repositories.
 9. Delete the downloaded `.pem`. GitHub keeps the only copy you need.
@@ -276,9 +276,9 @@ To check it: press **Prepare** for a release. The `validate` job's log
 says "Updater push App configured" and the `push` job has a "Mint
 updater push App token" step that succeeded.
 
-Note: these names are GitHub Actions settings. The Worker's
-`KHAOPAD_UPDATER_APP_ID` from step 4 is a different setting, for the
-step 1 App; do not copy one into the other.
+Note: these names are GitHub Actions settings, and the `PUSH` in them
+keeps them apart from the Worker's `KHAOPAD_UPDATER_APP_ID` from step 4,
+which is for the step 1 App. Do not copy one into the other.
 
 ## Which runs start which
 

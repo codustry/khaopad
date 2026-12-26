@@ -25,7 +25,7 @@ name: Khao Pad update
 #
 # Workflow files. GITHUB_TOKEN can never push changes to
 # .github/workflows. When the repo or org has the updater push App
-# (variable KHAOPAD_UPDATER_APP_ID, secret KHAOPAD_UPDATER_APP_PRIVATE_KEY),
+# (variable KHAOPAD_UPDATER_PUSH_APP_ID, secret KHAOPAD_UPDATER_PUSH_APP_PRIVATE_KEY),
 # the push job mints a short-lived token for this repo only, with
 # contents, pull-requests and workflows write, and releases that change
 # workflow files are applied and listed for review. Without the App they
@@ -101,8 +101,8 @@ jobs:
       - name: Check for the updater push App
         id: push-app
         env:
-          APP_ID: ${{ vars.KHAOPAD_UPDATER_APP_ID }}
-          HAS_KEY: ${{ secrets.KHAOPAD_UPDATER_APP_PRIVATE_KEY != '' }}
+          APP_ID: ${{ vars.KHAOPAD_UPDATER_PUSH_APP_ID }}
+          HAS_KEY: ${{ secrets.KHAOPAD_UPDATER_PUSH_APP_PRIVATE_KEY != '' }}
         run: |
           set -euo pipefail
           if [[ -n "$APP_ID" && "$HAS_KEY" == "true" ]]; then
@@ -221,8 +221,8 @@ jobs:
         if: needs.validate.outputs.push_app == 'true'
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
-          client-id: ${{ vars.KHAOPAD_UPDATER_APP_ID }}
-          private-key: ${{ secrets.KHAOPAD_UPDATER_APP_PRIVATE_KEY }}
+          client-id: ${{ vars.KHAOPAD_UPDATER_PUSH_APP_ID }}
+          private-key: ${{ secrets.KHAOPAD_UPDATER_PUSH_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: ${{ github.event.repository.name }}
           permission-contents: write

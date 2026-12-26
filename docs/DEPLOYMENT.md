@@ -125,8 +125,8 @@ One-click update ([UPDATING.md](UPDATING.md)) pushes the update branch and merge
 2. Repository permissions: **Contents: Read and write**, **Pull requests: Read and write**, **Workflows: Read and write**, **Metadata: Read-only**. Nothing else; no organisation or account permissions; no events.
 3. Generate a private key. **Install App** on **Only select repositories**: the site repositories.
 4. Organisation → Settings → Secrets and variables → Actions:
-   - variable `KHAOPAD_UPDATER_APP_ID` = the App ID (or Client ID);
-   - secret `KHAOPAD_UPDATER_APP_PRIVATE_KEY` = the `.pem` content.
+   - variable `KHAOPAD_UPDATER_PUSH_APP_ID` = the App ID (or Client ID);
+   - secret `KHAOPAD_UPDATER_PUSH_APP_PRIVATE_KEY` = the `.pem` content.
 
    Limit both to the site repositories. A repository-level variable or secret of the same name overrides the organisation one.
 
