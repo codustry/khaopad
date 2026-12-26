@@ -25,6 +25,7 @@
 	import { ChevronLeft, ChevronsUpDown, LogOut, Plus, UserCircle, X } from '@lucide/svelte';
 	import { Avatar } from '$lib/components/ui';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from './admin-title';
 	import { cn } from '$lib/utils';
 	import ActionMenu, { type MenuAction } from './ActionMenu.svelte';
 	import {
@@ -136,7 +137,7 @@
 		author: m.cms_role_author
 	};
 	const roleLabel = $derived(ROLE_LABELS[user.role]?.() ?? user.role);
-	const displayName = $derived(siteName || 'Khao Pad');
+	const displayName = $derived(adminBrand(siteName));
 
 	const userMenu = $derived<MenuAction[]>([
 		{ label: m.cms_profile(), href: resolve('/(admin)/admin/profile'), icon: UserCircle },

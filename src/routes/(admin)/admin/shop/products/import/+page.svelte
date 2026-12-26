@@ -15,6 +15,7 @@
 		type Column
 	} from '$lib/components/admin';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { formatMoney, formatDateTime } from '$lib/i18n/format';
 	import type { PageData } from './$types';
@@ -135,7 +136,7 @@
 {/snippet}
 
 <svelte:head>
-	<title>{m.psync_import_title()} — {m.shop_admin_products()} — {m.cms_app_name()}</title>
+	<title>{m.psync_import_title()} — {m.shop_admin_products()} — {adminBrand()}</title>
 </svelte:head>
 
 <Page

@@ -4,9 +4,11 @@
   import { page } from "$app/state";
   import { KeyRound } from "@lucide/svelte";
   import * as m from "$lib/paraglide/messages";
+  import { adminBrand } from "$lib/components/admin/admin-title";
   import { getLocale } from "$lib/paraglide/runtime";
   import { Button } from "$lib/components/ui";
   import { PageShell, PageHeader, StatusBadge } from "$lib/components/admin";
+  import { secretGroup, secretHelp, secretLabel } from "./secret-text";
   import type { ActionData, PageData } from "./$types";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -14,7 +16,7 @@
   const statusFor = (key: string) => data.statuses.find((s) => s.key === key);
 </script>
 
-<svelte:head><title>{m.admin_secrets_title()} — {m.cms_app_name()}</title></svelte:head>
+<svelte:head><title>{m.admin_secrets_title()} — {adminBrand()}</title></svelte:head>
 
 <PageShell width="form">
   <PageHeader
@@ -152,7 +154,7 @@
     {#each data.groups as group (group.name)}
       <section class="mb-8">
         <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide">
-          {group.name}
+          {secretGroup(group.name)}
         </h2>
 
         <div class="space-y-4">
@@ -162,7 +164,7 @@
               <div class="flex items-start justify-between gap-4">
                 <div>
                   <label for={def.key} class="text-sm font-medium">
-                    {def.label}
+                    {secretLabel(def)}
                   </label>
                   <p class="mt-0.5 font-mono text-xs text-muted-foreground">
                     {def.key}
@@ -200,7 +202,7 @@
                 {/if}
               </div>
 
-              <p class="mt-2 text-xs text-muted-foreground">{def.help}</p>
+              <p class="mt-2 text-xs text-muted-foreground">{secretHelp(def)}</p>
 
               {#if status?.preview}
                 <p class="mt-2 font-mono text-xs">

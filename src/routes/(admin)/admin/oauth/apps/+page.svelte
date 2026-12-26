@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { Button, Card, CardContent } from '$lib/components/ui';
 	import { PageShell, PageHeader } from '$lib/components/admin';
 	import { PlugZap } from '@lucide/svelte';
@@ -25,7 +26,7 @@
 </script>
 
 <svelte:head>
-	<title>{m.mcp_connected_apps()}</title>
+	<title>{m.mcp_connected_apps()} — {adminBrand()}</title>
 </svelte:head>
 
 <PageShell>

@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { onMount, tick } from 'svelte';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { Button, Label } from '$lib/components/ui';
 	import {
 		Page,
@@ -67,7 +68,7 @@
 </script>
 
 <svelte:head>
-	<title>{m.seo_settings_title()} — {m.cms_app_name()}</title>
+	<title>{m.seo_settings_title()} — {adminBrand()}</title>
 </svelte:head>
 
 <Page width="default" title={m.seo_settings_title()} description={m.seo_settings_help()}>

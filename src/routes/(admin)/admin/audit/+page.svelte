@@ -1,5 +1,6 @@
 <script lang="ts">
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { Avatar, Badge, Button, Card } from '$lib/components/ui';
 	import { PageShell, PageHeader } from '$lib/components/admin';
 	import { ScrollText } from '@lucide/svelte';
@@ -21,7 +22,7 @@
 </script>
 
 <svelte:head>
-	<title>{m.cms_audit_log()} — {m.cms_app_name()}</title>
+	<title>{m.cms_audit_log()} — {adminBrand()}</title>
 </svelte:head>
 
 <PageShell>

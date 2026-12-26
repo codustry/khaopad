@@ -7,6 +7,7 @@
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { formatMoney } from '$lib/i18n/format';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import type { PageData, ActionData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -133,7 +134,7 @@
 			<option value="collections">{m.promo_target_collection()}</option>
 		</select>
 		{#if scope === 'variants'}
-			<textarea name="{prefix}_skus" rows="2" aria-label={m.promo_target_skus_help()} placeholder="TEE-M-BLK, TEE-L-BLK" class="w-full rounded-md border border-input bg-background px-3 py-1.5 font-mono text-sm"></textarea>
+			<textarea name="{prefix}_skus" rows="2" aria-label={m.promo_target_skus_help()} placeholder="TEE-M-01, TEE-L-01" class="w-full rounded-md border border-input bg-background px-3 py-1.5 font-mono text-sm"></textarea>
 			<p class="text-xs text-muted-foreground">{m.promo_target_skus_help()}</p>
 		{:else if scope === 'collections'}
 			<select name="{prefix}_collection" class={selectClass} aria-label={m.promo_target_collection()}>
@@ -146,7 +147,7 @@
 {/snippet}
 
 <svelte:head>
-	<title>{m.shop_admin_discounts()} — {m.cms_app_name()}</title>
+	<title>{m.shop_admin_discounts()} — {adminBrand()}</title>
 </svelte:head>
 
 <PageShell width="wide">
@@ -213,7 +214,7 @@
 					{#if codeKind === 'shared'}
 						<div class="space-y-1">
 							<Label for="p_shared" class="text-xs">{m.shop_admin_code_label()}</Label>
-							<Input id="p_shared" name="shared_code" required maxlength={32} placeholder="NEWYEAR" />
+							<Input id="p_shared" name="shared_code" required maxlength={32} placeholder={m.shop_admin_code_placeholder()} />
 						</div>
 					{:else}
 						<div class="grid grid-cols-3 gap-2">
@@ -441,7 +442,7 @@
 			{#if method === 'code'}
 				<div class="space-y-1">
 					<Label for="code" class="text-xs">{m.shop_admin_code_label()}</Label>
-					<Input id="code" name="code" required maxlength={32} placeholder="SAVE10" />
+					<Input id="code" name="code" required maxlength={32} placeholder={m.shop_admin_code_placeholder()} />
 				</div>
 			{/if}
 

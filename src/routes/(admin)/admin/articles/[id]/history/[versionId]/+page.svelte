@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import { enhance } from '$app/forms';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { Button, Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui';
 	import { History } from '@lucide/svelte';
 	import { PageShell, PageHeader } from '$lib/components/admin';
@@ -29,7 +30,7 @@
 </script>
 
 <svelte:head>
-	<title>v{data.version.version} {data.version.locale.toUpperCase()} — {m.cms_app_name()}</title>
+	<title>v{data.version.version} {data.version.locale.toUpperCase()} — {adminBrand()}</title>
 </svelte:head>
 
 <PageShell width="default">
@@ -38,7 +39,7 @@
 		description={formatTimestamp(data.version.createdAt)}
 		icon={History}
 		breadcrumbs={[
-			{ label: 'Articles', href: resolve('/(admin)/admin/articles') },
+			{ label: m.cms_articles(), href: resolve('/(admin)/admin/articles') },
 			{
 				label: articleTitle,
 				href: resolve('/(admin)/admin/articles/[id]', { id: data.article.id }),

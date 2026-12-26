@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { Button } from '$lib/components/ui';
 	import { PageShell, PageHeader, StatusBadge } from '$lib/components/admin';
 	import FormEditor from '../FormEditor.svelte';
@@ -15,6 +16,14 @@
 		form: { ok?: boolean; error?: string } | null;
 	} = $props();
 
+	const SUBMISSION_STATUS: Record<string, () => string> = {
+		new: m.admin_submission_status_new,
+		read: m.admin_submission_status_read,
+		spam: m.status_spam,
+		archived: m.status_archived,
+	};
+	const submissionStatus = (status: string) => SUBMISSION_STATUS[status]?.() ?? status;
+
 	function fmtTime(iso: string): string {
 		const d = new Date(iso);
 		if (Number.isNaN(d.getTime())) return iso;
@@ -23,7 +32,7 @@
 </script>
 
 <svelte:head>
-	<title>{m.cms_forms_edit()} — {m.cms_app_name()}</title>
+	<title>{m.cms_forms_edit()} — {adminBrand()}</title>
 </svelte:head>
 
 <PageShell width="form">
@@ -84,6 +93,7 @@
 						<summary class="flex items-center gap-3 px-4 py-2.5 cursor-pointer bg-muted/20 hover:bg-muted/40">
 							<StatusBadge
 								status={s.status}
+								label={submissionStatus(s.status)}
 								tone={s.status === 'new'
 									? 'info'
 									: s.status === 'spam'
@@ -113,8 +123,8 @@
 										<form method="POST" action="?/setSubmissionStatus" use:enhance>
 											<input type="hidden" name="submission_id" value={s.id} />
 											<input type="hidden" name="status" value={status} />
-											<Button type="submit" variant="outline" size="sm" class="capitalize">
-												Mark {status}
+											<Button type="submit" variant="outline" size="sm">
+												{m.admin_submission_mark({ status: submissionStatus(status) })}
 											</Button>
 										</form>
 									{/if}

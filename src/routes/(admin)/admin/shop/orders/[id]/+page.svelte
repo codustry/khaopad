@@ -46,6 +46,8 @@
 	} from '$lib/components/admin';
 	import { statusLabel } from '$lib/components/admin/status-map';
 	import * as m from '$lib/paraglide/messages';
+	import { lineTitle } from '$lib/shop/variant-label';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { formatAdminDate, formatDateTime, formatMoney } from '$lib/i18n/format';
 	import { CARRIERS, carrierLabel, trackingUrl } from '$plugins/shop/carriers';
@@ -328,7 +330,7 @@
 </script>
 
 <svelte:head>
-	<title>{order.orderNumber} — {m.shop_admin_orders()} — {m.cms_app_name()}</title>
+	<title>{order.orderNumber} — {m.shop_admin_orders()} — {adminBrand()}</title>
 </svelte:head>
 
 {#snippet badges()}
@@ -399,10 +401,10 @@
 											: undefined}
 										class="rounded-sm font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 									>
-										{item.titleSnapshot}
+										{lineTitle(item.titleSnapshot)}
 									</a>
 								{:else}
-									<span class="font-medium">{item.titleSnapshot}</span>
+									<span class="font-medium">{lineTitle(item.titleSnapshot)}</span>
 								{/if}
 								{#if item.skuSnapshot}
 									<p class="text-xs text-muted-foreground">{m.shop_order_sku({ sku: item.skuSnapshot })}</p>
@@ -853,7 +855,7 @@
 						{@const linked = data.productByItemId[item.id]}
 						<li class="flex items-center gap-3 p-3 text-sm">
 							<Thumbnail src={linked?.mediaId ? `/api/media/${linked.mediaId}` : null} />
-							<span class="min-w-0 flex-1 truncate">{item.titleSnapshot}</span>
+							<span class="min-w-0 flex-1 truncate">{lineTitle(item.titleSnapshot)}</span>
 							<span class="tabular-nums text-muted-foreground">× {item.quantity}</span>
 						</li>
 					{/each}

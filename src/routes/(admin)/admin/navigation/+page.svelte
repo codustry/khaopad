@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
+	import { getLocale } from '$lib/paraglide/runtime';
 	import { Menu } from '@lucide/svelte';
 	import { Button } from '$lib/components/ui';
 	import { PageShell, PageHeader } from '$lib/components/admin';
@@ -69,8 +71,31 @@
 		addCustomUrl = '';
 	}
 
+	/** Built-in menus get a translated name; their stored label is English. */
+	const STOCK_MENUS: Record<string, { label: string; name: () => string }> = {
+		primary: { label: 'Primary', name: m.admin_nav_menu_primary },
+		footer: { label: 'Footer', name: m.admin_nav_menu_footer },
+	};
+	function menuLabel(menu: NavigationMenuRecord): string {
+		const stock = STOCK_MENUS[menu.key];
+		return stock && (!menu.label || menu.label === stock.label) ? stock.name() : menu.label;
+	}
+
+	const KIND_LABEL: Record<NavigationItemKind, () => string> = {
+		page: m.admin_nav_kind_page,
+		article: m.admin_nav_kind_article,
+		category: m.admin_nav_kind_category,
+		tag: m.admin_nav_kind_tag,
+		custom: m.admin_nav_kind_custom,
+	};
+
+	function itemLabel(item: (typeof items)[number]): string {
+		const labels = item.labels as Record<string, string | undefined>;
+		return labels[getLocale()] ?? item.labels.en ?? item.labels.th ?? m.admin_nav_unlabeled();
+	}
+
 	function itemDisplay(item: (typeof items)[number]): string {
-		const labelEn = item.labels.en ?? item.labels.th ?? '(unlabeled)';
+		const labelEn = itemLabel(item);
 		const target =
 			item.kind === 'custom'
 				? item.customUrl
@@ -81,12 +106,12 @@
 						: item.kind === 'category'
 							? data.targets.categories.find((c) => c.id === item.targetId)?.slug
 							: data.targets.tags.find((t) => t.id === item.targetId)?.slug;
-		return `${labelEn} → ${item.kind}:${target ?? '?'}`;
+		return `${labelEn} → ${KIND_LABEL[item.kind]?.() ?? item.kind}: ${target ?? '?'}`;
 	}
 </script>
 
 <svelte:head>
-	<title>{m.cms_navigation()} — {m.cms_app_name()}</title>
+	<title>{m.cms_navigation()} — {adminBrand()}</title>
 </svelte:head>
 
 <PageShell width="default" class="space-y-6">
@@ -144,8 +169,10 @@
 				onclick={() => (activeMenuId = menu.id)}
 				class="rounded-t-sm px-4 py-2 text-sm border-b-2 -mb-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {activeMenuId === menu.id ? 'border-primary text-foreground font-medium' : 'border-transparent text-muted-foreground hover:text-foreground'}"
 			>
-				{menu.label}
-				<span class="ml-1.5 text-xs text-muted-foreground">({menu.key})</span>
+				{menuLabel(menu)}
+				{#if !STOCK_MENUS[menu.key]}
+					<span class="ml-1.5 text-xs text-muted-foreground">({menu.key})</span>
+				{/if}
 			</button>
 		{/each}
 	</div>
@@ -163,7 +190,7 @@
 						<li class="flex items-center gap-2 px-4 py-2.5">
 							<div class="flex-1 min-w-0">
 								<div class="text-sm font-medium truncate">
-									{item.labels.en ?? item.labels.th ?? '(unlabeled)'}
+									{itemLabel(item)}
 								</div>
 								<div class="text-xs text-muted-foreground font-mono truncate">{itemDisplay(item)}</div>
 							</div>
@@ -176,7 +203,7 @@
 									size="sm"
 									disabled={i === 0}
 									class="px-1.5 text-muted-foreground"
-									aria-label="Move up"
+									aria-label={m.admin_nav_move_up()}
 								>
 									↑
 								</Button>
@@ -190,7 +217,7 @@
 									size="sm"
 									disabled={i === items.length - 1}
 									class="px-1.5 text-muted-foreground"
-									aria-label="Move down"
+									aria-label={m.admin_nav_move_down()}
 								>
 									↓
 								</Button>
@@ -244,11 +271,11 @@
 				<label class="block">
 					<span class="text-xs font-medium">{m.cms_navigation_kind()}</span>
 					<select name="kind" bind:value={addKind} class="mt-1 w-full px-3 py-2 border border-input rounded-md bg-background text-sm">
-						<option value="page">page</option>
-						<option value="article">article</option>
-						<option value="category">category</option>
-						<option value="tag">tag</option>
-						<option value="custom">custom URL</option>
+						<option value="page">{m.admin_nav_kind_page()}</option>
+						<option value="article">{m.admin_nav_kind_article()}</option>
+						<option value="category">{m.admin_nav_kind_category()}</option>
+						<option value="tag">{m.admin_nav_kind_tag()}</option>
+						<option value="custom">{m.admin_nav_kind_custom()}</option>
 					</select>
 				</label>
 				{#if addKind === 'custom'}
