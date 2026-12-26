@@ -156,6 +156,8 @@ jobs:
 
       - name: Build
         run: pnpm run build
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
 
   # ──────────────────────────────────────
   # Resolve which environment this run targets. Dispatch-only now, so the
@@ -270,6 +272,8 @@ jobs:
         run: pnpm exec paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide
 
       - run: pnpm build
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
 
       # ⚠ Requires a token with `D1 — Edit`, which the conventional
       # org-wide CLOUDFLARE_API_TOKEN does NOT have: that token is created
