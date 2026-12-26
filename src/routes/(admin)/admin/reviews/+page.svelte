@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import { enhance } from '$app/forms';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { Badge, Button } from '$lib/components/ui';
 	import {
@@ -51,7 +52,7 @@
 </script>
 
 <svelte:head>
-	<title>{m.admin_reviews_title()} — {m.cms_app_name()}</title>
+	<title>{m.admin_reviews_title()} — {adminBrand()}</title>
 </svelte:head>
 
 <PageShell>

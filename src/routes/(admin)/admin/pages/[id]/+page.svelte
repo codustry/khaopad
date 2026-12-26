@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import { enhance } from '$app/forms';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { Trash2 } from '@lucide/svelte';
 	import { Page, StatusBadge, confirmAction, toast, type MenuAction } from '$lib/components/admin';
 	import PageForm from '../PageForm.svelte';
@@ -51,7 +52,7 @@
 </script>
 
 <svelte:head>
-	<title>{m.cms_pages_edit()} — {m.cms_app_name()}</title>
+	<title>{m.cms_pages_edit()} — {adminBrand()}</title>
 </svelte:head>
 
 <!-- Delete posts to its own action; forms cannot nest inside the editor's form. -->

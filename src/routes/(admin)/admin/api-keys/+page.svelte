@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { Button } from '$lib/components/ui';
 	import { PageShell, PageHeader, DataTable, StatusBadge, type Column } from '$lib/components/admin';
 	import { KeyRound } from '@lucide/svelte';
@@ -149,7 +150,7 @@
 {/snippet}
 
 <svelte:head>
-	<title>{m.cms_api_keys()} — {m.cms_app_name()}</title>
+	<title>{m.cms_api_keys()} — {adminBrand()}</title>
 </svelte:head>
 
 <PageShell width="wide">
@@ -215,7 +216,7 @@
 						<input
 							name="label"
 							required
-							placeholder="e.g. mobile-app-prod"
+							placeholder={m.admin_ph_api_key_name()}
 							class="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
 						/>
 					</label>

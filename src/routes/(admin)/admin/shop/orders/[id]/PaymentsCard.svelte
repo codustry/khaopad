@@ -115,7 +115,7 @@
 		cancelled: m.shop_status_cancelled,
 	};
 	const satang = (v: string | undefined) =>
-		v && /^\d+$/.test(v) ? formatSatang(Number(v) as Satang) : '?';
+		v && /^\d+$/.test(v) ? formatSatang(Number(v) as Satang, 'th') : '?';
 	/**
 	 * Unapplied notes are stored as codes (unapplied-reason.ts) and worded
 	 * here, in the admin's language. Older rows hold English text: shown as is.
@@ -154,7 +154,7 @@
 			<AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--admin-critical-text)]" aria-hidden="true" />
 			<div class="space-y-1">
 				<p class="font-medium text-[color:var(--admin-critical-text)]">
-					{m.shop_pay_refund_due_title({ amount: formatSatang(unappliedSatang as Satang) })}
+					{m.shop_pay_refund_due_title({ amount: formatSatang(unappliedSatang as Satang, 'th') })}
 				</p>
 				<p class="text-xs text-muted-foreground">{m.shop_pay_refund_due_body()}</p>
 			</div>
@@ -221,7 +221,7 @@
 									? 'font-medium text-[color:var(--admin-critical-text)]'
 									: 'text-muted-foreground'}"
 						>
-							{formatSatang(row.amountSatang as Satang)}
+							{formatSatang(row.amountSatang as Satang, 'th')}
 						</span>
 					</div>
 					{#if row.status === 'unapplied' && !row.resolvedAt}
@@ -273,7 +273,7 @@
 						{#if ev.eventType}<span class="font-mono">{ev.eventType}</span>{/if}
 						<span class="font-medium text-foreground">{ev.outcome}</span>
 						{#if ev.amountSatang != null}
-							<span class="tabular-nums">{formatSatang(ev.amountSatang as Satang)}</span>
+							<span class="tabular-nums">{formatSatang(ev.amountSatang as Satang, 'th')}</span>
 						{/if}
 						{#if ev.detail}<span class="break-all">{ev.detail}</span>{/if}
 					</li>

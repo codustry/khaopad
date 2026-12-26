@@ -3,6 +3,7 @@
 	import { enhance } from '$app/forms';
 	import * as m from '$lib/paraglide/messages';
 	import { slugify } from '$lib/utils';
+	import { fieldTypeLabel } from '$lib/components/admin/field-type-labels';
 	import type { FormField, FormRecord } from '$lib/server/content/types';
 
 	type Props = {
@@ -21,9 +22,9 @@
 	let successTh = $state(existing?.successMessages.th ?? '');
 	let fields = $state<FormField[]>(
 		existing?.fields ?? [
-			{ name: 'name', kind: 'text', label: 'Your name', required: true },
-			{ name: 'email', kind: 'email', label: 'Email', required: true },
-			{ name: 'message', kind: 'textarea', label: 'Message', required: true, rows: 4 },
+			{ name: 'name', kind: 'text', label: m.admin_form_default_name(), required: true },
+			{ name: 'email', kind: 'email', label: m.admin_form_default_email(), required: true },
+			{ name: 'message', kind: 'textarea', label: m.admin_form_default_message(), required: true, rows: 4 },
 		],
 	);
 
@@ -41,13 +42,13 @@
 		}
 		let field: FormField;
 		if (kind === 'checkbox') {
-			field = { name: n, kind: 'checkbox', label: 'New checkbox' };
+			field = { name: n, kind: 'checkbox', label: m.admin_form_new_field({ type: fieldTypeLabel('checkbox') }) };
 		} else if (kind === 'textarea') {
-			field = { name: n, kind: 'textarea', label: 'New textarea', rows: 4 };
+			field = { name: n, kind: 'textarea', label: m.admin_form_new_field({ type: fieldTypeLabel('textarea') }), rows: 4 };
 		} else if (kind === 'email') {
-			field = { name: n, kind: 'email', label: 'New email' };
+			field = { name: n, kind: 'email', label: m.admin_form_new_field({ type: fieldTypeLabel('email') }) };
 		} else {
-			field = { name: n, kind: 'text', label: 'New text' };
+			field = { name: n, kind: 'text', label: m.admin_form_new_field({ type: fieldTypeLabel('text') }) };
 		}
 		fields = [...fields, field];
 	}
@@ -125,7 +126,7 @@
 						onclick={() => addField(kind as FormField['kind'])}
 						class="px-2 py-1 border border-border rounded-md text-xs hover:bg-muted"
 					>
-						+ {kind}
+						+ {fieldTypeLabel(kind)}
 					</button>
 				{/each}
 			</div>
@@ -139,7 +140,7 @@
 					<div class="border border-border rounded-md p-3 space-y-2 bg-muted/10">
 						<div class="flex items-center justify-between gap-2">
 							<span class="text-xs uppercase tracking-wider text-muted-foreground">
-								{field.kind}
+								{fieldTypeLabel(field.kind)}
 							</span>
 							<div class="flex items-center gap-1">
 								<button
@@ -207,7 +208,7 @@
 		<p class="text-xs text-muted-foreground">{m.cms_forms_success_help()}</p>
 		<div class="grid sm:grid-cols-2 gap-3">
 			<label class="block">
-				<span class="text-xs font-medium">EN</span>
+				<span class="text-xs font-medium">{m.admin_article_content_en()}</span>
 				<input
 					name="success_en"
 					bind:value={successEn}
@@ -215,7 +216,7 @@
 				/>
 			</label>
 			<label class="block">
-				<span class="text-xs font-medium">TH</span>
+				<span class="text-xs font-medium">{m.admin_article_content_th()}</span>
 				<input
 					name="success_th"
 					bind:value={successTh}

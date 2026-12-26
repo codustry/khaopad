@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { localeEndonym } from '$lib/i18n/admin-locale';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import {
 		Button,
 		Card,
@@ -52,7 +53,7 @@
 </script>
 
 <svelte:head>
-	<title>{m.cms_profile()} — {m.cms_app_name()}</title>
+	<title>{m.cms_profile()} — {adminBrand()}</title>
 </svelte:head>
 
 <PageShell width="form">
@@ -117,7 +118,7 @@
 							id="image"
 							name="image"
 							bind:value={image}
-							placeholder="https://example.com/avatar.png"
+							placeholder={m.admin_ph_avatar_url()}
 						/>
 						<p class="text-xs text-muted-foreground">{m.cms_profile_image_help()}</p>
 					</div>

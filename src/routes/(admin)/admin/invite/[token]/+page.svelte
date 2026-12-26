@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import { enhance } from '$app/forms';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { Button, Card, CardContent, Input, Label } from '$lib/components/ui';
 	import type { PageData } from './$types';
 
@@ -19,7 +20,7 @@
 </script>
 
 <svelte:head>
-	<title>{m.cms_invite_accept_title()} — {m.cms_app_name()}</title>
+	<title>{m.cms_invite_accept_title()} — {adminBrand()}</title>
 </svelte:head>
 
 <section class="mx-auto flex min-h-[calc(100vh-3.5rem)] w-full max-w-md flex-col justify-center px-5 py-12">
