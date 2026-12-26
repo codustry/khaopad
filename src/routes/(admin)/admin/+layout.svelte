@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import '../../../app.css';
+	// Registers the admin's Paraglide strategy (KP_ADMIN_LOCALE cookie)
+	// before anything below resolves a message on the client.
+	import '$lib/i18n/admin-locale-client';
 	import { afterNavigate, goto } from '$app/navigation';
 	import * as m from '$lib/paraglide/messages';
 	import { focusTrap } from '$lib/components/admin/focus-trap';

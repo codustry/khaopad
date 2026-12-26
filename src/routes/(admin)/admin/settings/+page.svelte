@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { onMount } from 'svelte';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { applyTitleTemplate } from '$lib/seo/title-template';
 	import { Card, CardContent, CardHeader, CardTitle, Input, Label } from '$lib/components/ui';
 	import {
@@ -89,6 +90,10 @@
 	function featureHelp(slug: string, description: string): string {
 		return slug === 'shop' ? m.cms_settings_features_shop_help() : description;
 	}
+	/** Localized plugin name; the manifest name is the fallback. */
+	function featureName(slug: string, name: string): string {
+		return slug === 'shop' ? m.admin_plugin_shop_name() : name;
+	}
 	// v3.16 (C4) — operator email for new-paid-order notifications.
 	// svelte-ignore state_referenced_locally
 	let shopNotifyEmail = $state(
@@ -159,7 +164,7 @@
 </script>
 
 <svelte:head>
-	<title>{m.cms_settings()} — {m.cms_app_name()}</title>
+	<title>{m.cms_settings()} — {adminBrand()}</title>
 </svelte:head>
 
 <PageShell width="form">
@@ -246,8 +251,8 @@
 						bind:value={defaultLocale}
 						class="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
 					>
-						<option value="en">English (en)</option>
-						<option value="th">ไทย (th)</option>
+						<option value="en">{m.admin_article_content_en()} (en)</option>
+						<option value="th">{m.admin_article_content_th()} (th)</option>
 					</select>
 					<p class="text-xs text-muted-foreground">{m.cms_settings_default_locale_help()}</p>
 				</div>
@@ -269,7 +274,7 @@
 						id="cdn_base_url"
 						name="cdn_base_url"
 						bind:value={cdnBaseUrl}
-						placeholder="https://cdn.example.com"
+						placeholder={m.admin_ph_cdn_url()}
 					/>
 					<p class="text-xs text-muted-foreground">{m.cms_settings_cdn_base_url_help()}</p>
 				</div>
@@ -313,7 +318,7 @@
 						id="newsletter_sender"
 						name="newsletter_sender"
 						bind:value={newsletterSender}
-						placeholder="Your Site <hello@yoursite.com>"
+						placeholder={m.admin_ph_sender()}
 					/>
 					<p class="text-xs text-muted-foreground">
 						{m.cms_settings_newsletter_sender_help()}
@@ -362,7 +367,7 @@
 								class="mt-0.5 h-4 w-4"
 							/>
 							<span>
-								{plugin.name}
+								{featureName(plugin.slug, plugin.name)}
 								<span class="block text-xs text-muted-foreground mt-0.5">
 									{featureHelp(plugin.slug, plugin.description)}
 								</span>
@@ -442,7 +447,7 @@
 						name="shop_notify_email"
 						type="email"
 						bind:value={shopNotifyEmail}
-						placeholder="orders@yourshop.com"
+						placeholder={m.admin_ph_orders_email()}
 					/>
 					<p class="text-xs text-muted-foreground">
 						{m.admin_settings_shop_notify_email_help()}
@@ -610,7 +615,7 @@
 							id="theme_font_display"
 							name="theme_font_display"
 							bind:value={themeFontDisplay}
-							placeholder="Playfair Display, serif"
+							placeholder={m.admin_ph_font_display()}
 						/>
 						<p class="text-xs text-muted-foreground">
 							{m.cms_settings_theme_font_display_help()}

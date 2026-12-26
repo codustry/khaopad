@@ -25,6 +25,7 @@ import {
 import { drizzle } from "drizzle-orm/d1";
 import { eq } from "drizzle-orm";
 import type { Actions, PageServerLoad } from "./$types";
+import * as m from "$lib/paraglide/messages";
 
 const CODE_PAGE = 200;
 
@@ -118,7 +119,7 @@ export const actions: Actions = {
     if (!d1) return fail(503, { error: "Platform not ready" });
     const row = await loadRow(d1, params.id);
     if (!row || row.engineVersion !== 2)
-      return fail(404, { error: "Not found" });
+      return fail(404, { error: m.admin_err_not_found() });
     if (row.method !== "code" || row.codeSetKind !== "unique")
       return fail(400, { error: "This promotion doesn't use personal codes." });
     const fd = await request.formData();
@@ -188,7 +189,7 @@ export const actions: Actions = {
     if (!d1) return fail(503, { error: "Platform not ready" });
     const row = await loadRow(d1, params.id);
     if (!row || row.engineVersion !== 2)
-      return fail(404, { error: "Not found" });
+      return fail(404, { error: m.admin_err_not_found() });
     const next = !row.pausedLocally;
     await d1
       .prepare(
@@ -209,7 +210,7 @@ export const actions: Actions = {
     if (!d1) return fail(503, { error: "Platform not ready" });
     const row = await loadRow(d1, params.id);
     if (!row || row.engineVersion !== 2)
-      return fail(404, { error: "Not found" });
+      return fail(404, { error: m.admin_err_not_found() });
     if ((row.source ?? "admin").startsWith("connector:"))
       return fail(409, {
         error: "Managed by a connector: use Pause on this site.",

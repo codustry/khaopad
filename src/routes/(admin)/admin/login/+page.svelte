@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { submitEmailLogin } from './login-submit';
 	import { Button, Input, Label, Card, CardContent } from '$lib/components/ui';
 	import { ArrowRight, Sparkles } from '@lucide/svelte';
@@ -34,7 +35,7 @@
 </script>
 
 <svelte:head>
-	<title>{m.cms_sign_in()} — {m.cms_app_name()}</title>
+	<title>{m.cms_sign_in()} — {adminBrand()}</title>
 </svelte:head>
 
 <div class="grid min-h-screen lg:grid-cols-2">
@@ -58,24 +59,24 @@
 			>
 				ข
 			</span>
-			<span class="text-base font-semibold tracking-tight">Khao Pad</span>
+			<span class="text-base font-semibold tracking-tight">{adminBrand()}</span>
 		</a>
 
 		<div class="relative max-w-md space-y-5">
 			<div class="inline-flex items-center gap-2 rounded-full border border-border bg-background/60 px-3 py-1 text-xs font-medium backdrop-blur">
 				<Sparkles class="h-3.5 w-3.5 text-primary" />
-				<span class="text-muted-foreground">{m.cms_app_name()}</span>
+				<span class="text-muted-foreground">{adminBrand()}</span>
 			</div>
 			<h2 class="text-2xl font-semibold tracking-tight sm:text-3xl">
 				{m.cms_sign_in_description()}
 			</h2>
 			<p class="text-sm leading-relaxed text-muted-foreground">
-				ข้าวผัด — same dish, your sauce. A modular CMS for Cloudflare, multilingual since the first byte.
+				{m.admin_auth_tagline()}
 			</p>
 		</div>
 
 		<p class="relative text-xs text-muted-foreground">
-			© {new Date().getFullYear()} Khao Pad. MIT licensed.
+			{m.admin_auth_footer({ year: new Date().getFullYear(), brand: adminBrand() })}
 		</p>
 	</aside>
 
@@ -89,7 +90,7 @@
 				>
 					ข
 				</span>
-				<span class="text-base font-semibold tracking-tight">Khao Pad</span>
+				<span class="text-base font-semibold tracking-tight">{adminBrand()}</span>
 			</div>
 
 			<div class="mb-6">
@@ -101,7 +102,7 @@
 				<Card class="mb-5 border-dashed bg-muted/30">
 					<CardContent class="p-4">
 						<p class="text-sm">
-							No admin exists yet.
+							{m.admin_auth_no_admin()}
 							<a href={resolve('/(admin)/admin/signup')} class="font-medium text-primary underline-offset-4 hover:underline"
 								>{m.cms_sign_up()}</a
 							>
@@ -127,7 +128,7 @@
 						bind:value={email}
 						required
 						autocomplete="email"
-						placeholder="admin@example.com"
+						placeholder={m.admin_ph_admin_email()}
 					/>
 				</div>
 

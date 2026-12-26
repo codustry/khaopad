@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { Button } from '$lib/components/ui';
 	import { Page, Card, StatusBadge, EmptyState, enhanceWithToast } from '$lib/components/admin';
@@ -52,7 +53,7 @@
 </script>
 
 <svelte:head>
-	<title>{m.admin_apps_activity()} — {data.name} — {m.cms_app_name()}</title>
+	<title>{m.admin_apps_activity()} — {data.name} — {adminBrand()}</title>
 </svelte:head>
 
 <Page

@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { formatDate } from '$lib/utils';
 	import { Avatar, Badge, Button, Card, Input, Label } from '$lib/components/ui';
@@ -108,7 +109,7 @@
 </script>
 
 <svelte:head>
-	<title>{m.cms_users()} — {m.cms_app_name()}</title>
+	<title>{m.cms_users()} — {adminBrand()}</title>
 </svelte:head>
 
 <PageShell width="default">
@@ -150,7 +151,7 @@
 						name="email"
 						type="email"
 						bind:value={inviteEmail}
-						placeholder="teammate@example.com"
+						placeholder={m.admin_ph_teammate_email()}
 						required
 					/>
 				</div>

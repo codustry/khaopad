@@ -5,6 +5,7 @@
 	import { Button } from '$lib/components/ui';
 	import { PageShell, PageHeader, DataTable, StatusBadge, type Column } from '$lib/components/admin';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -56,7 +57,7 @@
 	<StatusBadge domain="product" status={c.status} />
 {/snippet}
 
-<svelte:head><title>{m.shop_admin_collections()} — {m.cms_app_name()}</title></svelte:head>
+<svelte:head><title>{m.shop_admin_collections()} — {adminBrand()}</title></svelte:head>
 
 <PageShell width="wide">
 	<PageHeader

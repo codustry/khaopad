@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { Download, FileJson } from '@lucide/svelte';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { Badge, Button, Input } from '$lib/components/ui';
 	import {
@@ -131,7 +132,7 @@
 {/snippet}
 
 <svelte:head>
-	<title>{m.cms_privacy()} — {m.cms_app_name()}</title>
+	<title>{m.cms_privacy()} — {adminBrand()}</title>
 </svelte:head>
 
 <Page

@@ -13,6 +13,7 @@
 	 * dependency for it.
 	 */
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { TrendingUp } from '@lucide/svelte';
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui';
 	import { PageShell, PageHeader, DataTable, type Column } from '$lib/components/admin';
@@ -107,7 +108,7 @@
 {/snippet}
 
 <svelte:head>
-	<title>{m.cms_analytics_title()} — {m.cms_app_name()}</title>
+	<title>{m.cms_analytics_title()} — {adminBrand()}</title>
 </svelte:head>
 
 <PageShell width="wide">

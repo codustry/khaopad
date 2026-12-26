@@ -37,7 +37,7 @@
 		['cash', m.shop_pay_method_cash],
 		['other', m.shop_pay_method_other],
 	]);
-	const totalLabel = $derived(formatSatang(totalSatang as Satang));
+	const totalLabel = $derived(formatSatang(totalSatang as Satang, 'th'));
 
 	let formEl = $state<HTMLFormElement | null>(null);
 	let confirmed = false;
