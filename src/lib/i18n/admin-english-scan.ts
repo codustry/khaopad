@@ -8,7 +8,8 @@
 
 /**
  * Latin words (`minLength`+ letters) in `text` that are not allow-listed
- * `terms`. Terms with a space ("LINE Tag") match as phrases.
+ * `terms`. Terms with a space or punctuation ("LINE Tag", "(slug)") match
+ * as phrases.
  */
 export function latinWords(
   text: string,
@@ -17,7 +18,7 @@ export function latinWords(
 ): string[] {
   const single = new Set(terms.map((t) => t.toLowerCase()));
   const phrases = terms
-    .filter((t) => t.includes(" "))
+    .filter((t) => !/^[\w-]+$/.test(t))
     .sort((a, b) => b.length - a.length);
   let cleaned = text;
   for (const p of phrases) cleaned = cleaned.split(p).join(" ");

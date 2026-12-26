@@ -71,7 +71,6 @@
     "POST",
     "webhook",
     "webhooks",
-    "slug",
     "POS",
     "THB",
     "Enter",
@@ -86,7 +85,8 @@
     "ID",
     "EN",
     "TH",
-    "Escape"
+    "Escape",
+    "(slug)"
   ],
   "keys": {
     "cms_app_name": "Engine product name; deployments override it with their own brand.",

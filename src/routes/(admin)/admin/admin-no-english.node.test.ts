@@ -175,6 +175,8 @@ describe("scanner", () => {
     expect(foreignWords("ร้านของฉัน")).toEqual([]);
     expect(foreignWords("เชื่อมต่อ LINE และ Stripe")).toEqual([]);
     expect(foreignWords("เมื่อสถานะเป็น Published")).toEqual(["Published"]);
+    expect(foreignWords("ลิงก์ของหน้า (slug)")).toEqual([]);
+    expect(foreignWords("เปลี่ยน slug ของสินค้า")).toEqual(["slug"]);
   });
 });
 
