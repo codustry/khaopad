@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import { enhance } from '$app/forms';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { Badge, Button } from '$lib/components/ui';
 	import { PageShell, PageHeader, StatusBadge, type StatusTone } from '$lib/components/admin';
 	import { MessageSquare } from '@lucide/svelte';
@@ -55,7 +56,7 @@
 </script>
 
 <svelte:head>
-	<title>{m.cms_comments()} — {m.cms_app_name()}</title>
+	<title>{m.cms_comments()} — {adminBrand()}</title>
 </svelte:head>
 
 <PageShell>

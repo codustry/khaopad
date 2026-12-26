@@ -8,6 +8,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { PageShell } from '$lib/components/admin';
 	import { Button } from '$lib/components/ui';
 
@@ -29,7 +30,15 @@
 	);
 	// The thrown message is shown for 4xx (written by us, e.g. "Editors and
 	// above can manage pages.") but not for 5xx, which may be internal.
-	const message = $derived(status < 500 ? page.error?.message : undefined);
+	//
+	// Bare engine phrases ("Not found", "Forbidden") add nothing to the
+	// translated title and would show English in a Thai admin, so they
+	// are dropped.
+	const GENERIC = new Set(['not found', 'forbidden', 'unauthorized', 'internal error']);
+	const message = $derived.by(() => {
+		const text = status < 500 ? page.error?.message : undefined;
+		return text && !GENERIC.has(text.trim().toLowerCase()) ? text : undefined;
+	});
 
 	function goBack() {
 		history.back();
@@ -37,7 +46,7 @@
 </script>
 
 <svelte:head>
-	<title>{status} {title} — {m.cms_app_name()}</title>
+	<title>{status} {title} — {adminBrand()}</title>
 	<meta name="robots" content="noindex,nofollow" />
 </svelte:head>
 

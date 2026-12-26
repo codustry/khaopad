@@ -39,6 +39,8 @@
 		Toolbar,
 		type Column
 	} from '$lib/components/admin/kit';
+	import { adminTitle } from '$lib/components/admin/admin-title';
+	import { localeEndonym } from '$lib/i18n/admin-locale';
 	import { SAMPLE, TYPE_ROLES } from './sample-copy';
 	import type { PageData } from './$types';
 
@@ -64,17 +66,17 @@
 	let dirty = $state(true);
 
 	const SPACING = [
-		['--admin-space-field', '6', 'label → control → help'],
-		['gap-2', '8', 'rows in a group'],
-		['--admin-space-stack', '16', 'fields in a form, blocks in a card'],
-		['--admin-space-card', '16 · 20 md', 'card padding'],
-		['--admin-space-section', '16 · 20 md', 'between cards']
+		['--admin-space-field', '6', m.admin_kit_use_field],
+		['gap-2', '8', m.admin_kit_use_group],
+		['--admin-space-stack', '16', m.admin_kit_use_stack],
+		['--admin-space-card', '16 · 20 md', m.admin_kit_use_card],
+		['--admin-space-section', '16 · 20 md', m.admin_kit_use_section]
 	] as const;
 	const SIZES = [
-		['--admin-control-h', '44 · 36 md', 'text field, select, button'],
-		['--admin-row-h', '44 · 36 md', 'switch row, checkbox row, list row'],
-		['--admin-radius-control', '8', 'fields, buttons'],
-		['--admin-radius-card', '12', 'cards, stat cards']
+		['--admin-control-h', '44 · 36 md', m.admin_kit_use_control],
+		['--admin-row-h', '44 · 36 md', m.admin_kit_use_row],
+		['--admin-radius-control', '8', m.admin_kit_use_radius_control],
+		['--admin-radius-card', '12', m.admin_kit_use_radius_card]
 	] as const;
 </script>
 
@@ -86,7 +88,7 @@
 {/snippet}
 
 <svelte:head>
-	<title>{m.admin_kit_title()}</title>
+	<title>{adminTitle(m.admin_kit_title())}</title>
 </svelte:head>
 
 {#snippet switcher()}
@@ -96,13 +98,13 @@
 			href={href({ sample: 'th' })}
 			size="sm"
 			variant={data.sample === 'th' ? 'default' : 'outline'}
-			aria-current={data.sample === 'th' ? 'true' : undefined}>ไทย</Button
+			aria-current={data.sample === 'th' ? 'true' : undefined}>{localeEndonym('th')}</Button
 		>
 		<Button
 			href={href({ sample: 'en' })}
 			size="sm"
 			variant={data.sample === 'en' ? 'default' : 'outline'}
-			aria-current={data.sample === 'en' ? 'true' : undefined}>English</Button
+			aria-current={data.sample === 'en' ? 'true' : undefined}>{localeEndonym('en')}</Button
 		>
 		<span class="type-help ink-subdued ml-2">{m.admin_kit_view()}</span>
 		<Button
@@ -139,13 +141,13 @@
 		<div lang={data.sample}>
 			<Stack gap="section">
 				<!-- ── Tokens ── -->
-				<Card title="Type roles" description="src/app.css · type-*">
+				<Card title={m.admin_kit_type_roles()} description="src/app.css · type-*">
 					<Stack gap="tight">
 						{#each TYPE_ROLES as [cls, role, spec] (cls)}
 							<div class="grid gap-1 border-b border-border pb-2 last:border-b-0 md:grid-cols-[12rem_1fr] md:gap-4">
 								<div>
 									<code class="type-caption font-mono">{cls}</code>
-									<div class="type-caption ink-subdued">{role} · {spec}</div>
+									<div class="type-caption ink-subdued">{role()} · {spec}</div>
 								</div>
 								<p class={cls}>{cls === 'type-display' ? '฿12,480' : s.cardTitle}</p>
 							</div>
@@ -154,24 +156,24 @@
 				</Card>
 
 				<div class="grid gap-[var(--admin-space-section)] lg:grid-cols-2 [&>*]:min-w-0">
-					<Card title="Spacing" description="--admin-space-*">
+					<Card title={m.admin_kit_spacing()} description="--admin-space-*">
 						<Stack gap="tight">
 							{#each SPACING as [token, px, use] (token)}
 								<Inline gap="loose" wrap={false}>
 									<code class="type-caption w-44 shrink-0 font-mono">{token}</code>
 									<span class="type-help w-16 shrink-0 tabular-nums">{px}</span>
-									<span class="type-help ink-subdued min-w-0">{use}</span>
+									<span class="type-help ink-subdued min-w-0">{use()}</span>
 								</Inline>
 							{/each}
 						</Stack>
 					</Card>
-					<Card title="Sizes and radii" description="--admin-control-h · --admin-row-h · --admin-radius-*">
+					<Card title={m.admin_kit_sizes()} description="--admin-control-h · --admin-row-h · --admin-radius-*">
 						<Stack gap="tight">
 							{#each SIZES as [token, px, use] (token)}
 								<Inline gap="loose" wrap={false}>
 									<code class="type-caption w-44 shrink-0 font-mono">{token}</code>
 									<span class="type-help w-16 shrink-0 tabular-nums">{px}</span>
-									<span class="type-help ink-subdued min-w-0">{use}</span>
+									<span class="type-help ink-subdued min-w-0">{use()}</span>
 								</Inline>
 							{/each}
 							<Inline gap="loose">
@@ -185,7 +187,7 @@
 				</div>
 
 				<!-- ── Page ── -->
-				<Card title="Page" description="Page · PageHeader: back, title, badge, description, actions">
+				<Card title={m.admin_kit_page()} description={m.admin_kit_page_desc({ components: 'Page · PageHeader' })}>
 					<div class="rounded-[var(--admin-radius-control)] border border-dashed border-border p-[var(--admin-space-card)]">
 						<PageHeader title={s.pageTitle} description={s.pageDescription} backHref="#" backLabel={s.pageTitle} class="mb-0 lg:mb-0">
 							{#snippet titleMeta()}<Badge status="active" tone="success" label={s.badges[0]} />{/snippet}
@@ -232,7 +234,7 @@
 				</div>
 
 				<!-- ── Forms ── -->
-				<Card title="FormField · TextInput · Select · Textarea" description="label 500 · help 13/20 · error 13/20 critical · 6px between">
+				<Card title="FormField · TextInput · Select · Textarea" description={m.admin_kit_forms_desc()}>
 					<div class="grid gap-[var(--admin-space-stack)] md:grid-cols-2 [&>*]:min-w-0">
 						<FormField label={s.label} help={s.help}>
 							{#snippet control(a)}
@@ -275,7 +277,7 @@
 				</Card>
 
 				<div class="grid gap-[var(--admin-space-section)] lg:grid-cols-2 [&>*]:min-w-0">
-					<Card title="SwitchRow · CheckboxRow" description="row 44px phone / 36px desktop · same label type as a field">
+					<Card title="SwitchRow · CheckboxRow" description={m.admin_kit_rows_desc()}>
 						<Stack gap="tight">
 							<SwitchRow label={s.switchLabel} bind:checked={switchOn} />
 							<SwitchRow label={s.switchLabel} description={s.switchHelp} />
@@ -285,7 +287,7 @@
 						</Stack>
 					</Card>
 					<Card title="Stack · Inline · Toolbar · LinkAction">
-						<Toolbar label="Toolbar">
+						<Toolbar label={m.admin_kit_toolbar()}>
 							{#snippet start()}
 								<TextInput type="search" placeholder={s.search} aria-label={s.search} width="medium" />
 							{/snippet}
@@ -302,7 +304,7 @@
 				</div>
 
 				<!-- ── Data ── -->
-				<Card title="DataTable" description="header 13/20 500 subdued · cell body" flush>
+				<Card title="DataTable" description={m.admin_kit_table_desc()} flush>
 					<DataTable {columns} rows={[...s.orders]} getKey={(r) => r.id} bare rowHref={() => '#'} rowLabel={(r) => r.id} />
 				</Card>
 
@@ -311,7 +313,7 @@
 						<DescriptionList items={s.dl.map(([term, value]) => ({ term, value }))} />
 						<DescriptionList layout="columns" items={s.dl.slice(0, 2).map(([term, value]) => ({ term, value }))} />
 					</Card>
-					<Card title="Badge" description="type-caption 500 · six tones">
+					<Card title="Badge" description={m.admin_kit_badge_desc({ role: 'type-caption' })}>
 						<Inline>
 							{#each TONES as tone, i (tone)}
 								<Badge status={tone} {tone} label={s.badges[i]} />
@@ -348,8 +350,8 @@
 					</Card>
 				</div>
 
-				<Card title="SaveBar" description="One per form: sticky at the bottom while the form is dirty">
-					<SwitchRow label="dirty" bind:checked={dirty} />
+				<Card title="SaveBar" description={m.admin_kit_savebar_desc()}>
+					<SwitchRow label={m.admin_kit_dirty()} bind:checked={dirty} />
 					<div class="overflow-hidden rounded-[var(--admin-radius-control)] border border-dashed border-border">
 						<SaveBar {dirty} alwaysVisible onSave={() => (dirty = false)} onDiscard={() => (dirty = false)} saveLabel={s.save} message={dirty ? s.unsaved : undefined} class="static mx-0 mt-0 sm:mx-0 lg:mx-0" />
 					</div>

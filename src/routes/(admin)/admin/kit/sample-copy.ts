@@ -3,6 +3,8 @@
  * fictional data (a small homeware shop, round numbers); never a real
  * customer, never a real ID.
  */
+import * as m from "$lib/paraglide/messages";
+
 export const SAMPLE = {
   th: {
     pageTitle: "การชำระเงิน",
@@ -140,13 +142,13 @@ export type SampleLocale = keyof typeof SAMPLE;
 
 /** The type roles, in scale order, for the specimen table. */
 export const TYPE_ROLES = [
-  ["type-title", "Page title", "20/30 · 24/32 md, 600"],
-  ["type-heading", "Card title", "16/24, 600"],
-  ["type-subheading", "Section title", "15/24 · 14/22 md, 600"],
-  ["type-label", "Label, toggle, list title", "15/24 · 14/22 md, 500"],
-  ["type-body", "Body, table cell", "15/24 · 14/22 md, 400"],
-  ["type-control", "Text in a field", "16/24 · 14/22 md"],
-  ["type-help", "Help, description, table header, meta", "13/20, 400"],
-  ["type-caption", "Badge, counter", "12/18, 400"],
-  ["type-display", "Stat figure", "24/32, 600, tabular"],
+  ["type-title", m.admin_kit_role_title, "20/30 · 24/32 md, 600"],
+  ["type-heading", m.admin_kit_role_heading, "16/24, 600"],
+  ["type-subheading", m.admin_kit_role_subheading, "15/24 · 14/22 md, 600"],
+  ["type-label", m.admin_kit_role_label, "15/24 · 14/22 md, 500"],
+  ["type-body", m.admin_kit_role_body, "15/24 · 14/22 md, 400"],
+  ["type-control", m.admin_kit_role_control, "16/24 · 14/22 md"],
+  ["type-help", m.admin_kit_role_help, "13/20, 400"],
+  ["type-caption", m.admin_kit_role_caption, "12/18, 400"],
+  ["type-display", m.admin_kit_role_display, "24/32, 600, tabular-nums"],
 ] as const;

@@ -4,7 +4,7 @@
 	import MediaPicker from './MediaPicker.svelte';
 	// Lucide icons, not emoji: 🔗 and 🖼 render as empty boxes where the
 	// system emoji font lacks them (X18).
-	import { ImagePlus, Link } from '@lucide/svelte';
+	import { ImagePlus, Link, List, ListOrdered } from '@lucide/svelte';
 	import type { MediaRecord } from '$lib/server/media/types';
 
 	let {
@@ -307,7 +307,7 @@
 				title={m.cms_editor_btn_ul()}
 				class="inline-flex min-h-11 min-w-11 items-center justify-center px-2 py-1 rounded md:min-h-9 md:min-w-9 hover:bg-muted text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 			>
-				<span aria-hidden="true">• list</span>
+				<List class="h-4 w-4" aria-hidden="true" />
 				<span class="sr-only">{m.cms_editor_btn_ul()}</span>
 			</button>
 			<button
@@ -316,7 +316,7 @@
 				title={m.cms_editor_btn_ol()}
 				class="inline-flex min-h-11 min-w-11 items-center justify-center px-2 py-1 rounded md:min-h-9 md:min-w-9 hover:bg-muted text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 			>
-				<span aria-hidden="true">1. list</span>
+				<ListOrdered class="h-4 w-4" aria-hidden="true" />
 				<span class="sr-only">{m.cms_editor_btn_ol()}</span>
 			</button>
 			<button

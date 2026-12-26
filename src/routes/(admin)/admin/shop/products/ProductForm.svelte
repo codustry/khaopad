@@ -71,6 +71,7 @@
 		Pencil
 	} from '@lucide/svelte';
 	import * as m from '$lib/paraglide/messages';
+	import { variantLabel } from '$lib/shop/variant-label';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { Button, Input } from '$lib/components/ui';
 	import * as Popover from '$lib/components/ui/popover';
@@ -452,7 +453,7 @@
 		const cost = f.cost.trim() ? parseBahtToSatang(f.cost) : null;
 		return marginOf(price, cost);
 	}
-	const money = (amount: number) => formatSatang(amount as Satang, locale === 'th' ? 'th' : 'en');
+	const money = (amount: number) => formatSatang(amount as Satang, 'th');
 
 	// ── Variant structure (existing product) ────────────────────────
 	let structBusy = $state(false);
@@ -1629,7 +1630,7 @@
 												{#each bundleCandidates as candidate (candidate.variantId)}
 													{#if candidate.variantId === component.variantId || !chosenIds.has(candidate.variantId)}
 														<option value={candidate.variantId}>
-															{candidate.productTitle}{candidate.variantTitle ? ` — ${candidate.variantTitle}` : ''}{candidate.sku
+															{candidate.productTitle}{variantLabel(candidate.variantTitle) ? ` — ${variantLabel(candidate.variantTitle)}` : ''}{candidate.sku
 																? ` (${candidate.sku})`
 																: ''}
 														</option>

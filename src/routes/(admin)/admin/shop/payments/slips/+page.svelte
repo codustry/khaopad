@@ -13,6 +13,7 @@
 	import { formatSatang, type Satang } from '$plugins/shop/money';
 	import { slipRefLabel, type SlipChecks } from '$plugins/shop/slip-check';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -94,7 +95,7 @@
 
 	const when = (iso: string | null) =>
 		iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—';
-	const money = (v: number | null) => (v === null ? '—' : formatSatang(v as Satang));
+	const money = (v: number | null) => (v === null ? '—' : formatSatang(v as Satang, 'th'));
 	const errorFor = (id: string) =>
 		form && 'error' in form && form.checkId === id ? (form.error as string) : null;
 	let busy = $state<string | null>(null);
@@ -108,7 +109,7 @@
 </script>
 
 <svelte:head>
-	<title>{m.shop_slips_title()}</title>
+	<title>{m.shop_slips_title()} — {adminBrand()}</title>
 </svelte:head>
 
 <PageShell>

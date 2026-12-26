@@ -23,6 +23,7 @@
 	} from '$lib/components/admin';
 	import SeoPanel from '$lib/components/admin/SeoPanel.svelte';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import type { PageData, ActionData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -127,12 +128,12 @@
 		disabled={!isMember(p.id)}
 		onclick={() => toggleMember(p.id, false)}
 	>
-		Remove
+		{m.admin_reg_remove()}
 	</Button>
 {/snippet}
 
 <svelte:head>
-	<title>{titleEn || collection.slug} — {m.cms_app_name()}</title>
+	<title>{titleEn || collection.slug} — {adminBrand()}</title>
 </svelte:head>
 
 <PageShell width="wide">
@@ -299,7 +300,7 @@
 						disabled={saving}
 					/>
 					<p class="text-xs text-muted-foreground">
-						Shared across locales and normalized to English-only ASCII.
+						{m.admin_slug_shared_ascii()}
 					</p>
 				</div>
 				<div class="space-y-2">
@@ -358,12 +359,12 @@
 		<!-- Saved membership, as links out to each product editor. -->
 		<section class="space-y-3">
 			<h2 class="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-				In this collection
+				{m.admin_collection_members()}
 			</h2>
 			<DataTable columns={memberColumns} rows={data.products} getKey={(p) => p.id}>
 				{#snippet empty()}
 					<p class="text-sm text-muted-foreground">
-						No products yet — tick some above and save.
+						{m.admin_collection_members_empty()}
 					</p>
 				{/snippet}
 			</DataTable>
@@ -372,10 +373,9 @@
 		<section class="rounded-lg border border-destructive/40 p-4">
 			<div class="flex items-start justify-between gap-4">
 				<div>
-					<p class="text-sm font-medium">Delete collection</p>
+					<p class="text-sm font-medium">{m.admin_collection_delete()}</p>
 					<p class="text-xs text-muted-foreground">
-						Removes the collection and its product assignments. The products themselves are
-						untouched.
+						{m.admin_collection_delete_help()}
 					</p>
 				</div>
 				<form

@@ -11,6 +11,7 @@
 	} from '$lib/components/admin';
 	import { formatSatang, type Satang } from '$plugins/shop/money';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -68,7 +69,7 @@
 	);
 	const csvHref = $derived(`/admin/reports/marketing/csv?${query}`);
 
-	const money = (s: number) => formatSatang(s as Satang);
+	const money = (s: number) => formatSatang(s as Satang, 'th');
 	const share = (r: Row) =>
 		report.totals.revenueSatang > 0
 			? `${Math.round((r.revenueSatang / report.totals.revenueSatang) * 100)}%`
@@ -76,7 +77,7 @@
 </script>
 
 <svelte:head>
-	<title>{m.shop_mkt_title()} — {m.cms_app_name()}</title>
+	<title>{m.shop_mkt_title()} — {adminBrand()}</title>
 </svelte:head>
 
 {#snippet keyCell(r: Row)}

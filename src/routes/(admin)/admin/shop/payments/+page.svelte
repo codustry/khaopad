@@ -12,6 +12,7 @@
 	import { resolve } from '$app/paths';
 	import { enhance } from '$app/forms';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import {
 		Badge,
 		Banner,
@@ -49,7 +50,7 @@
 </script>
 
 <svelte:head>
-	<title>{m.shop_admin_payments()}</title>
+	<title>{m.shop_admin_payments()} — {adminBrand()}</title>
 </svelte:head>
 
 <Page title={m.shop_admin_payments()} width="form">

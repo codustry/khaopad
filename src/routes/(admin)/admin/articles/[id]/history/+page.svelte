@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { History } from '@lucide/svelte';
 	import { Avatar, Badge, Button } from '$lib/components/ui';
 	import { PageShell, PageHeader, DataTable, type Column } from '$lib/components/admin';
@@ -65,7 +66,7 @@
 {/snippet}
 
 <svelte:head>
-	<title>{m.cms_history_title()} — {m.cms_app_name()}</title>
+	<title>{m.cms_history_title()} — {adminBrand()}</title>
 </svelte:head>
 
 <PageShell width="wide">
@@ -74,7 +75,7 @@
 		description={m.cms_history_help()}
 		icon={History}
 		breadcrumbs={[
-			{ label: 'Articles', href: resolve('/(admin)/admin/articles') },
+			{ label: m.cms_articles(), href: resolve('/(admin)/admin/articles') },
 			{
 				label: articleTitle,
 				href: resolve('/(admin)/admin/articles/[id]', { id: data.article.id }),

@@ -3,6 +3,7 @@
 	import { BarChart3 } from '@lucide/svelte';
 	import { PageShell, PageHeader } from '$lib/components/admin';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -13,7 +14,7 @@
 </script>
 
 <svelte:head>
-	<title>{m.shop_admin_analytics()} — {data.productTitle} — {m.cms_app_name()}</title>
+	<title>{m.shop_admin_analytics()} — {data.productTitle} — {adminBrand()}</title>
 </svelte:head>
 
 <PageShell>

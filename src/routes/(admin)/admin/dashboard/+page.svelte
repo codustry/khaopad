@@ -31,6 +31,8 @@
 	 */
 	import { resolve } from '$app/paths';
 	import * as m from '$lib/paraglide/messages';
+	import { variantLabel } from '$lib/shop/variant-label';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { Badge, Button } from '$lib/components/ui';
 	import { TrendChart, Sparkline } from '$lib/components/admin';
@@ -136,7 +138,7 @@
 </script>
 
 <svelte:head>
-	<title>{m.cms_dashboard()} — {m.cms_app_name()}</title>
+	<title>{m.cms_dashboard()} — {adminBrand()}</title>
 </svelte:head>
 
 <!--
@@ -407,7 +409,7 @@
 										<ListRow
 											href={resolve('/(admin)/admin/shop/products/[id]', { id: row.productId })}
 											title={row.productTitle ?? row.variantTitle}
-											meta={row.productTitle && row.variantTitle ? row.variantTitle : undefined}
+											meta={row.productTitle ? variantLabel(row.variantTitle) || undefined : undefined}
 										>
 											{#snippet trailing()}
 												<span class={row.available <= 0 ? 'ink-critical' : 'ink-subdued'}>

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { Card } from '$lib/components/admin';
 	import SeoPanel from '$lib/components/admin/SeoPanel.svelte';
 	import { Input, Label } from '$lib/components/ui';
@@ -30,7 +31,7 @@
 </script>
 
 <svelte:head>
-	<title>{enTitle} — {m.shop_admin_products()} — {m.cms_app_name()}</title>
+	<title>{enTitle} — {m.shop_admin_products()} — {adminBrand()}</title>
 </svelte:head>
 
 <!--

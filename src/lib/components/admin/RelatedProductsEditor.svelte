@@ -11,6 +11,7 @@
 	import { enhance } from '$app/forms';
 	import { Package, Save } from '@lucide/svelte';
 	import { Button } from '$lib/components/ui';
+	import * as m from '$lib/paraglide/messages';
 
 	type RefKind = 'featured' | 'mentioned' | 'promoted';
 	type ProductChoice = { id: string; title: string; slug: string };
@@ -58,14 +59,13 @@
 	<div class="flex items-center gap-3">
 		<Package class="h-5 w-5 text-muted-foreground" />
 		<h2 class="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-			Related products
+			{m.admin_related_products()}
 		</h2>
 	</div>
 
 	{#if productChoices.length === 0}
 		<p class="text-sm text-muted-foreground">
-			No published products to link. When the shop plugin has active
-			products, they'll appear here for cross-referencing.
+			{m.admin_related_products_empty()}
 		</p>
 	{:else}
 		<form
@@ -103,9 +103,9 @@
 							disabled={submitting}
 						>
 							<option value="none">—</option>
-							<option value="featured">featured</option>
-							<option value="mentioned">mentioned</option>
-							<option value="promoted">promoted</option>
+							<option value="featured">{m.admin_related_kind_featured()}</option>
+							<option value="mentioned">{m.admin_related_kind_mentioned()}</option>
+							<option value="promoted">{m.admin_related_kind_promoted()}</option>
 						</select>
 					</label>
 				{/each}
@@ -114,23 +114,23 @@
 			<div class="flex justify-end">
 				<Button type="submit" size="sm" disabled={submitting}>
 					<Save class="mr-2 h-3.5 w-3.5" />
-					{submitting ? 'Saving…' : 'Save related products'}
+					{submitting ? m.admin_related_saving() : m.admin_related_save()}
 				</Button>
 			</div>
 
 			<p class="text-xs text-muted-foreground">
-				<strong>featured</strong> = hero product on the article ·
-				<strong>mentioned</strong> = passing reference ·
-				<strong>promoted</strong> = paid placement. All show as cards
-				at the bottom of the article page.
+				<strong>{m.admin_related_kind_featured()}</strong> = {m.admin_related_featured_help()} ·
+				<strong>{m.admin_related_kind_mentioned()}</strong> = {m.admin_related_mentioned_help()} ·
+				<strong>{m.admin_related_kind_promoted()}</strong> = {m.admin_related_promoted_help()}
+				{m.admin_related_cards_note()}
 			</p>
 			<p class="text-xs text-muted-foreground">
 				<!-- &lbrace;/&rbrace; entities rather than {'{'} mustaches: Svelte
 				     treats a bare { as an expression delimiter, and the entity
 				     form renders identically without a useless interpolation. -->
-				Tip: use <code>:::product&lbrace;slug=your-product&rbrace;</code> in the
-				article body to embed an inline product card in the middle of
-				the content.
+				{m.admin_related_tip_before()}
+				<code>:::product&lbrace;slug=your-product&rbrace;</code>
+				{m.admin_related_tip_after()}
 			</p>
 		</form>
 	{/if}

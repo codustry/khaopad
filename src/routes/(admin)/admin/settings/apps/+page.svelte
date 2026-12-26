@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { Page, Card, StatusBadge, EmptyState } from '$lib/components/admin';
 	import { ChevronRight, KeyRound, Plug, Webhook } from '@lucide/svelte';
@@ -26,7 +27,7 @@
 </script>
 
 <svelte:head>
-	<title>{m.admin_apps_title()} — {m.cms_app_name()}</title>
+	<title>{m.admin_apps_title()} — {adminBrand()}</title>
 </svelte:head>
 
 <Page title={m.admin_apps_title()} description={m.admin_apps_help()}>

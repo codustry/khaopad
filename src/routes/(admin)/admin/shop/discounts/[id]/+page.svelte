@@ -7,6 +7,7 @@
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { formatMoney } from '$lib/i18n/format';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import type { PageData, ActionData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -54,7 +55,7 @@
 </script>
 
 <svelte:head>
-	<title>{title} — {m.shop_admin_discounts()} — {m.cms_app_name()}</title>
+	<title>{title} — {m.shop_admin_discounts()} — {adminBrand()}</title>
 </svelte:head>
 
 <PageShell width="wide">
@@ -195,7 +196,7 @@
 						</div>
 						<div class="space-y-1">
 							<Label for="g_emails" class="text-xs">{m.promo_codes_emails()}</Label>
-							<textarea id="g_emails" name="emails" rows="2" class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm" placeholder="a@example.com"></textarea>
+							<textarea id="g_emails" name="emails" rows="2" class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm" placeholder={m.admin_ph_customer_emails()}></textarea>
 						</div>
 						<Button type="submit">{m.promo_codes_generate()}</Button>
 						<p class="text-xs text-muted-foreground sm:col-span-4">{m.promo_codes_generate_help({ max: String(data.maxBatch) })}</p>
