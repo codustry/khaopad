@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { page } from '$app/state';
+	import { localeEndonym } from '$lib/i18n/admin-locale';
 	import * as m from '$lib/paraglide/messages';
 	import {
 		Button,
@@ -40,6 +42,10 @@
 	const mismatch = $derived(
 		confirmPassword.length > 0 && newPassword !== confirmPassword
 	);
+	// Set by the updateLanguage action's redirect (a full page load, so
+	// the page renders in the newly chosen language).
+	const languageSaved = $derived(page.url.searchParams.get('saved') === 'language');
+
 	const canSubmitPassword = $derived(
 		currentPassword.length > 0 && newPassword.length >= 8 && !mismatch
 	);
@@ -62,6 +68,14 @@
 			role="alert"
 		>
 			{form.error}
+		</div>
+	{/if}
+	{#if languageSaved && !form}
+		<div
+			class="mb-6 rounded-md border border-primary/30 bg-primary/5 px-3 py-2.5 text-sm text-foreground"
+			role="status"
+		>
+			{m.cms_profile_language_saved()}
 		</div>
 	{/if}
 	{#if form?.ok}
@@ -133,6 +147,38 @@
 					<Button type="submit" disabled={savingProfile}>
 						{m.cms_save()}
 					</Button>
+				</form>
+			</CardContent>
+		</Card>
+
+		<!--
+			Admin language. A plain form POST (no use:enhance): the action
+			redirects, and the full page load renders in the new language.
+			Paraglide messages are not re-evaluated by a soft update.
+		-->
+		<Card>
+			<CardHeader>
+				<CardTitle>{m.cms_profile_language()}</CardTitle>
+			</CardHeader>
+			<CardContent>
+				<form method="POST" action="?/updateLanguage" class="space-y-6">
+					<div class="space-y-1.5">
+						<Label for="adminLocale" class="sr-only">{m.cms_profile_language()}</Label>
+						<select
+							id="adminLocale"
+							name="adminLocale"
+							value={data.profile.adminLocale ?? ''}
+							class="flex h-11 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 sm:h-9 sm:text-sm"
+						>
+							<option value="">{m.cms_profile_language_auto()}</option>
+							{#each data.adminLocales as locale (locale)}
+								<option value={locale} lang={locale}>{localeEndonym(locale)}</option>
+							{/each}
+						</select>
+						<p class="text-xs text-muted-foreground">{m.cms_profile_language_help()}</p>
+					</div>
+
+					<Button type="submit">{m.cms_save()}</Button>
 				</form>
 			</CardContent>
 		</Card>

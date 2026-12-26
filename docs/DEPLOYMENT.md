@@ -121,6 +121,16 @@ Shown in the README but worth repeating:
 
 After first deploy: visit `https://your-domain.com/admin` → see the "No admin exists yet" banner → `/admin/signup` → bootstrap the first super_admin. Do this right away: until a super_admin exists, the bootstrap page is open to anyone. Everyone else joins through an invitation from `/admin/users`; there is no public sign-up.
 
+## Admin language (optional)
+
+The admin's language is separate from the storefront's. One optional plain var (`wrangler.toml` `[vars]`) sets it for people who have not chosen one:
+
+| Var                    | Default | Effect                                                                                                                                                                 |
+| ---------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ADMIN_DEFAULT_LOCALE` | `th`    | Admin language when the user has no saved preference (Admin → Profile), no `KP_ADMIN_LOCALE` cookie, and a browser language the admin does not offer. Example: `"en"`. |
+
+The admin offers only locales whose admin strings are at least 98% translated, so a value outside that set is ignored and `DEFAULT_LOCALE` applies. The full order is in [I18N.md](./I18N.md#locale-resolution-priority). Migration `0074_admin_locale` adds the `users.admin_locale` column that stores each user's choice; apply it with the usual `db:migrate:remote:*` step.
+
 ## Media on a shared CDN bucket (optional)
 
 By default media lives at `media/<id>/<file>` in the `MEDIA_BUCKET` R2 bucket and is served through `/api/media/<id>`. Two optional plain vars (`wrangler.toml` `[vars]`) change that for sites that keep media in a shared bucket with a custom domain:
