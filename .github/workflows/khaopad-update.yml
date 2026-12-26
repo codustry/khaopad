@@ -4,13 +4,20 @@ name: Khao Pad update
 # /admin/settings/updates through the updater GitHub App, or by hand from
 # the Actions tab. See docs/UPDATING.md.
 #
+#   validate     check that the tag is a published release.
 #   verify       merge the release tag into khaopad-update/<tag>, then
-#                install, compile messages, svelte-check, vitest, build.
-#                Read-only token, no secrets: dependency code runs here.
+#                install, compile messages, svelte-check, vitest, build,
+#                and upload the build. Read-only token, no secrets:
+#                dependency code runs here.
 #   push         redo the same merge (no install, no dependency code),
 #                prove it produced the same tree, push the branch and
 #                open or update the pull request.
-#   staging      build that commit and deploy it to the staging Worker.
+#   staging      deploy verify's build of that tree to the staging Worker.
+#
+# Runners: verify runs where Pick runner says, GitHub-hosted by default or
+# a self-hosted runner when the repo sets CI_RUNS_ON (docs/UPDATING.md).
+# push (write token) and staging (Cloudflare token) always stay on
+# GitHub-hosted ubuntu-latest, a fresh VM per job.
 #
 # Any conflict or failed check stops the run before anything is pushed;
 # the admin page reads the conflicted files back from the job log.
@@ -39,16 +46,15 @@ env:
   UPSTREAM_REPO: codustry/khaopad
 
 jobs:
-  verify:
+  # On GitHub-hosted, so verify needs nothing beyond git, bash and Node on
+  # a self-hosted machine (no gh CLI).
+  validate:
     # The engine repo has nothing to update itself from.
     if: github.repository != 'codustry/khaopad'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       tag: ${{ steps.validate.outputs.tag }}
-      base_sha: ${{ steps.merge.outputs.base_sha }}
-      branch: ${{ steps.merge.outputs.branch }}
-      branch_sha: ${{ steps.merge.outputs.branch_sha }}
-      tree: ${{ steps.merge.outputs.tree }}
     steps:
       - name: Validate tag
         id: validate
@@ -72,11 +78,30 @@ jobs:
           fi
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
+  pick-runner:
+    if: github.repository != 'codustry/khaopad'
+    uses: ./.github/workflows/pick-runner.yml
+    permissions: {}
+    secrets:
+      RUNNER_STATUS_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
+
+  verify:
+    needs: [validate, pick-runner]
+    runs-on: ${{ fromJSON(needs.pick-runner.outputs.runs-on || '"ubuntu-latest"') }}
+    timeout-minutes: 45
+    outputs:
+      tag: ${{ needs.validate.outputs.tag }}
+      base_sha: ${{ steps.merge.outputs.base_sha }}
+      branch: ${{ steps.merge.outputs.branch }}
+      branch_sha: ${{ steps.merge.outputs.branch_sha }}
+      tree: ${{ steps.merge.outputs.tree }}
+    steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           # Nothing in this job pushes, and dependency install scripts run
-          # below: leave no credential in .git/config for them to find.
+          # below: leave no credential in .git/config for them to find (on
+          # a self-hosted runner the workspace outlives the job).
           persist-credentials: false
 
       # Run the merge script from the default branch, copied out before
@@ -84,7 +109,7 @@ jobs:
       - name: Merge release into update branch
         id: merge
         env:
-          TAG: ${{ steps.validate.outputs.tag }}
+          TAG: ${{ needs.validate.outputs.tag }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
@@ -118,6 +143,26 @@ jobs:
         run: pnpm run build
         env:
           NODE_OPTIONS: --max-old-space-size=6144
+
+      # Staging deploys this build. The push job proves its merge has the
+      # same tree, so this is the build of the pushed commit. The whole
+      # directory: _worker.js imports ../cloudflare-tmp/ and ../output/.
+      - name: Upload worker build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: worker-build
+          path: .svelte-kit
+          include-hidden-files: true
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+      # A self-hosted runner keeps its workspace between jobs. Remove what
+      # this job created (dependencies, build output, the local merge
+      # branch's files) so the next job on that machine starts clean.
+      - name: Clean workspace (self-hosted only)
+        if: ${{ always() && runner.environment == 'self-hosted' }}
+        run: git clean -ffdxq
 
   push:
     needs: verify
@@ -215,14 +260,16 @@ jobs:
 
       # --ignore-scripts: this job hands CLOUDFLARE_API_TOKEN to wrangler,
       # so no dependency lifecycle script may run in it (see deploy.yml).
+      # wrangler needs node_modules to bundle the built worker.
       - run: pnpm install --frozen-lockfile --ignore-scripts
 
-      - name: Compile Paraglide messages
-        run: pnpm exec paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide
-
-      - run: pnpm build
-        env:
-          NODE_OPTIONS: --max-old-space-size=6144
+      # verify's build, not a second one: no build code runs next to the
+      # token. The download checks the artifact's digest.
+      - name: Download worker build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: worker-build
+          path: .svelte-kit
 
       - name: Resolve staging D1 name
         id: d1
