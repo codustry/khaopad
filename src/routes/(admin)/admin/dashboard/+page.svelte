@@ -31,6 +31,8 @@
 	 */
 	import { resolve } from '$app/paths';
 	import * as m from '$lib/paraglide/messages';
+	import { variantLabel } from '$lib/shop/variant-label';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui';
 	import {
@@ -132,7 +134,7 @@
 </script>
 
 <svelte:head>
-	<title>{m.cms_dashboard()} — {m.cms_app_name()}</title>
+	<title>{m.cms_dashboard()} — {adminBrand()}</title>
 </svelte:head>
 
 <!--
@@ -466,7 +468,7 @@
 											<li>
 												<a
 													href={resolve('/(admin)/admin/shop/orders/[id]', { id: order.id })}
-													class="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/40"
+													class="flex min-h-11 items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/40 md:min-h-0"
 												>
 													<div class="min-w-0 flex-1">
 														<div class="truncate text-sm font-medium">{order.orderNumber}</div>
@@ -501,15 +503,15 @@
 													href={resolve('/(admin)/admin/shop/products/[id]', {
 														id: row.productId
 													})}
-													class="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/40"
+													class="flex min-h-11 items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/40 md:min-h-0"
 												>
 													<div class="min-w-0 flex-1">
 														<div class="truncate text-sm font-medium">
 															{row.productTitle ?? row.variantTitle}
 														</div>
-														{#if row.productTitle && row.variantTitle}
+														{#if row.productTitle && variantLabel(row.variantTitle)}
 															<div class="truncate text-xs text-muted-foreground">
-																{row.variantTitle}
+																{variantLabel(row.variantTitle)}
 															</div>
 														{/if}
 													</div>

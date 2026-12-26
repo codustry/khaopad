@@ -4,6 +4,7 @@
 	import { Database, Plus, Layers, Box } from '@lucide/svelte';
 	import { Badge, Button, Input, Label } from '$lib/components/ui';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { PageShell, PageHeader, DataTable } from '$lib/components/admin';
 	import type { Column } from '$lib/components/admin';
 	import type { PageData, ActionData } from './$types';
@@ -114,7 +115,7 @@
 {/snippet}
 
 <svelte:head>
-	<title>{m.admin_nav_content_types()} — {m.cms_app_name()}</title>
+	<title>{m.admin_nav_content_types()} — {adminBrand()}</title>
 </svelte:head>
 
 <PageShell width="wide">

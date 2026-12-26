@@ -60,7 +60,7 @@
 			`aria-label` distinguishes this nav from the sidebar nav; without
 			it a screen reader announces two unlabelled "navigation" regions.
 		-->
-		<nav aria-label="Breadcrumb" class="mb-2">
+		<nav aria-label={m.admin_breadcrumb()} class="mb-2">
 			<ol class="type-body ink-subdued flex flex-wrap items-center gap-1">
 				{#each breadcrumbs as crumb, i (crumb.label + i)}
 					<li class="flex items-center gap-1">

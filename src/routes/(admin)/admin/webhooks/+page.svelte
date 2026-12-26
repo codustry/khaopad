@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { Button } from '$lib/components/ui';
 	import { PageShell, PageHeader, StatusBadge } from '$lib/components/admin';
 	import { Webhook } from '@lucide/svelte';
@@ -69,7 +70,7 @@
 </script>
 
 <svelte:head>
-	<title>{m.cms_webhooks()} — {m.cms_app_name()}</title>
+	<title>{m.cms_webhooks()} — {adminBrand()}</title>
 </svelte:head>
 
 <PageShell>

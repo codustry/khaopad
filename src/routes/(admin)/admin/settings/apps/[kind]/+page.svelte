@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { Button } from '$lib/components/ui';
 	import {
@@ -91,7 +92,7 @@
 </script>
 
 <svelte:head>
-	<title>{data.manifest.name} — {m.admin_apps_title()} — {m.cms_app_name()}</title>
+	<title>{data.manifest.name} — {m.admin_apps_title()} — {adminBrand()}</title>
 </svelte:head>
 
 {#snippet statusMeta()}

@@ -2,6 +2,7 @@ import { error, fail, redirect } from "@sveltejs/kit";
 import { hasRole, canManageTaxonomy } from "$lib/server/auth/permissions";
 import { logAudit } from "$lib/server/audit";
 import type { Actions, PageServerLoad } from "./$types";
+import * as m from "$lib/paraglide/messages";
 
 /**
  * `/admin/media` — list view, optionally filtered by folder via `?folder=<id>`
@@ -45,7 +46,7 @@ export const actions: Actions = {
     if (!id) return fail(400, { error: "Missing id" });
 
     const record = await locals.media.get(id);
-    if (!record) return fail(404, { error: "Not found" });
+    if (!record) return fail(404, { error: m.admin_err_not_found() });
 
     await locals.media.delete(id);
     if (platform?.env?.DB) {

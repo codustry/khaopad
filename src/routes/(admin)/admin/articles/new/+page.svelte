@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import ArticleForm from '../ArticleForm.svelte';
 	import { Page } from '$lib/components/admin';
 	let { data, form } = $props();
@@ -10,7 +11,7 @@
 </script>
 
 <svelte:head>
-	<title>{m.cms_new_article()} — {m.cms_app_name()}</title>
+	<title>{m.cms_new_article()} — {adminBrand()}</title>
 </svelte:head>
 
 <!--

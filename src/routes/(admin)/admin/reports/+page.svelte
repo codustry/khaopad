@@ -5,6 +5,7 @@
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { formatMoney } from '$lib/i18n/format';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -48,7 +49,7 @@
 {/snippet}
 
 <svelte:head>
-	<title>{m.shop_report_title()} — {m.cms_app_name()}</title>
+	<title>{m.shop_report_title()} — {adminBrand()}</title>
 </svelte:head>
 
 <PageShell width="wide">

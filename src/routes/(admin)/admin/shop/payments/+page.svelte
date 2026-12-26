@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import { enhance } from '$app/forms';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { Button, Input, Label } from '$lib/components/ui';
 	import { CheckboxRow, PageShell, PageHeader, StatusBadge } from '$lib/components/admin';
 	import type { ActionData, PageData } from './$types';
@@ -21,7 +22,7 @@
 </script>
 
 <svelte:head>
-	<title>{m.shop_admin_payments()}</title>
+	<title>{m.shop_admin_payments()} — {adminBrand()}</title>
 </svelte:head>
 
 <PageShell>

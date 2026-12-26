@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import { enhance } from '$app/forms';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import ArticleForm from '../ArticleForm.svelte';
 	import Sparkline from '$lib/components/analytics/Sparkline.svelte';
 	import RelatedProductsEditor from '$lib/components/admin/RelatedProductsEditor.svelte';
@@ -93,7 +94,7 @@
 </script>
 
 <svelte:head>
-	<title>{m.cms_edit_article()} — {m.cms_app_name()}</title>
+	<title>{m.cms_edit_article()} — {adminBrand()}</title>
 </svelte:head>
 
 <!--

@@ -4,6 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { formatDate } from '$lib/utils';
 	import { Button } from '$lib/components/ui';
@@ -141,7 +142,7 @@
 {/snippet}
 
 <svelte:head>
-	<title>{m.cms_articles()} — {m.cms_app_name()}</title>
+	<title>{m.cms_articles()} — {adminBrand()}</title>
 </svelte:head>
 
 {#each data.articles.items as article (article.id)}

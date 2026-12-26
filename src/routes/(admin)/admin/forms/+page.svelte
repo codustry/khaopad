@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import * as m from '$lib/paraglide/messages';
+	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { FileText } from '@lucide/svelte';
 	import { Button } from '$lib/components/ui';
 	import { PageShell, PageHeader, DataTable, StatusBadge } from '$lib/components/admin';
@@ -45,7 +46,7 @@
 {/snippet}
 
 <svelte:head>
-	<title>{m.cms_forms()} — {m.cms_app_name()}</title>
+	<title>{m.cms_forms()} — {adminBrand()}</title>
 </svelte:head>
 
 <PageShell width="wide">

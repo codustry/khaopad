@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { Languages } from '@lucide/svelte';
-	import { getLocale, locales, cookieName, cookieMaxAge } from '$lib/paraglide/runtime';
+	import { getLocale } from '$lib/paraglide/runtime';
 	import * as m from '$lib/paraglide/messages';
+	import { localeEndonym } from '$lib/i18n/admin-locale';
+	import { ADMIN_LOCALES, writeAdminLocaleCookie } from '$lib/i18n/admin-locale-client';
 	import ActionMenu, { type MenuAction } from './ActionMenu.svelte';
 
 	/**
@@ -9,10 +11,12 @@
 	 * ("English" / "ไทย"); it used to show the target ("TH"), which read
 	 * as the current state (AUDIT S11). Language names are endonyms, so
 	 * each is readable by the people who need it whatever the UI language.
+	 *
+	 * Only admin-complete locales are listed (ADMIN_LOCALES: at least 98%
+	 * of the admin's strings translated, computed at build time). A
+	 * deployment that compiles an extra storefront locale does not get a
+	 * half-English admin offered in this menu.
 	 */
-	const ENDONYMS: Record<string, string> = { en: 'English', th: 'ไทย' };
-	const nameOf = (locale: string) => ENDONYMS[locale] ?? locale.toUpperCase();
-
 	let {
 		variant = 'menu'
 	}: {
@@ -29,24 +33,30 @@
 	const current = $derived(getLocale());
 
 	/**
-	 * Switch the CMS UI locale **without changing the URL**.
+	 * Switch the admin UI locale **without changing the URL**.
 	 *
-	 * Why we don't call Paraglide's built-in `setLocale()`:
-	 *   `setLocale()` walks every strategy in the configured array
-	 *   `["url", "cookie", "baseLocale"]`. The URL strategy fires first
-	 *   and rewrites `window.location.href` via `localizeUrl()` — for a
-	 *   path like `/admin/articles` that turns into `/th/admin/articles`,
-	 *   which is wrong: the CMS surface is intentionally locale-prefix-
-	 *   free (private route, cookie-only locale, no SEO need). There is
-	 *   no per-strategy opt-out on `setLocale()` itself, so we write the
-	 *   cookie by hand and reload.
+	 * The admin has its own locale, separate from the storefront: the
+	 * KP_ADMIN_LOCALE cookie (path /admin) plus, for a signed-in user, a
+	 * saved preference (users.admin_locale). POST /admin/locale sets
+	 * both. The cookie is also written here first, so the choice still
+	 * applies if the request fails.
 	 *
-	 * The `(www)` public site keeps the URL strategy untouched so
-	 * `/en/blog` ↔ `/th/blog` continues to work correctly there.
+	 * Paraglide's `setLocale()` is not used: on the admin its strategy
+	 * (`custom-adminCookie`) deliberately writes nothing, and the
+	 * storefront's `url` / PARAGLIDE_LOCALE strategies must not be touched.
 	 */
-	function switchLocale(next: string) {
+	async function switchLocale(next: string) {
 		if (typeof document === 'undefined' || next === current) return;
-		document.cookie = `${cookieName}=${next}; path=/; max-age=${cookieMaxAge}; SameSite=Lax`;
+		writeAdminLocaleCookie(next);
+		try {
+			await fetch('/admin/locale', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ locale: next })
+			});
+		} catch {
+			// Offline: the cookie alone still switches this browser.
+		}
 		// Full reload picks up the new locale via SSR. We can't use
 		// invalidateAll() here: Paraglide messages are bound at the module
 		// scope and a soft data refresh doesn't re-evaluate them.
@@ -54,8 +64,8 @@
 	}
 
 	const items = $derived<MenuAction[]>(
-		locales.map((locale) => ({
-			label: locale === current ? `${nameOf(locale)} ✓` : nameOf(locale),
+		ADMIN_LOCALES.map((locale) => ({
+			label: locale === current ? `${localeEndonym(locale)} ✓` : localeEndonym(locale),
 			onSelect: () => switchLocale(locale)
 		}))
 	);
@@ -65,7 +75,7 @@
 	<div role="group" aria-labelledby={listLabelId} class="space-y-1.5">
 		<p id={listLabelId} class="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
 			<Languages class="h-3.5 w-3.5" aria-hidden="true" />
-			{m.admin_locale_menu({ language: nameOf(current) })}
+			{m.admin_locale_menu({ language: localeEndonym(current) })}
 		</p>
 		<div class="grid gap-1 rounded-[var(--admin-radius-control)] bg-muted p-1 grid-cols-2">
 			{#each items as item (item.label)}
@@ -82,12 +92,12 @@
 {:else}
 	<ActionMenu
 		{items}
-		label={m.admin_locale_menu({ language: nameOf(current) })}
+		label={m.admin_locale_menu({ language: localeEndonym(current) })}
 		triggerClass="inline-flex h-11 items-center gap-1.5 rounded-md px-2.5 text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9"
 	>
 		{#snippet trigger()}
 			<Languages class="h-4 w-4" aria-hidden="true" />
-			<span class="hidden sm:inline">{nameOf(current)}</span>
+			<span class="hidden sm:inline">{localeEndonym(current)}</span>
 		{/snippet}
 	</ActionMenu>
 {/if}

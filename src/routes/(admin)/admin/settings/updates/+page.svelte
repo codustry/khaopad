@@ -4,6 +4,7 @@
   import { resolve } from "$app/paths";
   import { CloudDownload, ExternalLink } from "@lucide/svelte";
   import * as m from "$lib/paraglide/messages";
+  import { adminBrand } from "$lib/components/admin/admin-title";
   import { getLocale } from "$lib/paraglide/runtime";
   import { Button } from "$lib/components/ui";
   import { PageShell, PageHeader, StatusBadge } from "$lib/components/admin";
@@ -65,7 +66,7 @@
   };
 </script>
 
-<svelte:head><title>{m.admin_updates_title()} — {m.cms_app_name()}</title></svelte:head>
+<svelte:head><title>{m.admin_updates_title()} — {adminBrand()}</title></svelte:head>
 
 {#snippet runDetails(run: Run | null)}
   {#if run}
