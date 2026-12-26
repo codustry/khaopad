@@ -39,7 +39,7 @@ audit log (`updater.prepare`, `updater.publish`), including refused ones.
    - runs `pnpm install`, the Paraglide compile, `svelte-check` (0 errors),
      vitest and the build;
    - if all of that passes, pushes the branch, opens or updates a pull
-     request, and deploys the branch to the **staging** Worker.
+     request, and deploys that build to the **staging** Worker.
 
    A merge conflict, a failed check, or a change to `.github/workflows/`
    stops the run before anything is pushed. The page then shows **Needs a
@@ -49,7 +49,8 @@ audit log (`updater.prepare`, `updater.publish`), including refused ones.
    with `environment=production` and `khaopad_update_tag=vX.Y.Z`. That run:
    1. checks that the update branch still contains the default branch and
       has an open pull request;
-   2. runs the usual gate (check, lint, test, build) on the branch;
+   2. runs the usual gate (check, lint, test, build) on the branch, and
+      later deploys exactly that build;
    3. records a **D1 Time Travel bookmark** (`wrangler d1 time-travel
 info`) and writes it in the run summary. Without a bookmark it does
       not continue;
@@ -145,6 +146,15 @@ In the site repository:
     requires it, because the health check probes it.
   - `RUN_D1_MIGRATIONS=true` to migrate staging during Prepare and on
     normal deploys. Publish always migrates.
+  - `CI_RUNS_ON` (optional), e.g. `["self-hosted","mac"]`, to run the
+    install, checks and build of Prepare, Publish and CI on your own
+    self-hosted runner. Unset means GitHub-hosted. Ignored on public
+    repositories and for pull requests from forks.
+- **Secret** `RUNNER_STATUS_TOKEN` (optional, with `CI_RUNS_ON`): a
+  fine-grained token with **Self-hosted runners: Read-only** on the
+  organization. With it, the runs fall back to GitHub-hosted when your
+  runner is offline instead of waiting for it. See
+  [Self-hosted runner](DEPLOYMENT.md#self-hosted-runner-optional).
 - **Branch protection** on the default branch: Publish merges the pull
   request with the workflow's `GITHUB_TOKEN`. If a rule blocks that merge
   (required reviews, required checks that do not run on bot pull
@@ -178,6 +188,7 @@ that file.
 The site repository needs, on its default branch:
 
 - `.github/workflows/khaopad-update.yml`
+- `.github/workflows/pick-runner.yml` (called by the other workflows)
 - the publish mode in `.github/workflows/deploy.yml` (the
   `khaopad_update_tag` input and the steps around the deploy)
 - `scripts/khaopad-update-merge.sh` and `scripts/khaopad-health-check.sh`
@@ -321,6 +332,12 @@ branch.
   with a read-only token and no secrets. The job that pushes repeats the
   merge without installing anything, and pushes only if the result is
   byte-for-byte the tree that passed the checks. The Cloudflare token is
-  only given to jobs that install with `--ignore-scripts`.
+  only given to jobs that install with `--ignore-scripts` and deploy the
+  checked build instead of building again.
+- With `CI_RUNS_ON` set, only the job that runs dependency code moves to
+  your self-hosted runner. The jobs that hold the Cloudflare token or a
+  write token stay on fresh GitHub-hosted VMs, because a self-hosted
+  machine keeps its state between jobs. The self-hosted job checks out
+  without saving credentials and cleans its workspace when it ends.
 - Pushes to the update branch are fast-forward only, so a developer's
   commits there are never overwritten.
