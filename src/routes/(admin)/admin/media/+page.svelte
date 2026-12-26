@@ -7,7 +7,7 @@
 	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { CheckCircle2, CircleAlert, LoaderCircle, Upload } from '@lucide/svelte';
 	import { Button } from '$lib/components/ui';
-	import { Page, Card, EmptyState, confirmAction } from '$lib/components/admin';
+	import { Page, Card, EmptyState, FormField, TextInput, confirmAction } from '$lib/components/admin';
 	import type { MediaFolderRecord, MediaRecord } from '$lib/server/media/types';
 	import {
 		checkUpload,
@@ -256,7 +256,7 @@
 	description={m.cms_media_help()}
 	primaryAction={{ label: m.admin_media_upload_files(), onSelect: () => fileInput?.click() }}
 >
-	<div class="space-y-5">
+	<div class="space-y-[var(--admin-space-section)]">
 	<Card>
 		<div
 			role="group"
@@ -264,12 +264,12 @@
 			ondragover={onZoneDragOver}
 			ondragleave={() => (dragActive = false)}
 			ondrop={onZoneDrop}
-			class="rounded-[var(--admin-radius-control)] border-2 border-dashed px-4 py-6 text-center transition-colors {dragActive
+			class="rounded-[var(--admin-radius-control)] border-2 border-dashed px-4 py-4 text-center md:py-6 transition-colors {dragActive
 				? 'border-primary bg-muted'
 				: 'border-border'}"
 		>
 			<Upload class="mx-auto h-6 w-6 text-muted-foreground" aria-hidden="true" />
-			<p class="mt-2 text-sm text-muted-foreground">{m.admin_media_drop_hint()}</p>
+			<p class="type-body mt-2 text-muted-foreground">{m.admin_media_drop_hint()}</p>
 			<input
 				bind:this={fileInput}
 				type="file"
@@ -284,24 +284,21 @@
 				{uploading ? m.cms_media_uploading() : m.admin_media_choose_files()}
 			</Button>
 		</div>
-		<label class="block max-w-md">
-			<span class="text-sm font-medium">{m.admin_media_alt_single()}</span>
-			<input
-				bind:value={altText}
-				type="text"
-				class="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-base shadow-sm sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-			/>
-		</label>
+		<FormField label={m.admin_media_alt_single()}>
+			{#snippet control(a)}
+				<TextInput id={a.id} aria-describedby={a.describedBy} bind:value={altText} width="medium" />
+			{/snippet}
+		</FormField>
 		{#if activeFolderId}
 			{@const f = folderById.get(activeFolderId)}
 			{#if f}
-				<p class="text-[13px] text-muted-foreground">
+				<p class="type-help text-muted-foreground">
 					{m.cms_media_upload_target({ folder: f.name })}
 				</p>
 			{/if}
 		{/if}
 		{#if uploads.length > 0}
-			<ul class="space-y-1.5 text-sm" aria-live="polite">
+			<ul class="type-body space-y-1.5" aria-live="polite">
 				{#each uploads as row (row.id)}
 					<li class="flex items-start gap-2">
 						{#if row.state === 'done'}
@@ -312,7 +309,7 @@
 							<LoaderCircle class="mt-0.5 h-4 w-4 shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />
 						{/if}
 						<span class="min-w-0 flex-1 truncate">{row.name}</span>
-						<span class="shrink-0 text-[13px] {row.state === 'error' ? 'text-destructive' : 'text-muted-foreground'}">
+						<span class="type-help shrink-0 {row.state === 'error' ? 'text-destructive' : 'text-muted-foreground'}">
 							{row.state === 'done'
 								? m.admin_media_upload_done()
 								: row.state === 'error'
@@ -326,16 +323,16 @@
 			</ul>
 		{/if}
 		{#if uploadError}
-			<p role="alert" class="text-sm text-destructive">{uploadError}</p>
+			<p role="alert" class="type-body text-destructive">{uploadError}</p>
 		{/if}
-		<p role="status" aria-live="polite" class="text-sm text-muted-foreground empty:hidden">{notice ?? ''}</p>
+		<p role="status" aria-live="polite" class="type-body text-muted-foreground empty:hidden">{notice ?? ''}</p>
 	</Card>
 
-	<div class="grid lg:grid-cols-[220px_1fr] gap-6">
+	<div class="grid gap-[var(--admin-space-section)] lg:grid-cols-[14rem_1fr]">
 		<!-- Folder tree sidebar -->
 		<Card class="h-fit p-3 [&>*+*]:mt-2"><aside class="space-y-2">
 			<div class="flex items-center justify-between">
-				<h2 class="text-sm font-semibold">{m.cms_media_folders()}</h2>
+				<h2 class="type-subheading">{m.cms_media_folders()}</h2>
 				{#if canManage}
 					<Button
 						type="button"
@@ -362,16 +359,16 @@
 						}}
 					class="space-y-1.5 border border-border rounded-md p-2 bg-muted/30"
 				>
-					<input
+					<TextInput
 						name="name"
 						bind:value={newFolderName}
 						placeholder={m.cms_media_folder_name_placeholder()}
+						aria-label={m.cms_media_folder_name_placeholder()}
 						required
-						class="w-full px-2 py-1.5 border border-input rounded-md bg-background text-xs"
 					/>
 					{#if activeFolderId}
 						<input type="hidden" name="parent_id" value={activeFolderId} />
-						<p class="text-xs text-muted-foreground">
+						<p class="type-help text-muted-foreground">
 							{m.cms_media_folder_will_nest({
 								parent: folderById.get(activeFolderId)?.name ?? '',
 							})}
@@ -393,7 +390,7 @@
 						role="treeitem"
 						aria-selected={!isFiltered}
 						tabindex={!isFiltered ? 0 : -1}
-						class="flex min-h-11 items-center gap-2 px-2 py-1.5 text-sm rounded-md hover:bg-muted md:min-h-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {!isFiltered ? 'bg-muted font-medium' : ''}"
+						class="flex min-h-11 items-center gap-2 type-body px-2 py-1.5 rounded-md hover:bg-muted md:min-h-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {!isFiltered ? 'bg-muted type-medium' : ''}"
 					>
 						<svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
 							><circle cx="12" cy="12" r="9" /></svg
@@ -409,7 +406,7 @@
 						role="treeitem"
 						aria-selected={isFiltered && activeFolderId === null}
 						tabindex={isFiltered && activeFolderId === null ? 0 : -1}
-						class="flex min-h-11 items-center gap-2 px-2 py-1.5 text-sm rounded-md hover:bg-muted md:min-h-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {isFiltered && activeFolderId === null ? 'bg-muted font-medium' : ''}"
+						class="flex min-h-11 items-center gap-2 type-body px-2 py-1.5 rounded-md hover:bg-muted md:min-h-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {isFiltered && activeFolderId === null ? 'bg-muted type-medium' : ''}"
 					>
 						<svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
 							><path d="M3 7l4-4h4l2 2h8a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z" /></svg
@@ -420,7 +417,7 @@
 				{#snippet folderRow(folder: MediaFolderRecord, depth: number)}
 					<li role="none">
 						<div
-							class="group flex min-h-11 items-center gap-1 px-2 py-1 text-sm rounded-md hover:bg-muted md:min-h-8 {activeFolderId === folder.id ? 'bg-muted font-medium' : ''}"
+							class="group flex min-h-11 items-center gap-1 type-body px-2 py-1 rounded-md hover:bg-muted md:min-h-8 {activeFolderId === folder.id ? 'bg-muted type-medium' : ''}"
 							style="padding-left: {depth * 12 + 8}px;"
 							role="none"
 							ondragover={onDragOver}
@@ -442,7 +439,7 @@
 										name="name"
 										bind:value={renameValue}
 										required
-										class="flex-1 px-1.5 py-0.5 border border-input rounded text-xs bg-background"
+										class="type-caption flex-1 px-1.5 py-0.5 border border-input rounded bg-background"
 									/>
 									<Button type="submit" variant="link" size="sm" class="px-1">{m.cms_save()}</Button>
 								</form>
@@ -537,18 +534,18 @@
 										loading="lazy"
 									/>
 								{:else}
-									<span class="text-xs text-muted-foreground p-2 text-center">{item.mimeType}</span>
+									<span class="type-help text-muted-foreground p-2 text-center">{item.mimeType}</span>
 								{/if}
 							</div>
 							<div class="p-2 space-y-1">
-								<p class="text-xs font-medium truncate" title={item.filename}>{item.filename}</p>
-								<p class="text-xs text-muted-foreground">{fmtBytes(item.size)}</p>
+								<p class="type-caption type-medium truncate" title={item.filename}>{item.filename}</p>
+								<p class="type-help text-muted-foreground">{fmtBytes(item.size)}</p>
 								<div class="flex items-center justify-between gap-1">
 									<Button
 										type="button"
 										variant="ghost"
 										size="sm"
-										class="h-11 px-2 text-xs text-muted-foreground md:h-7 md:px-1.5"
+										class="type-help h-11 px-2 text-muted-foreground md:h-7 md:px-1.5"
 										onclick={() => copyId(item.id)}
 										title={item.id}
 									>
@@ -570,7 +567,7 @@
 												type="submit"
 												variant="ghost"
 												size="sm"
-												class="h-11 px-3 text-xs text-destructive hover:text-destructive md:h-7 md:px-1.5"
+												class="type-caption h-11 px-3 text-destructive hover:text-destructive md:h-7 md:px-1.5"
 											>
 												{m.cms_delete()}
 											</Button>

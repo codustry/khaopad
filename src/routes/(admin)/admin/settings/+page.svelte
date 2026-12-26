@@ -4,11 +4,15 @@
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { applyTitleTemplate } from '$lib/seo/title-template';
-	import { Card, CardContent, CardHeader, CardTitle, Input, Label } from '$lib/components/ui';
+	import { Input, Label } from '$lib/components/ui';
 	import {
+		Banner,
+		Card,
 		PageShell,
 		PageHeader,
 		SaveBar,
+		SwitchRow,
+		Select,
 		DirtyState,
 		guardUnsavedChanges
 	} from '$lib/components/admin';
@@ -177,10 +181,11 @@
 	<!-- Users, content model, integrations, audit: the old Administration group. -->
 	<SettingsHub role={data.user?.role ?? ''} enabledPlugins={data.enabledPlugins ?? []} />
 
-	<h2 class="mb-3 text-base font-semibold">{m.admin_settings_hub_store()}</h2>
+	<h2 class="type-heading mb-3">{m.admin_settings_hub_store()}</h2>
 
 	<form
 		method="POST"
+		class="space-y-[var(--admin-space-section)]"
 		bind:this={formEl}
 		oninput={() => dirty.update(snapshotForm())}
 		onchange={() => dirty.update(snapshotForm())}
@@ -199,29 +204,17 @@
 		}}
 	>
 		{#if form?.error}
-			<div role="alert"
-				class="mb-6 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm text-destructive"
-			>
-				{form.error}
-			</div>
+			<Banner tone="critical">{form.error}</Banner>
 		{/if}
 		{#if form?.ok}
-			<div
-				class="mb-6 rounded-md border border-primary/30 bg-primary/5 px-3 py-2.5 text-sm text-foreground"
-			>
-				{m.cms_settings_saved()}
-			</div>
+			<Banner tone="success">{m.cms_settings_saved()}</Banner>
 		{/if}
 
-		<Card>
-			<CardHeader>
-				<CardTitle>{m.cms_settings()}</CardTitle>
-			</CardHeader>
-			<CardContent class="space-y-6">
+		<Card title={m.cms_settings()}>
 				<div class="space-y-1.5">
 					<Label for="site_name">{m.cms_settings_site_name()}</Label>
 					<Input id="site_name" name="site_name" bind:value={siteName} required />
-					<p class="text-xs text-muted-foreground">{m.cms_settings_site_name_help()}</p>
+					<p class="type-help text-muted-foreground">{m.cms_settings_site_name_help()}</p>
 				</div>
 
 				<div class="space-y-1.5">
@@ -234,10 +227,10 @@
 						placeholder={'{title} | {site}'}
 						aria-describedby="seo_title_template_help"
 					/>
-					<p id="seo_title_template_help" class="text-xs text-muted-foreground">
+					<p id="seo_title_template_help" class="type-help text-muted-foreground">
 						{m.cms_settings_title_template_help({ titleToken: '{title}', siteToken: '{site}' })}
 					</p>
-					<p class="text-xs text-muted-foreground" aria-live="polite">
+					<p class="type-help text-muted-foreground" aria-live="polite">
 						{m.cms_settings_title_template_preview()}
 						<span class="font-medium text-foreground">{titleTemplatePreview}</span>
 					</p>
@@ -245,16 +238,11 @@
 
 				<div class="space-y-1.5">
 					<Label for="default_locale">{m.cms_settings_default_locale()}</Label>
-					<select
-						id="default_locale"
-						name="default_locale"
-						bind:value={defaultLocale}
-						class="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
-					>
+					<Select id="default_locale" name="default_locale" bind:value={defaultLocale} width="medium">
 						<option value="en">{m.admin_article_content_en()} (en)</option>
 						<option value="th">{m.admin_article_content_th()} (th)</option>
-					</select>
-					<p class="text-xs text-muted-foreground">{m.cms_settings_default_locale_help()}</p>
+					</Select>
+					<p class="type-help text-muted-foreground">{m.cms_settings_default_locale_help()}</p>
 				</div>
 
 				<div class="space-y-1.5">
@@ -265,7 +253,7 @@
 						bind:value={supportedLocales}
 						placeholder="en,th"
 					/>
-					<p class="text-xs text-muted-foreground">{m.cms_settings_supported_locales_help()}</p>
+					<p class="type-help text-muted-foreground">{m.cms_settings_supported_locales_help()}</p>
 				</div>
 
 				<div class="space-y-1.5">
@@ -276,7 +264,7 @@
 						bind:value={cdnBaseUrl}
 						placeholder={m.admin_ph_cdn_url()}
 					/>
-					<p class="text-xs text-muted-foreground">{m.cms_settings_cdn_base_url_help()}</p>
+					<p class="type-help text-muted-foreground">{m.cms_settings_cdn_base_url_help()}</p>
 				</div>
 
 				<div class="space-y-1.5">
@@ -288,17 +276,12 @@
 						placeholder="abc123…"
 						class="font-mono"
 					/>
-					<p class="text-xs text-muted-foreground">{m.cms_settings_cfa_token_help()}</p>
+					<p class="type-help text-muted-foreground">{m.cms_settings_cfa_token_help()}</p>
 				</div>
-			</CardContent>
-		</Card>
+			</Card>
 
-		<Card class="mt-6">
-			<CardHeader>
-				<CardTitle>{m.cms_settings_newsletter()}</CardTitle>
-			</CardHeader>
-			<CardContent class="space-y-4">
-				<p class="text-xs text-muted-foreground">{m.cms_settings_newsletter_help()}</p>
+		<Card title={m.cms_settings_newsletter()}>
+				<p class="type-help text-muted-foreground">{m.cms_settings_newsletter_help()}</p>
 				<div class="space-y-1.5">
 					<Label for="newsletter_resend_key">{m.cms_settings_newsletter_resend_key()}</Label>
 					<Input
@@ -308,7 +291,7 @@
 						placeholder="re_..."
 						class="font-mono"
 					/>
-					<p class="text-xs text-muted-foreground">
+					<p class="type-help text-muted-foreground">
 						{m.cms_settings_newsletter_resend_key_help()}
 					</p>
 				</div>
@@ -320,27 +303,18 @@
 						bind:value={newsletterSender}
 						placeholder={m.admin_ph_sender()}
 					/>
-					<p class="text-xs text-muted-foreground">
+					<p class="type-help text-muted-foreground">
 						{m.cms_settings_newsletter_sender_help()}
 					</p>
 				</div>
-				<label class="flex items-start gap-2 text-sm cursor-pointer">
-					<input
-						type="checkbox"
-						id="newsletter_allow_single_opt_in"
-						name="newsletter_allow_single_opt_in"
-						bind:checked={newsletterAllowSingle}
-						class="mt-0.5 h-4 w-4"
-					/>
-					<span>
-						{m.cms_settings_newsletter_allow_single()}
-						<span class="block text-xs text-muted-foreground mt-0.5">
-							{m.cms_settings_newsletter_allow_single_help()}
-						</span>
-					</span>
-				</label>
-			</CardContent>
-		</Card>
+				<SwitchRow
+					id="newsletter_allow_single_opt_in"
+					name="newsletter_allow_single_opt_in"
+					bind:checked={newsletterAllowSingle}
+					label={m.cms_settings_newsletter_allow_single()}
+					description={m.cms_settings_newsletter_allow_single_help()}
+				/>
+			</Card>
 
 		<!--
 			#193 — Features. Sits inside the same form as every other
@@ -348,96 +322,53 @@
 			separate named action would have forced the page's single
 			`default` action to be renamed, breaking every other field.
 		-->
-		<Card class="mt-6">
-			<CardHeader>
-				<CardTitle>{m.cms_settings_features()}</CardTitle>
-			</CardHeader>
-			<CardContent class="space-y-4">
-				<p class="text-xs text-muted-foreground">{m.cms_settings_features_help()}</p>
+		<Card title={m.cms_settings_features()}>
+				<p class="type-help text-muted-foreground">{m.cms_settings_features_help()}</p>
 				{#if data.optionalPlugins.length === 0}
-					<p class="text-sm text-muted-foreground">{m.cms_settings_features_empty()}</p>
+					<p class="type-body text-muted-foreground">{m.cms_settings_features_empty()}</p>
 				{:else}
 					{#each data.optionalPlugins as plugin (plugin.slug)}
-						<label class="flex items-start gap-2 text-sm cursor-pointer">
-							<input
-								type="checkbox"
-								id={`feature_${plugin.slug}`}
-								name={`feature_${plugin.slug}`}
-								bind:checked={featureEnabled[plugin.slug]}
-								class="mt-0.5 h-4 w-4"
-							/>
-							<span>
-								{featureName(plugin.slug, plugin.name)}
-								<span class="block text-xs text-muted-foreground mt-0.5">
-									{featureHelp(plugin.slug, plugin.description)}
-								</span>
-							</span>
-						</label>
+						<SwitchRow
+							id={`feature_${plugin.slug}`}
+							name={`feature_${plugin.slug}`}
+							bind:checked={featureEnabled[plugin.slug]}
+							label={featureName(plugin.slug, plugin.name)}
+							description={featureHelp(plugin.slug, plugin.description)}
+						/>
 					{/each}
 				{/if}
-			</CardContent>
-		</Card>
+			</Card>
 
-		<Card class="mt-6">
-			<CardHeader>
-				<CardTitle>{m.cms_settings_comments()}</CardTitle>
-			</CardHeader>
-			<CardContent class="space-y-4">
-				<p class="text-xs text-muted-foreground">{m.cms_settings_comments_help()}</p>
-				<label class="flex items-start gap-2 text-sm cursor-pointer">
-					<input
-						type="checkbox"
-						id="comments_enabled"
-						name="comments_enabled"
-						bind:checked={commentsEnabled}
-						class="mt-0.5 h-4 w-4"
-					/>
-					<span>
-						{m.cms_settings_comments_enabled()}
-						<span class="block text-xs text-muted-foreground mt-0.5">
-							{m.cms_settings_comments_enabled_help()}
-						</span>
-					</span>
-				</label>
-			</CardContent>
-		</Card>
+		<Card title={m.cms_settings_comments()}>
+				<p class="type-help text-muted-foreground">{m.cms_settings_comments_help()}</p>
+				<SwitchRow
+					id="comments_enabled"
+					name="comments_enabled"
+					bind:checked={commentsEnabled}
+					label={m.cms_settings_comments_enabled()}
+					description={m.cms_settings_comments_enabled_help()}
+				/>
+			</Card>
 
 		<!--
 			#199 — anonymous install telemetry. Off by default and stated
 			as such in the card, because a toggle whose default the
 			operator has to guess is not really an opt-in.
 		-->
-		<Card class="mt-6">
-			<CardHeader>
-				<CardTitle>{m.cms_settings_telemetry()}</CardTitle>
-			</CardHeader>
-			<CardContent class="space-y-4">
-				<p class="text-xs text-muted-foreground">{m.cms_settings_telemetry_help()}</p>
-				<label class="flex items-start gap-2 text-sm cursor-pointer">
-					<input
-						type="checkbox"
-						id="telemetry_enabled"
-						name="telemetry_enabled"
-						bind:checked={telemetryEnabled}
-						class="mt-0.5 h-4 w-4"
-					/>
-					<span>
-						{m.cms_settings_telemetry_enabled()}
-						<span class="block text-xs text-muted-foreground mt-0.5">
-							{m.cms_settings_telemetry_enabled_help()}
-						</span>
-					</span>
-				</label>
-			</CardContent>
-		</Card>
+		<Card title={m.cms_settings_telemetry()}>
+				<p class="type-help text-muted-foreground">{m.cms_settings_telemetry_help()}</p>
+				<SwitchRow
+					id="telemetry_enabled"
+					name="telemetry_enabled"
+					bind:checked={telemetryEnabled}
+					label={m.cms_settings_telemetry_enabled()}
+					description={m.cms_settings_telemetry_enabled_help()}
+				/>
+			</Card>
 
 		<!-- v3.16 C4 — shop order notifications. -->
-		<Card class="mt-6">
-			<CardHeader>
-				<CardTitle>{m.admin_settings_shop_notifications()}</CardTitle>
-			</CardHeader>
-			<CardContent class="space-y-4">
-				<p class="text-xs text-muted-foreground">
+		<Card title={m.admin_settings_shop_notifications()}>
+				<p class="type-help text-muted-foreground">
 					{m.admin_settings_shop_notifications_help()}
 				</p>
 				<div class="space-y-1.5">
@@ -449,20 +380,15 @@
 						bind:value={shopNotifyEmail}
 						placeholder={m.admin_ph_orders_email()}
 					/>
-					<p class="text-xs text-muted-foreground">
+					<p class="type-help text-muted-foreground">
 						{m.admin_settings_shop_notify_email_help()}
 					</p>
 				</div>
-			</CardContent>
-		</Card>
+			</Card>
 
 		<!-- v3.17 D5 — merchant tax identity, shown on /admin/reports. -->
-		<Card class="mt-6">
-			<CardHeader>
-				<CardTitle>{m.admin_settings_merchant_tax()}</CardTitle>
-			</CardHeader>
-			<CardContent class="space-y-4">
-				<p class="text-xs text-muted-foreground">
+		<Card title={m.admin_settings_merchant_tax()}>
+				<p class="type-help text-muted-foreground">
 					{m.admin_settings_merchant_tax_help()}
 				</p>
 				<div class="space-y-1.5">
@@ -483,19 +409,14 @@
 						placeholder="0-0000-00000-00-0"
 					/>
 				</div>
-			</CardContent>
-		</Card>
+			</Card>
 
 		<!-- v3.17 D6 — design settings. Two stores must be able to look
 		     different: the color lands on --color-primary via an inline
 		     style in the (www) layout; the logo renders in the header;
 		     the hero copy replaces the homepage defaults per locale. -->
-		<Card class="mt-6">
-			<CardHeader>
-				<CardTitle>{m.admin_settings_design()}</CardTitle>
-			</CardHeader>
-			<CardContent class="space-y-4">
-				<p class="text-xs text-muted-foreground">
+		<Card title={m.admin_settings_design()}>
+				<p class="type-help text-muted-foreground">
 					{m.admin_settings_design_help()}
 				</p>
 				<div class="space-y-1.5">
@@ -518,7 +439,7 @@
 							class="font-mono"
 						/>
 					</div>
-					<p class="text-xs text-muted-foreground">
+					<p class="type-help text-muted-foreground">
 						{m.admin_settings_primary_color_help()}
 					</p>
 				</div>
@@ -590,7 +511,7 @@
 						</div>
 					</div>
 				</div>
-				<p class="text-xs text-muted-foreground">
+				<p class="type-help text-muted-foreground">
 					{m.cms_settings_theme_background_help()}
 					{m.cms_settings_theme_foreground_help()}
 					{m.cms_settings_theme_accent_help()}
@@ -605,7 +526,7 @@
 							placeholder="0.625rem"
 							class="font-mono"
 						/>
-						<p class="text-xs text-muted-foreground">
+						<p class="type-help text-muted-foreground">
 							{m.cms_settings_theme_radius_help()}
 						</p>
 					</div>
@@ -617,7 +538,7 @@
 							bind:value={themeFontDisplay}
 							placeholder={m.admin_ph_font_display()}
 						/>
-						<p class="text-xs text-muted-foreground">
+						<p class="type-help text-muted-foreground">
 							{m.cms_settings_theme_font_display_help()}
 						</p>
 					</div>
@@ -631,7 +552,7 @@
 						placeholder="V1StGXR8_Z5jdHi6B-myT"
 						class="font-mono"
 					/>
-					<p class="text-xs text-muted-foreground">
+					<p class="type-help text-muted-foreground">
 						{m.admin_settings_logo_media_id_help()}
 					</p>
 				</div>
@@ -653,11 +574,10 @@
 						<Input id="hero_subtitle_th" name="hero_subtitle_th" bind:value={heroSubtitleTh} />
 					</div>
 				</div>
-				<p class="text-xs text-muted-foreground">
+				<p class="type-help text-muted-foreground">
 					{m.admin_settings_hero_help()}
 				</p>
-			</CardContent>
-		</Card>
+			</Card>
 
 		<SaveBar dirty={dirty.dirty} {saving} saveLabel={m.cms_settings_save()} />
 	</form>
