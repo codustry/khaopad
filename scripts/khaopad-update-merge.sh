@@ -22,6 +22,9 @@
 #
 # Exit codes: 0 merged; 2 conflicts; 3 workflow files changed; 4 bad
 # input or the branch moved; 5 the default branch already has this tag.
+#
+# Portable to bash 3.2 (macOS /bin/bash, for self-hosted Mac runners): no
+# mapfile, no arrays (an empty one trips `set -u` there), no GNU-only flags.
 set -euo pipefail
 
 TAG="${TAG:-}"
@@ -66,18 +69,23 @@ if [[ -n "${BRANCH_SHA:-}" && "$BRANCH_SHA" != "$CURRENT_BRANCH_SHA" ]]; then
   exit 4
 fi
 
+# Number of non-empty lines in $1.
+count_lines() {
+  if [[ -z "$1" ]]; then echo 0; else printf '%s\n' "$1" | grep -c .; fi
+}
+
 report_conflicts() {
-  local what="$1"
-  mapfile -t files < <(git diff --name-only --diff-filter=U)
-  echo "::error::Merging ${what} conflicts in ${#files[@]} file(s). A developer must resolve them."
+  local what="$1" files
+  files="$(git diff --name-only --diff-filter=U)"
+  echo "::error::Merging ${what} conflicts in $(count_lines "$files") file(s). A developer must resolve them."
   {
     echo "### Needs a developer: merge conflicts"
     echo
     echo "Merging \`${what}\` into \`${BRANCH}\` conflicts in:"
     echo
-    for f in "${files[@]}"; do echo "- \`${f}\`"; done
+    if [[ -n "$files" ]]; then printf '%s\n' "$files" | sed 's/.*/- `&`/'; fi
   } >>"$SUMMARY"
-  for f in "${files[@]}"; do echo "KHAOPAD_CONFLICT ${f}"; done
+  if [[ -n "$files" ]]; then printf '%s\n' "$files" | sed 's/^/KHAOPAD_CONFLICT /'; fi
   git merge --abort || true
   exit 2
 }
@@ -98,15 +106,15 @@ git merge --no-edit --quiet -m "Update Khao Pad to ${TAG}" "refs/tags/${TAG}" ||
 # GITHUB_TOKEN cannot push changes to .github/workflows (GitHub refuses
 # them without the `workflows` permission, which that token never has),
 # and workflow changes deserve a human reading them anyway.
-mapfile -t wf < <(git diff --name-only "$BASE_SHA" HEAD -- .github/workflows)
-if ((${#wf[@]})); then
-  echo "::error::This update changes ${#wf[@]} workflow file(s); merge it by hand."
+wf="$(git diff --name-only "$BASE_SHA" HEAD -- .github/workflows)"
+if [[ -n "$wf" ]]; then
+  echo "::error::This update changes $(count_lines "$wf") workflow file(s); merge it by hand."
   {
     echo "### Needs a developer: workflow files changed"
     echo
-    for f in "${wf[@]}"; do echo "- \`${f}\`"; done
+    printf '%s\n' "$wf" | sed 's/.*/- `&`/'
   } >>"$SUMMARY"
-  for f in "${wf[@]}"; do echo "KHAOPAD_WORKFLOW_CHANGE ${f}"; done
+  printf '%s\n' "$wf" | sed 's/^/KHAOPAD_WORKFLOW_CHANGE /'
   exit 3
 fi
 

@@ -21,7 +21,9 @@ DELAY="${HEALTH_DELAY:-10}"
 
 last=""
 for ((i = 1; i <= ATTEMPTS; i++)); do
-  url="${BASE}/api/health?strict=1&cb=$(date +%s%N)-${RANDOM}"
+  # date +%s%N is GNU-only (macOS prints a literal N), so seconds plus
+  # two $RANDOMs and the attempt number keep each URL unique.
+  url="${BASE}/api/health?strict=1&cb=$(date +%s)-${RANDOM}${RANDOM}-${i}"
   body="$(mktemp)"
   code=$(curl -s -o "$body" -w "%{http_code}" --max-time 10 \
     -H "Cache-Control: no-cache" -H "Pragma: no-cache" "$url" || echo "000")
