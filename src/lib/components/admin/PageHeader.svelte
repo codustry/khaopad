@@ -95,7 +95,7 @@
 			{#if backHref}
 				<a
 					href={backHref}
-					class="-ml-1 mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:mt-0"
+					class="-my-1.5 -ml-3 grid h-11 w-11 shrink-0 place-items-center rounded-md md:my-0 md:-ml-1 md:mt-0.5 md:h-8 md:w-8 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:mt-0"
 					aria-label={backLabel ? m.admin_back_to({ label: backLabel }) : m.admin_back()}
 					title={backLabel ? m.admin_back_to({ label: backLabel }) : m.admin_back()}
 				>

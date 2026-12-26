@@ -25,8 +25,11 @@
 		Copy,
 		ExternalLink,
 		Link2,
+		Mail,
 		MapPin,
 		MessageCircle,
+		Phone,
+		ReceiptText,
 		RefreshCw,
 		Truck,
 		Undo2
@@ -323,8 +326,15 @@
 	);
 
 	const selectClass =
-		'h-11 w-full rounded-md border border-input bg-background px-3 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:text-sm';
+		'h-11 w-full rounded-md border border-input bg-background px-3 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-9 md:text-sm';
 	const rowClass = 'flex items-baseline justify-between gap-3';
+	/**
+	 * Contact links (email, phone, maps, the customer's orders) are the
+	 * actions an owner taps on a phone, so below md each is a full-width
+	 * 44px row with an icon instead of a 20px underlined line.
+	 */
+	const actionRow =
+		'-mx-2 flex min-h-11 min-w-0 items-center gap-2 rounded-md px-2 text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-8';
 </script>
 
 <svelte:head>
@@ -586,7 +596,7 @@
 							</p>
 							<details>
 								<summary
-									class="inline-flex min-h-9 cursor-pointer list-none items-center gap-2 rounded-md border border-input bg-background px-3 py-1.5 text-xs font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden"
+									class="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md border border-input bg-background px-3 py-1.5 text-xs font-medium md:min-h-9 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden"
 								>
 									{m.shop_cod_cancel_open()}
 								</summary>
@@ -722,7 +732,7 @@
 		{#snippet aside()}
 			<Card title={m.shop_order_notes()}>
 				{#snippet action()}
-					<a href="#note-message" class="rounded px-1 text-sm font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+					<a href="#note-message" class="-my-2 inline-flex min-h-11 items-center rounded px-2 text-sm font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:my-0 md:min-h-0 md:px-1">
 						{m.shop_order_add_note()}
 					</a>
 				{/snippet}
@@ -742,25 +752,27 @@
 
 			<Card title={m.shop_order_customer()}>
 				<div class="space-y-1 text-sm">
-					{#if shipping?.name}<p class="font-medium">{shipping.name}</p>{/if}
+					{#if shipping?.name}<p class="pb-1 font-medium">{shipping.name}</p>{/if}
 					<a
 						href="{resolve('/(admin)/admin/shop/orders')}?q={encodeURIComponent(order.email)}"
-						class="inline-block rounded-sm text-sm underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+						class={actionRow}
 					>
-						{m.shop_order_customer_orders({ count: String(data.customerOrderCount) })}
+						<ReceiptText class="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+						<span class="underline underline-offset-2">{m.shop_order_customer_orders({ count: String(data.customerOrderCount) })}</span>
 					</a>
-				</div>
-				<div class="space-y-1.5 text-sm">
 					<div class="flex items-center justify-between gap-2">
 						<!-- mailto: is not an app route. -->
 						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-						<a href="mailto:{order.email}" class="min-w-0 truncate underline underline-offset-2">{order.email}</a>
+						<a href="mailto:{order.email}" class="{actionRow} flex-1">
+							<Mail class="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+							<span class="min-w-0 truncate underline underline-offset-2">{order.email}</span>
+						</a>
 						<button
 							type="button"
 							onclick={() => copy(order.email, m.admin_copied())}
 							aria-label={m.shop_order_copy_email()}
 							title={m.shop_order_copy_email()}
-							class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:w-8"
+							class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-8 md:w-8"
 						>
 							<Copy class="h-4 w-4" aria-hidden="true" />
 						</button>
@@ -768,7 +780,10 @@
 					{#if shipping?.phone}
 						<!-- tel: is not an app route. -->
 						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-						<a href="tel:{shipping.phone}" class="block underline underline-offset-2 tabular-nums">{shipping.phone}</a>
+						<a href="tel:{shipping.phone}" class={actionRow}>
+							<Phone class="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+							<span class="underline underline-offset-2 tabular-nums">{shipping.phone}</span>
+						</a>
 					{/if}
 				</div>
 			</Card>
@@ -781,7 +796,7 @@
 							onclick={() => copy(addressLines(shipping).join('\n'), m.admin_copied())}
 							aria-label={m.shop_order_copy_address()}
 							title={m.shop_order_copy_address()}
-							class="inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:w-8"
+							class="inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-8 md:w-8"
 						>
 							<Copy class="h-4 w-4" aria-hidden="true" />
 						</button>
@@ -797,9 +812,10 @@
 						href="https://www.google.com/maps/search/?api=1&query={encodeURIComponent(addressLines(shipping).slice(1).join(', '))}"
 						target="_blank"
 						rel="noopener noreferrer"
-						class="inline-flex items-center gap-1 text-sm underline underline-offset-2"
+						class="{actionRow} mt-1"
 					>
-						<MapPin class="h-3.5 w-3.5" aria-hidden="true" />{m.shop_order_open_maps()}
+						<MapPin class="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+						<span class="underline underline-offset-2">{m.shop_order_open_maps()}</span>
 					</a>
 				{:else}
 					<p class="text-sm text-muted-foreground">{m.shop_order_no_shipping()}</p>

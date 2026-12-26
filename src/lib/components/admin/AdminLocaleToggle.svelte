@@ -13,6 +13,19 @@
 	const ENDONYMS: Record<string, string> = { en: 'English', th: 'ไทย' };
 	const nameOf = (locale: string) => ENDONYMS[locale] ?? locale.toUpperCase();
 
+	let {
+		variant = 'menu'
+	}: {
+		/**
+		 * `menu`: the top-bar button that opens a menu (md and up).
+		 * `list`: the options as full-width 44px rows, for the phone
+		 * account sheet (AccountMenu), where a nested menu would be clipped.
+		 */
+		variant?: 'menu' | 'list';
+	} = $props();
+	const uid = $props.id();
+	const listLabelId = `${uid}-label`;
+
 	const current = $derived(getLocale());
 
 	/**
@@ -48,13 +61,33 @@
 	);
 </script>
 
-<ActionMenu
-	{items}
-	label={m.admin_locale_menu({ language: nameOf(current) })}
-	triggerClass="inline-flex h-11 items-center gap-1.5 rounded-md px-2.5 text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9"
->
-	{#snippet trigger()}
-		<Languages class="h-4 w-4" aria-hidden="true" />
-		<span class="hidden sm:inline">{nameOf(current)}</span>
-	{/snippet}
-</ActionMenu>
+{#if variant === 'list'}
+	<div role="group" aria-labelledby={listLabelId} class="space-y-1.5">
+		<p id={listLabelId} class="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+			<Languages class="h-3.5 w-3.5" aria-hidden="true" />
+			{m.admin_locale_menu({ language: nameOf(current) })}
+		</p>
+		<div class="grid gap-1 rounded-[var(--admin-radius-control)] bg-muted p-1 grid-cols-2">
+			{#each items as item (item.label)}
+				<button
+					type="button"
+					onclick={item.onSelect}
+					class="flex min-h-11 items-center justify-center rounded-md px-3 text-sm hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+				>
+					{item.label}
+				</button>
+			{/each}
+		</div>
+	</div>
+{:else}
+	<ActionMenu
+		{items}
+		label={m.admin_locale_menu({ language: nameOf(current) })}
+		triggerClass="inline-flex h-11 items-center gap-1.5 rounded-md px-2.5 text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9"
+	>
+		{#snippet trigger()}
+			<Languages class="h-4 w-4" aria-hidden="true" />
+			<span class="hidden sm:inline">{nameOf(current)}</span>
+		{/snippet}
+	</ActionMenu>
+{/if}

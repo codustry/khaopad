@@ -55,7 +55,7 @@
 
 <details class="w-full" open={!!error}>
 	<summary
-		class="inline-flex cursor-pointer list-none items-center gap-2 rounded-md border border-input bg-background px-3 py-1.5 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden"
+		class="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md border border-input bg-background px-3 py-1.5 text-sm font-medium md:min-h-9 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden"
 	>
 		<Banknote class="h-3.5 w-3.5" aria-hidden="true" />
 		{m.shop_record_title()}
@@ -95,7 +95,7 @@
 					id="record-method"
 					name="method"
 					value={defaultMethod}
-					class="w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+					class="h-11 w-full rounded-md border border-input bg-background px-2 py-1.5 text-base md:h-9 md:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
 				>
 					{#each METHODS as [value, label] (value)}
 						<option {value}>{label()}</option>

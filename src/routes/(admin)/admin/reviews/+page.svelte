@@ -79,7 +79,7 @@
 			{#each tabs as t (t.key)}
 				<a
 					href={resolve(`/(admin)/admin/reviews?status=${t.key}`)}
-					class="-mb-px border-b-2 px-4 py-2 text-sm {data.status === t.key
+					class="-mb-px inline-flex min-h-11 items-center border-b-2 px-4 py-2 text-sm md:min-h-0 {data.status === t.key
 						? 'border-primary font-medium text-foreground'
 						: 'border-transparent text-muted-foreground hover:text-foreground'}"
 				>

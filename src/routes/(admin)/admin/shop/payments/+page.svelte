@@ -3,7 +3,7 @@
 	import { enhance } from '$app/forms';
 	import * as m from '$lib/paraglide/messages';
 	import { Button, Input, Label } from '$lib/components/ui';
-	import { PageShell, PageHeader, StatusBadge } from '$lib/components/admin';
+	import { CheckboxRow, PageShell, PageHeader, StatusBadge } from '$lib/components/admin';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -54,15 +54,7 @@
 			class="grid gap-4 md:grid-cols-[1fr_auto]"
 		>
 			<div class="space-y-4">
-				<label class="flex items-center gap-2 text-sm">
-					<input
-						type="checkbox"
-						name="enabled"
-						checked={values.enabled}
-						class="h-4 w-4 accent-primary"
-					/>
-					{m.shop_ppd_enabled()}
-				</label>
+				<CheckboxRow switch name="enabled" checked={values.enabled} label={m.shop_ppd_enabled()} />
 				<div class="space-y-1">
 					<Label for="promptpayId" class="text-xs">{m.shop_ppd_id()}</Label>
 					<Input
@@ -134,7 +126,7 @@
 			<h2 id="slips-heading" class="text-base font-semibold">{m.shop_slip_settings_title()}</h2>
 			<a
 				href={resolve('/(admin)/admin/shop/payments/slips')}
-				class="rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+				class="-my-2 inline-flex min-h-11 items-center rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:my-0 md:min-h-0"
 			>
 				{m.shop_slip_queue_link({ count: data.openSlips })}
 			</a>
@@ -162,30 +154,19 @@
 			}}
 			class="space-y-4"
 		>
-			<label class="flex items-start gap-2 text-sm">
-				<input
-					type="checkbox"
-					name="uploadsEnabled"
-					checked={data.slips.uploadsEnabled}
-					class="mt-0.5 h-4 w-4 accent-primary"
-				/>
-				{m.shop_slip_uploads_enabled()}
-			</label>
-			<div class="space-y-1">
-				<label class="flex items-start gap-2 text-sm">
-					<input
-						type="checkbox"
-						name="autoApprove"
-						checked={data.slips.autoApprove}
-						aria-describedby="autoApprove-help"
-						class="mt-0.5 h-4 w-4 accent-primary"
-					/>
-					{m.shop_slip_auto_approve()}
-				</label>
-				<p id="autoApprove-help" class="pl-6 text-xs text-muted-foreground">
-					{m.shop_slip_auto_approve_help()}
-				</p>
-			</div>
+			<CheckboxRow
+				switch
+				name="uploadsEnabled"
+				checked={data.slips.uploadsEnabled}
+				label={m.shop_slip_uploads_enabled()}
+			/>
+			<CheckboxRow
+				switch
+				name="autoApprove"
+				checked={data.slips.autoApprove}
+				label={m.shop_slip_auto_approve()}
+				description={m.shop_slip_auto_approve_help()}
+			/>
 			<div class="grid gap-4 sm:grid-cols-2">
 				<div class="space-y-1">
 					<Label for="retentionDays" class="text-xs">{m.shop_slip_retention()}</Label>
@@ -257,15 +238,7 @@
 			}}
 			class="space-y-4"
 		>
-			<label class="flex items-start gap-2 text-sm">
-				<input
-					type="checkbox"
-					name="enabled"
-					checked={data.cod.enabled}
-					class="mt-0.5 h-4 w-4 accent-primary"
-				/>
-				{m.shop_cod_enabled()}
-			</label>
+			<CheckboxRow switch name="enabled" checked={data.cod.enabled} label={m.shop_cod_enabled()} />
 			<div class="grid gap-4 sm:grid-cols-2">
 				<div class="space-y-1">
 					<Label for="codFee" class="text-xs">{m.shop_cod_fee()}</Label>
@@ -300,18 +273,14 @@
 					<p class="text-xs text-muted-foreground">{m.shop_cod_zones_none()}</p>
 				{:else}
 					<p class="text-xs text-muted-foreground">{m.shop_cod_zones_help()}</p>
-					<div class="flex flex-wrap gap-x-4 gap-y-2">
+					<div class="grid gap-x-6 sm:grid-cols-2">
 						{#each data.shippingZones as zone (zone.id)}
-							<label class="flex items-center gap-2 text-sm">
-								<input
-									type="checkbox"
-									name="zones"
-									value={zone.id}
-									checked={data.cod.allowedZones.includes(zone.id)}
-									class="h-4 w-4 accent-primary"
-								/>
-								{zone.name}
-							</label>
+							<CheckboxRow
+								name="zones"
+								value={zone.id}
+								checked={data.cod.allowedZones.includes(zone.id)}
+								label={zone.name}
+							/>
 						{/each}
 					</div>
 				{/if}

@@ -9,6 +9,7 @@
 	import MobileTabBar from '$lib/components/admin/MobileTabBar.svelte';
 	import AdminLocaleToggle from '$lib/components/admin/AdminLocaleToggle.svelte';
 	import ThemeToggle from '$lib/components/admin/ThemeToggle.svelte';
+	import AccountMenu from '$lib/components/admin/AccountMenu.svelte';
 	import CommandPalette from '$lib/components/admin/CommandPalette.svelte';
 	import Toaster from '$lib/components/admin/Toaster.svelte';
 	import ConfirmHost from '$lib/components/admin/ConfirmHost.svelte';
@@ -203,7 +204,7 @@
 					<button
 						type="button"
 						onclick={openCommandPalette}
-						class="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-[var(--admin-radius-control)] border border-input bg-card px-3 text-left text-sm text-muted-foreground shadow-sm transition-colors hover:border-ring/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:max-w-md"
+						class="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-[var(--admin-radius-control)] border border-input bg-card px-3 text-left text-sm text-muted-foreground shadow-sm transition-colors hover:border-ring/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-9 md:max-w-md"
 						aria-haspopup="dialog"
 						aria-keyshortcuts="Meta+K Control+K"
 					>
@@ -217,20 +218,28 @@
 
 					<div class="hidden flex-1 md:block"></div>
 
-					<a
-						href={resolve('/')}
-						target="_blank"
-						rel="noopener noreferrer"
-						class="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9"
-						title={m.admin_view_site_new_tab()}
-					>
-						<ExternalLink class="h-4 w-4" aria-hidden="true" />
-						<span class="hidden md:inline">{m.admin_view_site()}</span>
-						<span class="sr-only md:hidden">{m.admin_view_site()}</span>
-						<span class="sr-only">({m.admin_opens_new_tab()})</span>
-					</a>
-					<ThemeToggle />
-					<AdminLocaleToggle />
+					<!--
+						Phones (below md): menu · search · account. View site, theme
+						and language move into the account sheet; from md up they
+						stay in the bar, as before.
+					-->
+					<div class="hidden shrink-0 items-center gap-2 sm:gap-3 md:flex">
+						<a
+							href={resolve('/')}
+							target="_blank"
+							rel="noopener noreferrer"
+							class="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9"
+							title={m.admin_view_site_new_tab()}
+						>
+							<ExternalLink class="h-4 w-4" aria-hidden="true" />
+							<span class="hidden md:inline">{m.admin_view_site()}</span>
+							<span class="sr-only md:hidden">{m.admin_view_site()}</span>
+							<span class="sr-only">({m.admin_opens_new_tab()})</span>
+						</a>
+						<ThemeToggle />
+						<AdminLocaleToggle />
+					</div>
+					<AccountMenu user={data.user} onLogout={logout} />
 				</header>
 
 				<!--

@@ -392,7 +392,7 @@
 						role="treeitem"
 						aria-selected={!isFiltered}
 						tabindex={!isFiltered ? 0 : -1}
-						class="flex items-center gap-2 px-2 py-1.5 text-sm rounded-md hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {!isFiltered ? 'bg-muted font-medium' : ''}"
+						class="flex min-h-11 items-center gap-2 px-2 py-1.5 text-sm rounded-md hover:bg-muted md:min-h-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {!isFiltered ? 'bg-muted font-medium' : ''}"
 					>
 						<svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
 							><circle cx="12" cy="12" r="9" /></svg
@@ -408,7 +408,7 @@
 						role="treeitem"
 						aria-selected={isFiltered && activeFolderId === null}
 						tabindex={isFiltered && activeFolderId === null ? 0 : -1}
-						class="flex items-center gap-2 px-2 py-1.5 text-sm rounded-md hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {isFiltered && activeFolderId === null ? 'bg-muted font-medium' : ''}"
+						class="flex min-h-11 items-center gap-2 px-2 py-1.5 text-sm rounded-md hover:bg-muted md:min-h-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {isFiltered && activeFolderId === null ? 'bg-muted font-medium' : ''}"
 					>
 						<svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
 							><path d="M3 7l4-4h4l2 2h8a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z" /></svg
@@ -419,7 +419,7 @@
 				{#snippet folderRow(folder: MediaFolderRecord, depth: number)}
 					<li role="none">
 						<div
-							class="group flex items-center gap-1 px-2 py-1.5 text-sm rounded-md hover:bg-muted {activeFolderId === folder.id ? 'bg-muted font-medium' : ''}"
+							class="group flex min-h-11 items-center gap-1 px-2 py-1 text-sm rounded-md hover:bg-muted md:min-h-8 {activeFolderId === folder.id ? 'bg-muted font-medium' : ''}"
 							style="padding-left: {depth * 12 + 8}px;"
 							role="none"
 							ondragover={onDragOver}
@@ -452,7 +452,7 @@
 									aria-selected={activeFolderId === folder.id}
 									aria-expanded={childrenByParent.has(folder.id) ? true : undefined}
 									tabindex={activeFolderId === folder.id ? 0 : -1}
-									class="flex-1 flex items-center gap-2 truncate rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+									class="flex-1 flex items-center gap-2 self-stretch truncate rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 								>
 									<svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
 										><path d="M3 7a2 2 0 0 1 2-2h3l2 2h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" /></svg
@@ -467,7 +467,7 @@
 										onclick={() => startRename(folder)}
 										title={m.cms_media_folder_rename()}
 										aria-label={m.cms_media_folder_rename()}
-										class="h-7 w-7 px-0 text-muted-foreground hover:text-foreground sm:h-7 sm:w-7 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus-visible:opacity-100"
+										class="h-11 w-11 px-0 text-muted-foreground hover:text-foreground md:h-7 md:w-7 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 focus-visible:opacity-100"
 									>
 										<svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
 											><path d="M15 5l4 4L8 20H4v-4z" /></svg
@@ -486,7 +486,7 @@
 											size="sm"
 											title={m.cms_delete()}
 											aria-label={m.cms_delete()}
-											class="h-7 w-7 px-0 text-muted-foreground hover:text-destructive sm:h-7 sm:w-7 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus-visible:opacity-100"
+											class="h-11 w-11 px-0 text-muted-foreground hover:text-destructive md:h-7 md:w-7 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 focus-visible:opacity-100"
 										>
 											<svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
 												><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /></svg
@@ -547,7 +547,7 @@
 										type="button"
 										variant="ghost"
 										size="sm"
-										class="h-7 px-1.5 text-xs text-muted-foreground sm:h-7"
+										class="h-11 px-2 text-xs text-muted-foreground md:h-7 md:px-1.5"
 										onclick={() => copyId(item.id)}
 										title={item.id}
 									>
@@ -569,7 +569,7 @@
 												type="submit"
 												variant="ghost"
 												size="sm"
-												class="h-7 px-1.5 text-xs text-destructive hover:text-destructive sm:h-7"
+												class="h-11 px-3 text-xs text-destructive hover:text-destructive md:h-7 md:px-1.5"
 											>
 												{m.cms_delete()}
 											</Button>
