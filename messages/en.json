@@ -2409,5 +2409,12 @@
   "shop_estimated_total": "Estimated total",
   "shop_estimated_total_note": "Shipping and tax are worked out at checkout.",
   "shop_err_discount_unverifiable": "We can't verify your discount code right now. Try again in a moment, or remove it to continue.",
-  "shop_err_discount_held": "This discount code is being used in another order right now. Try again in a few minutes, or remove it to continue."
+  "shop_err_discount_held": "This discount code is being used in another order right now. Try again in a few minutes, or remove it to continue.",
+  "admin_kit_optional": "(optional)",
+  "admin_kit_title": "Admin kit",
+  "admin_kit_intro": "Every admin building block and its states, with the type, spacing and control tokens they use.",
+  "admin_kit_sample": "Sample text",
+  "admin_kit_view": "Width",
+  "admin_kit_view_desktop": "Desktop",
+  "admin_kit_view_phone": "Phone 375"
 }

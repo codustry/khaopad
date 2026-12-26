@@ -204,16 +204,25 @@
 					<button
 						type="button"
 						onclick={openCommandPalette}
-						class="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-[var(--admin-radius-control)] border border-input bg-card px-3 text-left text-sm text-muted-foreground shadow-sm transition-colors hover:border-ring/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-9 md:max-w-md"
+						class="group flex h-11 min-w-0 flex-1 items-center rounded-[var(--admin-radius-control)] text-left focus-visible:outline-none md:max-w-md"
 						aria-haspopup="dialog"
 						aria-keyshortcuts="Meta+K Control+K"
 					>
-						<Search class="h-4 w-4 shrink-0" aria-hidden="true" />
-						<span class="min-w-0 flex-1 truncate">{m.admin_search_trigger()}</span>
-						<kbd
-							class="hidden shrink-0 rounded border border-border bg-muted px-1.5 font-mono text-xs leading-5 text-muted-foreground sm:inline"
-							aria-hidden="true">{shortcut}</kbd
+						<!--
+							The 44px button is the tap target; the visible field is a
+							36px filled pill inside it, so the bar does not carry a
+							form-sized box (the kit's hit-area pattern for buttons).
+						-->
+						<span
+							class="type-body ink-subdued flex h-9 min-w-0 flex-1 items-center gap-2 rounded-[var(--admin-radius-control)] border border-border bg-card px-3 transition-colors group-hover:border-ring/60 group-focus-visible:ring-2 group-focus-visible:ring-ring"
 						>
+							<Search class="h-4 w-4 shrink-0" aria-hidden="true" />
+							<span class="min-w-0 flex-1 truncate">{m.admin_search_trigger()}</span>
+							<kbd
+								class="type-caption hidden shrink-0 rounded border border-border bg-card px-1.5 font-mono sm:inline"
+								aria-hidden="true">{shortcut}</kbd
+							>
+						</span>
 					</button>
 
 					<div class="hidden flex-1 md:block"></div>

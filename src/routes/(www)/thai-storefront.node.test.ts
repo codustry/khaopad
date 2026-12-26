@@ -21,7 +21,7 @@ describe("Thai typography on the storefront", () => {
       /:root:lang\(th\) \.uppercase\s*\{\s*text-transform: none;/,
     );
     expect(css).toMatch(
-      /:root:lang\(th\) :where\(h1, h2, h3\)\s*\{\s*line-height: 1\.4;/,
+      /:root:lang\(th\) :where\(h1, h2, h3\)(?::not\(\[class\*="type-"\]\))?\s*\{\s*line-height: 1\.4;/,
     );
   });
 });

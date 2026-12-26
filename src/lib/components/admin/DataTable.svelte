@@ -192,7 +192,7 @@
 			className
 		)}
 	>
-		<table class="w-full text-sm">
+		<table class="type-body w-full">
 			{#if caption}
 				<caption class="sr-only">{caption}</caption>
 			{/if}
@@ -218,7 +218,7 @@
 						<th
 							scope="col"
 							class={cn(
-								'px-4 py-2 text-xs font-medium text-muted-foreground',
+								'type-help type-medium px-4 py-2 text-muted-foreground',
 								alignClass(col),
 								col.class
 							)}

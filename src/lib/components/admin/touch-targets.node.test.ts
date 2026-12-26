@@ -55,7 +55,10 @@ describe("admin top bar on phones", () => {
 describe("checkbox rows", () => {
   const row = read("src/lib/components/admin/CheckboxRow.svelte");
   it("the label row is the 44px target and the input stays native", () => {
-    expect(row).toMatch(/<label[\s\S]*?min-h-11/);
+    // The row height is the kit token: 44px below md (app.css).
+    expect(row).toMatch(/<label[\s\S]*?min-h-\[var\(--admin-row-h\)\]/);
+    const css = read("src/app.css");
+    expect(css).toMatch(/--admin-row-h: 2\.75rem;/);
     expect(row).toMatch(/type="checkbox"/);
     expect(row).toMatch(/role="switch"/);
   });
