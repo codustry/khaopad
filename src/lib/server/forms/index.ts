@@ -166,8 +166,11 @@ export function isValidFieldList(value: unknown): value is FormField[] {
   if (!Array.isArray(value)) return false;
   for (const item of value) {
     if (!item || typeof item !== "object") return false;
-    if (typeof (item as FormField).name !== "string") return false;
-    if (typeof (item as FormField).label !== "string") return false;
+    const { name, label } = item as FormField;
+    if (typeof name !== "string" || !name.trim()) return false;
+    // A field without a label shows up blank on the site and in the
+    // submissions view, so the builder requires one.
+    if (typeof label !== "string" || !label.trim()) return false;
     if (
       !["text", "email", "textarea", "checkbox"].includes(
         (item as FormField).kind,
@@ -177,4 +180,46 @@ export function isValidFieldList(value: unknown): value is FormField[] {
     }
   }
   return true;
+}
+
+const DEFAULT_SUCCESS: Record<"en" | "th", string> = {
+  en: "Thanks — we'll be in touch.",
+  th: "ขอบคุณ เราจะติดต่อกลับโดยเร็ว",
+};
+
+/**
+ * The thank-you message for a submission, in the visitor's language.
+ * Falls back to the other language's message when only one is set, and
+ * to a built-in line when neither is.
+ */
+export function successMessageFor(
+  messages: { en?: string; th?: string },
+  locale: string | null | undefined,
+): string {
+  const lang: "en" | "th" = locale === "th" ? "th" : "en";
+  const other = lang === "th" ? "en" : "th";
+  return messages[lang] || messages[other] || DEFAULT_SUCCESS[lang];
+}
+
+/**
+ * The visitor's language for a public form post: an explicit `locale`
+ * field, else the first path segment of the page that posted it
+ * (`/th/contact`), else the request locale.
+ */
+export function submissionLocale(
+  payload: Record<string, FormDataEntryValue>,
+  referer: string | null,
+  fallback: string,
+): string {
+  const explicit = payload.locale;
+  if (explicit === "th" || explicit === "en") return explicit;
+  if (referer) {
+    try {
+      const seg = new URL(referer).pathname.split("/")[1];
+      if (seg === "th" || seg === "en") return seg;
+    } catch {
+      // not a URL
+    }
+  }
+  return fallback;
 }

@@ -28,6 +28,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     locals.media.listFolders(),
   ]);
 
+  // Newest first, so a file just uploaded is at the top of the grid.
+  items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
   return {
     items,
     folders,
@@ -107,6 +110,32 @@ export const actions: Actions = {
       await logAudit(platform.env.DB, locals.user.id, "settings.update", id, {
         kind: "media_folder.delete",
       });
+    }
+    return { ok: true };
+  },
+
+  /**
+   * The details sheet: alt text and folder in one save, so a file can be
+   * filed from a phone (drag and drop needs a pointer).
+   */
+  updateMedia: async ({ request, locals }) => {
+    if (!locals.user) throw error(401, "Not authenticated");
+    if (!canManageTaxonomy(locals.user)) throw error(403, "Forbidden");
+    const form = await request.formData();
+    const id = String(form.get("id") ?? "").trim();
+    if (!id) return fail(400, { error: "Missing media id" });
+    const record = await locals.media.get(id);
+    if (!record) return fail(404, { error: m.admin_err_not_found() });
+    const alt = String(form.get("alt_text") ?? "").trim();
+    if (alt !== (record.altText ?? "")) {
+      await locals.media.updateAltText(id, alt || null);
+    }
+    if (form.has("folder_id")) {
+      const folderRaw = String(form.get("folder_id") ?? "").trim();
+      const folderId = folderRaw === "" ? null : folderRaw;
+      if (folderId !== (record.folderId ?? null)) {
+        await locals.media.move(id, folderId);
+      }
     }
     return { ok: true };
   },
