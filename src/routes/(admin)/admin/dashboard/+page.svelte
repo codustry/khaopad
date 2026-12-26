@@ -181,7 +181,7 @@
 								<span>{m.cms_dashboard_drafts_title()}</span>
 								<a
 									href={resolve('/(admin)/admin/articles?status=draft')}
-									class="rounded-sm text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+									class="-my-3 -mr-2 inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm px-2 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 md:my-0 md:mr-0 md:min-h-0 md:min-w-0 md:px-0"
 								>
 									{m.cms_dashboard_view_all()}
 								</a>
@@ -451,7 +451,7 @@
 									<span>{m.shop_dashboard_recent_orders()}</span>
 									<a
 										href={resolve('/(admin)/admin/shop/orders')}
-										class="rounded-sm text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+										class="-my-3 -mr-2 inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm px-2 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 md:my-0 md:mr-0 md:min-h-0 md:min-w-0 md:px-0"
 									>
 										{m.cms_dashboard_view_all()}
 									</a>
@@ -468,7 +468,7 @@
 											<li>
 												<a
 													href={resolve('/(admin)/admin/shop/orders/[id]', { id: order.id })}
-													class="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/40"
+													class="flex min-h-11 items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/40 md:min-h-0"
 												>
 													<div class="min-w-0 flex-1">
 														<div class="truncate text-sm font-medium">{order.orderNumber}</div>
@@ -503,7 +503,7 @@
 													href={resolve('/(admin)/admin/shop/products/[id]', {
 														id: row.productId
 													})}
-													class="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/40"
+													class="flex min-h-11 items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/40 md:min-h-0"
 												>
 													<div class="min-w-0 flex-1">
 														<div class="truncate text-sm font-medium">
@@ -614,7 +614,7 @@
 								<span>{m.cms_dashboard_activity_title()}</span>
 								<a
 									href={resolve('/(admin)/admin/audit')}
-									class="rounded-sm text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+									class="-my-3 -mr-2 inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm px-2 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 md:my-0 md:mr-0 md:min-h-0 md:min-w-0 md:px-0"
 								>
 									{m.cms_dashboard_view_all()}
 								</a>

@@ -374,6 +374,75 @@
   padding-right: env(safe-area-inset-right);
 }
 
+/* On/off switch drawn on a native checkbox (CheckboxRow `switch`), so
+ * it submits with its form like any checkbox. The knob is a background
+ * gradient rather than ::before, which form controls do not reliably
+ * render. The tap target is the CheckboxRow label row, not this box. */
+@layer components {
+  [data-surface="admin"] .admin-switch {
+    --admin-switch-knob: var(--color-card);
+    appearance: none;
+    flex-shrink: 0;
+    width: 2.75rem;
+    height: 1.5rem;
+    border-radius: 9999px;
+    cursor: pointer;
+    background-color: var(--color-input);
+    background-image: radial-gradient(
+      circle at 0.75rem 50%,
+      var(--admin-switch-knob) 0.5rem,
+      transparent calc(0.5rem + 1px)
+    );
+    transition: background-color 150ms ease-out;
+  }
+  [data-surface="admin"] .admin-switch:checked {
+    --admin-switch-knob: var(--color-primary-foreground);
+    background-color: var(--color-primary);
+    background-image: radial-gradient(
+      circle at calc(100% - 0.75rem) 50%,
+      var(--admin-switch-knob) 0.5rem,
+      transparent calc(0.5rem + 1px)
+    );
+  }
+  [data-surface="admin"] .admin-switch:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+  [data-surface="admin"] .admin-switch:disabled {
+    cursor: not-allowed;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    [data-surface="admin"] .admin-switch {
+      transition: none;
+    }
+  }
+}
+
+/* Phones (below md): text fields and selects are at least 44px tall.
+ * Many admin forms size them with page-level classes (h-8, py-1.5);
+ * min-height lifts all of them at once without touching desktop. The
+ * shared Input already does this; this covers native selects and raw
+ * inputs. In the base layer, so a `min-h-*` utility can still opt a
+ * field out. */
+@layer base {
+  @media (max-width: 47.999rem) {
+    [data-surface="admin"]
+      :where(
+        select,
+        input:not(
+          [type="checkbox"],
+          [type="radio"],
+          [type="hidden"],
+          [type="range"],
+          [type="color"],
+          [type="file"]
+        )
+      ) {
+      min-height: 2.75rem;
+    }
+  }
+}
+
 [data-surface="admin"]:lang(th),
 [data-surface="admin"]:lang(th) * {
   letter-spacing: normal;

@@ -527,14 +527,14 @@
 			<ul class="divide-y divide-border border-t border-border sm:hidden" aria-label={caption}>
 				{#each rows as row (getKey(row))}
 					{@const key = getKey(row)}
-					<li class="flex items-start gap-3 px-4 py-3">
+					<li class="relative flex items-start gap-3 px-4 py-3">
 						{#if showRowChecks}
 							<input
 								type="checkbox"
 								checked={selected.includes(key)}
 								onchange={() => toggleRow(key)}
 								aria-label={m.admin_select_row_named({ label: rowLabel ? rowLabel(row) : key })}
-								class="mt-0.5 h-5 w-5 shrink-0 rounded border-input accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+								class="relative z-10 mt-0.5 h-5 w-5 shrink-0 rounded border-input accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 							/>
 						{/if}
 						{#if thumbnail}
@@ -557,7 +557,15 @@
 								<div class="min-w-0 text-sm">
 									{#if rowHref}
 										<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- caller passes a resolved href -->
-										<a href={rowHref(row)} class="font-medium hover:underline">
+										<!--
+											The link is at least 44px tall, and its ::after covers
+											the whole row, so the row is the tap target. End
+											columns (row menus) sit above it with z-10.
+										-->
+										<a
+											href={rowHref(row)}
+											class="-my-1 flex min-h-11 flex-col justify-center font-medium after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+										>
 											{@render cellContent(firstCol, row)}
 										</a>
 									{:else}
@@ -565,7 +573,9 @@
 									{/if}
 								</div>
 								{#if secondaryCols.length > 0}
-									<div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
+									<div
+										class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] [&_a]:relative [&_a]:z-10 [&_button]:relative [&_button]:z-10"
+									>
 										{#each secondaryCols as col (col.key)}
 											<span class={cn('min-w-0', col.numeric && 'tabular-nums')}>
 												{@render cellContent(col, row)}
@@ -575,7 +585,7 @@
 								{/if}
 							</div>
 							{#each endCols as col (col.key)}
-								<div class="shrink-0">{@render cellContent(col, row)}</div>
+								<div class="relative z-10 shrink-0">{@render cellContent(col, row)}</div>
 							{/each}
 						{/if}
 					</li>

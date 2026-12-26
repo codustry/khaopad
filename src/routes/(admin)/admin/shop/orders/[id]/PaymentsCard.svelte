@@ -258,7 +258,7 @@
 
 	<details class="text-xs">
 		<summary
-			class="cursor-pointer rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+			class="cursor-pointer rounded-sm py-3.5 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:py-0"
 		>
 			{m.shop_pay_events_title({ count: String(events.length) })}
 		</summary>
