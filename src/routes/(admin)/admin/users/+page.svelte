@@ -5,9 +5,9 @@
 	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { formatDate } from '$lib/i18n/format';
-	import { Avatar, Badge, Button, Card, Input, Label } from '$lib/components/ui';
+	import { Avatar, Badge, Card, Input, Label } from '$lib/components/ui';
 	import { Page, confirmSubmit } from '$lib/components/admin';
-	import { Select, TextInput } from '$lib/components/admin/kit';
+	import { Select, TextInput, Button } from '$lib/components/admin/kit';
 	import type { UserRole } from '$lib/server/auth/types';
 	import type { PageData } from './$types';
 

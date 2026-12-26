@@ -5,9 +5,8 @@
   import * as m from "$lib/paraglide/messages";
   import { adminBrand } from "$lib/components/admin/admin-title";
   import { getLocale } from "$lib/paraglide/runtime";
-  import { Button } from "$lib/components/ui";
   import { Page, StatusBadge } from "$lib/components/admin";
-  import { TextInput } from "$lib/components/admin/kit";
+  import { Button, TextInput } from "$lib/components/admin/kit";
   import { secretGroup, secretHelp, secretLabel } from "./secret-text";
   import type { ActionData, PageData } from "./$types";
 

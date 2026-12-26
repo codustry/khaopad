@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { Button } from '$lib/components/admin/kit';
 	/**
 	 * Transfer-slip review queue (0060). The server decides everything
 	 * (admin+, approvable states, note rules, one payment per check);
@@ -7,7 +8,7 @@
 	 */
 	import { enhance } from '$app/forms';
 	import { CheckCircle2, ImageOff, Trash2, XCircle } from '@lucide/svelte';
-	import { Button, Input, Label } from '$lib/components/ui';
+	import { Input, Label } from '$lib/components/ui';
 	import { Page, StatusBadge, EmptyState } from '$lib/components/admin';
 	import type { StatusTone } from '$lib/components/admin';
 	import { formatSatang, type Satang } from '$plugins/shop/money';

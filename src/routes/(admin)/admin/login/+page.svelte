@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { Button } from '$lib/components/admin/kit';
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { submitEmailLogin, type LoginFailure } from './login-submit';
-	import { Button, Input, Label, Card, CardContent } from '$lib/components/ui';
+	import { Input, Label, Card, CardContent } from '$lib/components/ui';
 	import { ArrowRight, Sparkles } from '@lucide/svelte';
 
 	let { data }: { data: { bootstrapNeeded?: boolean; next?: string | null } } = $props();

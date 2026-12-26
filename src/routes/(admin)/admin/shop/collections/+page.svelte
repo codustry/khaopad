@@ -1,22 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { enhance } from '$app/forms';
-	import { Button } from '$lib/components/ui';
-	import {
-		Badge,
-		Banner,
-		Card,
-		CheckboxRow,
-		DataTable,
-		FormField,
-		List,
-		ListRow,
-		Page,
-		Select,
-		Stack,
-		TextInput,
-		type Column
-	} from '$lib/components/admin/kit';
+	import { Badge, Banner, Card, CheckboxRow, DataTable, FormField, List, ListRow, Page, Select, Stack, TextInput, type Column, Button } from '$lib/components/admin/kit';
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from '$lib/components/admin/admin-title';
 	import type { ActionData, PageData } from './$types';

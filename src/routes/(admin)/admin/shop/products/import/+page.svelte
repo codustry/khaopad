@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { Button } from '$lib/components/admin/kit';
 	import { invalidateAll } from '$app/navigation';
 	import { Download, PackageCheck, RefreshCw } from '@lucide/svelte';
-	import { Button } from '$lib/components/ui';
 	import {
 		Page,
 		IndexTable,

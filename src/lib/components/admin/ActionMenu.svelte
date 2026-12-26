@@ -39,7 +39,7 @@
 	 */
 	import { ExternalLink, Ellipsis } from '@lucide/svelte';
 	import { cn } from '$lib/utils';
-	import { buttonVariants, type ButtonSize, type ButtonVariant } from '$lib/components/ui/button';
+	import { buttonVariants, type ButtonSize, type ButtonVariant } from './kit/Button.svelte';
 	import { tick, type Snippet } from 'svelte';
 
 	let {
@@ -52,7 +52,8 @@
 		placement = 'bottom',
 		trigger,
 		triggerClass = '',
-		menuClass = ''
+		menuClass = '',
+		header
 	}: {
 		items: MenuAction[];
 		/** Accessible name and visible text of the trigger. */
@@ -67,6 +68,12 @@
 		trigger?: Snippet;
 		triggerClass?: string;
 		menuClass?: string;
+		/**
+		 * Non-interactive block above the items, divided from them (the
+		 * sidebar account menu's name, role and site). Not a menu item, so
+		 * arrow keys skip it.
+		 */
+		header?: Snippet;
 	} = $props();
 
 	let open = $state(false);
@@ -152,9 +159,12 @@
 
 	const itemClass = (item: MenuAction) =>
 		cn(
-			'flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm outline-none',
-			'hover:bg-muted focus-visible:bg-muted',
-			item.tone === 'critical' ? 'text-destructive' : 'text-popover-foreground',
+			// Tonbab's menu row (6px radius, tinted critical) at the kit's
+			// touch size: 44px on touch screens, 32px with a mouse.
+			'flex min-h-11 w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm outline-none md:pointer-fine:min-h-8 md:pointer-fine:px-2',
+			item.tone === 'critical'
+				? 'text-destructive hover:bg-destructive/10 focus-visible:bg-destructive/10'
+				: 'text-popover-foreground hover:bg-accent focus-visible:bg-accent',
 			item.disabled && 'pointer-events-none opacity-50'
 		);
 </script>
@@ -201,12 +211,17 @@
 			aria-label={label}
 			onkeydown={onMenuKeydown}
 			class={cn(
-				'absolute z-50 min-w-[12rem] max-w-[18rem] rounded-[var(--admin-radius-control)] border border-border bg-popover p-1 shadow-[var(--admin-shadow-overlay)]',
+				'absolute z-50 min-w-[12rem] max-w-[18rem] rounded-lg bg-popover p-1 shadow-[var(--admin-shadow-overlay)] ring-1 ring-foreground/10',
 				align === 'end' ? 'right-0' : 'left-0',
 				placement === 'bottom' ? 'top-full mt-1' : 'bottom-full mb-1',
 				menuClass
 			)}
 		>
+			{#if header}
+				<div role="presentation" class="-mx-1 -mt-1 mb-1 border-b border-border px-3 py-2.5">
+					{@render header()}
+				</div>
+			{/if}
 			{#each items as item (item.label)}
 				{@const Icon = item.icon}
 				{#if item.href}

@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { Button } from '$lib/components/admin/kit';
 	import { enhance } from '$app/forms';
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from '$lib/components/admin/admin-title';
-	import { Badge, Button } from '$lib/components/ui';
+	import { Badge } from '$lib/components/ui';
 	import { confirmSubmit, Page, StatusBadge, type StatusTone } from '$lib/components/admin';
 	import { maskEmail } from '$lib/comments/mask';
 	import type { CommentRecord, CommentStatus } from '$lib/server/content/types';

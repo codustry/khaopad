@@ -1,10 +1,11 @@
 <script lang="ts">
 	import * as m from '$lib/paraglide/messages';
+	import { Button } from '$lib/components/admin/kit';
 	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { Plus, Star } from '@lucide/svelte';
-	import { Badge, Button, Input, Label } from '$lib/components/ui';
+	import { Badge, Input, Label } from '$lib/components/ui';
 	import {
 		Page,
 		DataTable,

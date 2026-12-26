@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { Button } from '$lib/components/admin/kit';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from '$lib/components/admin/admin-title';
-	import { Button, Input, Label } from '$lib/components/ui';
+	import { Input, Label } from '$lib/components/ui';
 	import { ArrowLeft, CheckCircle2 } from '@lucide/svelte';
 	import type { PageData } from './$types';
 

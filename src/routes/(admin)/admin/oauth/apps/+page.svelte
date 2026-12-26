@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { Button } from '$lib/components/admin/kit';
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from '$lib/components/admin/admin-title';
-	import { Button, Card, CardContent } from '$lib/components/ui';
+	import { Card, CardContent } from '$lib/components/ui';
 	import { Page } from '$lib/components/admin';
 
 	let {

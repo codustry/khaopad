@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { Button } from '$lib/components/admin/kit';
 	import { page } from '$app/state';
 	import { Package, Plus, FolderPlus, Archive, Trash2, Pencil, ExternalLink, RotateCcw, Download } from '@lucide/svelte';
-	import { Button } from '$lib/components/ui';
 	import {
 		Page,
 		IndexTable,

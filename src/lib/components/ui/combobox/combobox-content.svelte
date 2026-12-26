@@ -23,7 +23,7 @@
 		{sideOffset}
 		{collisionPadding}
 		class={cn(
-			'max-h-[min(20rem,var(--bits-combobox-content-available-height))] w-[var(--bits-combobox-anchor-width)] min-w-[12rem] overflow-hidden rounded-[var(--admin-radius-control)] border border-border bg-popover text-popover-foreground shadow-[var(--admin-shadow-overlay)] outline-none',
+			'max-h-[min(20rem,var(--bits-combobox-content-available-height))] w-[var(--bits-combobox-anchor-width)] min-w-[12rem] overflow-hidden rounded-lg bg-popover ring-1 ring-foreground/10 text-popover-foreground shadow-[var(--admin-shadow-overlay)] outline-none',
 			OVERLAY_Z.floating,
 			className
 		)}

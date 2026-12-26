@@ -6,10 +6,10 @@
 	 * `#tonbab-lock-note` is what the locked inputs point at.
 	 */
 	import { enhance } from '$app/forms';
+	import { Button } from '$lib/components/admin/kit';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { Banner, Card } from '$lib/components/admin';
-	import { Button } from '$lib/components/ui/button';
 	import { formatDateTime } from '$lib/i18n/format';
 
 	type Source = {

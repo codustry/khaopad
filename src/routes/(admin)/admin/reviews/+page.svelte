@@ -4,9 +4,8 @@
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { getLocale } from '$lib/paraglide/runtime';
-	import { Button } from '$lib/components/ui';
 	import { type StatusTone } from '$lib/components/admin';
-	import { Badge, Card, EmptyState, List, Page, Stack, Banner } from '$lib/components/admin/kit';
+	import { Badge, Card, EmptyState, List, Page, Stack, Banner, Button } from '$lib/components/admin/kit';
 	import { formatDateTime } from '$lib/i18n/format';
 	import type { ReviewStatus } from '$plugins/reviews/schema';
 	import type { PageData } from './$types';

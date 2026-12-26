@@ -6,8 +6,8 @@
   import * as m from "$lib/paraglide/messages";
   import { adminBrand } from "$lib/components/admin/admin-title";
   import { getLocale } from "$lib/paraglide/runtime";
-  import { Button } from "$lib/components/ui";
   import { Page, StatusBadge } from "$lib/components/admin";
+  import { Button } from "$lib/components/admin/kit";
   import type { StatusTone } from "$lib/components/admin/StatusBadge.svelte";
   import type { ActionData, PageData } from "./$types";
 

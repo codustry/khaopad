@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { Button } from '$lib/components/admin/kit';
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from '$lib/components/admin/admin-title';
-	import { Avatar, Badge, Button } from '$lib/components/ui';
+	import { Avatar, Badge } from '$lib/components/ui';
 	import { Page, DataTable, type Column } from '$lib/components/admin';
 	import type { PageData } from './$types';
 

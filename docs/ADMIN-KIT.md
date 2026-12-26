@@ -20,7 +20,7 @@ Every admin page is a kit `Page` with an explicit width. The page never sets its
 | `wide`    | 1400px         | Lists, tables, dashboards, reports                                       |
 
 - The column is centred in the space beside the sidebar. Narrower viewports simply fill the space.
-- Gutter: 16px on phones, 24px from md (768px), 32px from lg (1024px). Top 20px (24px from md), bottom 32px.
+- Gutter: 16px on phones, 24px from md (768px). Top 16px (24px from md), bottom 32px. (5.2 took Tonbab's page proportions: there is no 32px step at lg any more.)
 - Rhythm: page header → first card 20px (24px from md), card → card `--admin-space-section` (16px, 20px from md).
 - Back navigation: one back arrow before the title (`backHref` + `backLabel`) for a depth of two, for example every settings screen back to Settings. Breadcrumbs (`breadcrumbs`) only from a depth of three. Both sit in the page header, so they are in the same place on every screen.
 - Tokens: `--admin-page-narrow`, `--admin-page-default`, `--admin-page-wide`, `--admin-page-gutter`, `--admin-page-top`, `--admin-page-bottom`, `--admin-space-header` in `src/app.css`.
@@ -31,6 +31,39 @@ Every admin page is a kit `Page` with an explicit width. The page never sets its
 CI runs `pnpm run guard:layout --viewports 375,1280,1440` against the built preview (after `guard:touch`, same fixture). It fails on horizontal overflow, on a table that scrolls sideways inside the page from 1280px up, on a page header that starts at a different offset from the others, and on two pages of the same width that differ in content width, gutter or header gap. Run all five viewports with screenshots by hand: `bash scripts/admin-touch-audit-setup.sh 4173 && pnpm preview --port 4173 & node scripts/admin-layout-audit.mjs --base http://127.0.0.1:4173 --shots`.
 
 The guard fails when a `+page.svelte` root is not `<Page width="narrow|default|wide">` (or a page template that renders one), when a page composes `PageShell` / `PageHeader` itself, or when it hand-rolls a centred column. Exceptions go in `page-layout.allowlist.json`, a ratchet that only goes down. It is empty.
+
+## Shell (5.2, from Tonbab)
+
+- **Sidebar** (`Sidebar.svelte`): 256px, or a 56px icon rail. The panel button at the start of the top bar folds it (lg and up); the choice is saved per browser (`khaopad:cms:sidebar:collapsed`). Groups fold too, each remembered (`khaopad:cms:sidebar:groups`), and the group holding the current page always opens. The current item is a flat accent fill; the item you just clicked shows a spinner until its page arrives. In the rail an item's name is a tooltip. The account sits at the bottom with Settings above it; its menu starts with who and where (name, role, site).
+- **Registry:** groups and items still come from `sidebar-nav.ts`, filtered by role and by plugin (the Shop group only exists with the shop plugin on). The ⌘K palette and the phone tab bar read the same registry.
+- **Top bar:** 56px, 12px gutter (16px from sm). Phones: menu · search · account, as before. From md: the section around the page (`Shop / Products`) on the start side, and a compact 32px search with the ⌘K hint, view site, theme and language on the end side.
+- **Phone tab bar** (`MobileTabBar.svelte`): unchanged.
+- **Dark mode:** unchanged. Tonbab's light sidebar and 8px radius are the only palette changes, and they are light-mode only.
+
+## Buttons and primitives
+
+Admin code uses the kit `Button` (`kit/Button.svelte`, `import { Button, buttonVariants } from '$lib/components/admin/kit'`). `$lib/components/ui/button` stays as it was for the storefront, and the kit guard fails when an admin route or admin component imports it.
+
+| Variant       | Use                                                         |
+| ------------- | ----------------------------------------------------------- |
+| `default`     | The one primary action on a screen                          |
+| `outline`     | Secondary actions                                           |
+| `secondary`   | A quiet filled action, for example in a toolbar             |
+| `ghost`       | Icon buttons, toolbar toggles, menu triggers                |
+| `destructive` | Delete, refund, revoke. Tinted (red text on a 10% red fill) |
+| `link`        | An action that reads as a link inside text                  |
+
+| Size                  | Mouse, md and up           | Touch screens |
+| --------------------- | -------------------------- | ------------- |
+| `xs`                  | 24px                       | 44px          |
+| `sm`                  | 28px                       | 44px          |
+| `default`             | 32px                       | 44px          |
+| `lg`                  | 36px                       | 44px          |
+| `icon-xs` … `icon-lg` | 24 / 28 / 32 / 36px square | 44px square   |
+
+Focus is a 3px ring at half strength plus a ring-coloured border (all fields too). A button presses down 1px.
+
+New primitives in `src/lib/components/ui/` (admin only): `input-group` (a unit, icon or small button inside the field frame; `TextInput prefix/suffix` uses it), `textarea`, `tabs` (`default` pill tabs to switch views, `line` tabs for sections of a screen) and `tooltip` (repeats the name of an icon-only control; never the only place information lives). `dialog`, `alert-dialog`, `sheet`, `dropdown-menu`, `popover` and `combobox` take Tonbab's surface: a hairline ring instead of a border, 8px (menus) or 12px (dialogs) radius. Menu rows are 44px on touch screens and 32px with a mouse. The field frame lives in `ui/field-frame.ts`.
 
 ## Type roles
 
@@ -56,17 +89,17 @@ That is six sizes on a phone (12, 13, 15, 16, 20, 24) and five on desktop (12, 1
 
 ## Spacing, sizes, radii
 
-| Token                    | Value              | Use                                  |
-| ------------------------ | ------------------ | ------------------------------------ |
-| `--admin-space-field`    | 6px                | label → control → help (`FormField`) |
-| `gap-2`                  | 8px                | rows inside a group                  |
-| `--admin-space-stack`    | 16px               | fields in a form, blocks in a card   |
-| `--admin-space-card`     | 16px, 20px from md | card padding                         |
-| `--admin-space-section`  | 16px, 20px from md | gap between cards                    |
-| `--admin-control-h`      | 44px, 36px from md | text field, select                   |
-| `--admin-row-h`          | 44px, 36px from md | switch row, checkbox row, list row   |
-| `--admin-radius-control` | 8px                | fields, buttons                      |
-| `--admin-radius-card`    | 12px               | cards, stat cards                    |
+| Token                    | Value                           | Use                                                                                   |
+| ------------------------ | ------------------------------- | ------------------------------------------------------------------------------------- |
+| `--admin-space-field`    | 6px                             | label → control → help (`FormField`)                                                  |
+| `gap-2`                  | 8px                             | rows inside a group                                                                   |
+| `--admin-space-stack`    | 16px                            | fields in a form, blocks in a card                                                    |
+| `--admin-space-card`     | 16px, 20px from md              | card padding                                                                          |
+| `--admin-space-section`  | 16px, 20px from md              | gap between cards                                                                     |
+| `--admin-control-h`      | 44px; 32px from md with a mouse | text field, select                                                                    |
+| `--admin-row-h`          | 44px, 36px from md              | switch row, checkbox row, list row                                                    |
+| `--admin-radius-control` | 8px                             | fields, buttons (`--radius` is 8px too, so `rounded-lg` = 8px and `rounded-md` = 6px) |
+| `--admin-radius-card`    | 12px                            | cards, stat cards                                                                     |
 
 Use the tokens as arbitrary values, for example `gap-[var(--admin-space-stack)]`, or let `Stack` pick them.
 
@@ -79,7 +112,7 @@ A button can draw a smaller shape inside a larger hit area, and the top-bar sear
 - 12px side padding;
 - a label at body size, so the field does not look tall next to a 12px label.
 
-From md (768px) up, fields are 36px. Every control now switches at md. Before, `Input` and `Select` switched at sm (640px) and `Button` at md, so fields and buttons had different heights between 640 and 768px.
+From md (768px) up, with a mouse, fields and buttons are 32px (Tonbab's density; 36px before 5.2). A touch screen keeps 44px at every width, so an iPad in landscape is not given mouse-sized targets. The condition is the same everywhere: `md:pointer-fine:` in classes, `@media (min-width: 48rem) and (pointer: fine)` for the token.
 
 ## Components
 
@@ -88,6 +121,7 @@ From md (768px) up, fields are 36px. Every control now switches at md. Before, `
 | `Page`                                             | `Page.svelte`                                | `width` (`narrow`, `default`, `wide`; see Page widths), title, description, back link, badges, one primary action and up to three secondary actions. Extra actions fold into a menu; all of them do below sm. |
 | `Card`                                             | `Card.svelte`                                | `title`, `description`, `titleMeta` (a badge), `action` (a `LinkAction`), `footer`, `tone="critical"`, `flush`                                                                                                |
 | `Section`                                          | `CardSection.svelte`                         | A divided section inside a card, with an optional title and description. Never nest a card in a card.                                                                                                         |
+| `Button`                                           | `kit/Button.svelte`                          | Tonbab's variants and sizes; 44px on touch screens, 24 to 36px with a mouse (see Buttons and primitives).                                                                                                     |
 | `Stack` / `Inline`                                 | `kit/`                                       | Vertical rhythm from the tokens; a wrapping row                                                                                                                                                               |
 | `Toolbar`                                          | `kit/Toolbar.svelte`                         | Search or filter on the start side, actions on the end side. The two stack on phones.                                                                                                                         |
 | `FormField`                                        | `Field.svelte`                               | Label, control snippet, help, error, `required` (`*`), `optional` ("(optional)")                                                                                                                              |
@@ -102,7 +136,7 @@ From md (768px) up, fields are 36px. Every control now switches at md. Before, `
 | `StatCard`                                         | `MetricTile.svelte`                          | Label `type-help`, figure `type-display`                                                                                                                                                                      |
 | `EmptyState`, `Banner`, `LinkAction`, `ActionMenu` |                                              | `LinkAction` is the tertiary "View all"/"Edit" link, with a 44px hit area on phones                                                                                                                           |
 
-The shared shadcn `ui/label`, `ui/input` and `ui/button` also serve the storefront, so they keep their own classes. Inside the admin, unlayered rules in `app.css` point them at the label, control and body tokens. A screen that has not been migrated yet still gets consistent labels, field text and button text.
+The shared shadcn `ui/label`, `ui/input` and `ui/button` also serve the storefront, so they keep their own classes. Inside the admin, unlayered rules in `app.css` point `ui/label` and `ui/input` at the label and control tokens (and give `ui/input` the field frame and height). The admin does not use `ui/button` at all: it has the kit `Button`.
 
 ## Rules
 

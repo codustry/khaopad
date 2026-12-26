@@ -3,9 +3,9 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { Download } from '@lucide/svelte';
-	import { Button, Input, Label } from '$lib/components/ui';
+	import { Input, Label } from '$lib/components/ui';
 	import { Page, Card, StatusBadge } from '$lib/components/admin';
-	import { Banner } from '$lib/components/admin/kit';
+	import { Banner, Button } from '$lib/components/admin/kit';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { formatMoney } from '$lib/i18n/format';
 	import * as m from '$lib/paraglide/messages';

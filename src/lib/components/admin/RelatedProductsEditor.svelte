@@ -9,8 +9,8 @@
 	 * section shows a friendly disabled state.
 	 */
 	import { enhance } from '$app/forms';
+	import Button from './kit/Button.svelte';
 	import { Save } from '@lucide/svelte';
-	import { Button } from '$lib/components/ui';
 	import Card from './Card.svelte';
 	import Section from './CardSection.svelte';
 	import Select from './Select.svelte';

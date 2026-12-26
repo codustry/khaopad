@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { Button } from '$lib/components/admin/kit';
 	import { resolve } from '$app/paths';
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from '$lib/components/admin/admin-title';
-	import { Button } from '$lib/components/ui';
 	import { confirmSubmit, Page, StatusBadge } from '$lib/components/admin';
 	import type {
 		WebhookDeliveryRecord,

@@ -13,10 +13,10 @@
 	 * matches (50 is plenty for a picker).
 	 */
 	import { untrack } from 'svelte';
+	import Button from './kit/Button.svelte';
 	import { Search, Image as ImageIcon } from '@lucide/svelte';
 	import * as m from '$lib/paraglide/messages';
 	import * as Dialog from '$lib/components/ui/dialog';
-	import { Button } from '$lib/components/ui';
 	import { filterOptions } from '$lib/components/ui/combobox/filter';
 	import {
 		canSelectMore,

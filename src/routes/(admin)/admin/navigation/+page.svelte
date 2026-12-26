@@ -4,18 +4,8 @@
 	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { ArrowDown, ArrowUp, Trash2 } from '@lucide/svelte';
-	import { Button } from '$lib/components/ui';
 	import { confirmAction, confirmSubmit } from '$lib/components/admin';
-	import {
-		Page,
-		Card,
-		Stack,
-		Banner,
-		FormField,
-		TextInput,
-		Select,
-		EmptyState
-	} from '$lib/components/admin/kit';
+	import { Page, Card, Stack, Banner, FormField, TextInput, Select, EmptyState, Button } from '$lib/components/admin/kit';
 	import type {
 		NavigationMenuRecord,
 		NavigationItemKind,

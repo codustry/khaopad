@@ -27,7 +27,7 @@
 	 * this component with an explicit width (page-layout.node.test.ts).
 	 */
 	import { ChevronLeft, ChevronRight, ExternalLink } from '@lucide/svelte';
-	import { Button } from '$lib/components/ui';
+	import Button from './kit/Button.svelte';
 	import { cn } from '$lib/utils';
 	import * as m from '$lib/paraglide/messages';
 	import PageShell, { type ShellWidth } from './PageShell.svelte';

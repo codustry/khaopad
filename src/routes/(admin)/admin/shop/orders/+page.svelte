@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { Button } from '$lib/components/admin/kit';
 	import { page } from '$app/state';
 	import { normaliseViewQuery } from '$lib/view-query';
 	import { ShoppingCart, Download } from '@lucide/svelte';
@@ -13,7 +14,6 @@
 		type IndexView
 	} from '$lib/components/admin';
 	import { statusLabel } from '$lib/components/admin/status-map';
-	import { Button } from '$lib/components/ui';
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { getLocale } from '$lib/paraglide/runtime';

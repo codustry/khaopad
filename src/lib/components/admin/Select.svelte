@@ -7,6 +7,7 @@
 	 */
 	import { ChevronDown } from '@lucide/svelte';
 	import { cn } from '$lib/utils';
+	import { FIELD_FRAME, FIELD_STATES } from '$lib/components/ui/field-frame';
 	import type { HTMLSelectAttributes } from 'svelte/elements';
 	import type { Snippet } from 'svelte';
 
@@ -33,9 +34,9 @@
 	<select
 		bind:value
 		class={cn(
-			'type-control h-[var(--admin-control-h)] w-full appearance-none rounded-[var(--admin-radius-control)] border border-input bg-card py-1 pl-[var(--admin-control-px)] pr-9 text-foreground transition-colors hover:border-ring/60',
-			'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
-			'disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-destructive'
+			FIELD_FRAME,
+			FIELD_STATES,
+			'type-control h-[var(--admin-control-h)] w-full appearance-none py-1 pl-[var(--admin-control-px)] pr-9'
 		)}
 		{...rest}
 	>

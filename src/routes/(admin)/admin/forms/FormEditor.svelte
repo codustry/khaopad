@@ -11,20 +11,8 @@
 	import { enhance } from '$app/forms';
 	import * as m from '$lib/paraglide/messages';
 	import { slugify } from '$lib/utils';
-	import { Button } from '$lib/components/ui';
 	import { fieldTypeLabel } from '$lib/components/admin/field-type-labels';
-	import {
-		Banner,
-		Card,
-		CheckboxRow,
-		FormField,
-		Inline,
-		SaveBar,
-		Section,
-		Stack,
-		SwitchRow,
-		TextInput
-	} from '$lib/components/admin/kit';
+	import { Banner, Card, CheckboxRow, FormField, Inline, SaveBar, Section, Stack, SwitchRow, TextInput, Button } from '$lib/components/admin/kit';
 	import { DirtyState, guardUnsavedChanges, toast } from '$lib/components/admin';
 	import { ArrowDown, ArrowUp, Plus, Trash2 } from '@lucide/svelte';
 	import type { FormField as FormFieldDef, FormRecord } from '$lib/server/content/types';

@@ -412,6 +412,41 @@ export function isNavItemActive(
 }
 
 /**
+ * Is the navigation in flight heading to `href`? The sidebar swaps the
+ * clicked row's icon for a spinner while the next page loads (5.2, the
+ * Tonbab / siloscale pattern), so a slow load still shows the tap
+ * registered. Pass `navigating.to?.url` from `$app/state`. Compares the
+ * path only: nav items carry no query string.
+ */
+export function isPendingNav(
+  to: URL | null | undefined,
+  href: string,
+): boolean {
+  if (!to) return false;
+  return to.pathname === href || to.pathname === href.replace(/\/$/, "");
+}
+
+/**
+ * Collapsed groups in the sidebar, as saved in localStorage: an object
+ * of group id → open. Anything else (old format, a hand-edited value,
+ * storage blocked) reads as "all open".
+ */
+export function parseGroupState(raw: string | null): Record<string, boolean> {
+  if (!raw) return {};
+  try {
+    const v: unknown = JSON.parse(raw);
+    if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+    const out: Record<string, boolean> = {};
+    for (const [k, open] of Object.entries(v as Record<string, unknown>)) {
+      if (typeof open === "boolean") out[k] = open;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+/**
  * Mobile tab bar destinations, in priority order. The bar shows the
  * first four the user can see (role and plugin gating already applied
  * by the caller), then "More". With the shop on that is Home · Orders ·

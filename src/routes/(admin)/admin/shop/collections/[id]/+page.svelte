@@ -10,23 +10,8 @@
 	import { resolve } from '$app/paths';
 	import { enhance } from '$app/forms';
 	import { Trash2 } from '@lucide/svelte';
-	import { Button } from '$lib/components/ui';
 	import { DirtyState, guardUnsavedChanges } from '$lib/components/admin';
-	import {
-		Badge,
-		Banner,
-		Card,
-		CheckboxRow,
-		FormField,
-		List,
-		Page,
-		SaveBar,
-		Section,
-		Select,
-		Stack,
-		Textarea,
-		TextInput
-	} from '$lib/components/admin/kit';
+	import { Badge, Banner, Card, CheckboxRow, FormField, List, Page, SaveBar, Section, Select, Stack, Textarea, TextInput, Button } from '$lib/components/admin/kit';
 	import SeoPanel from '$lib/components/admin/SeoPanel.svelte';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { localizedTitle } from '$lib/i18n/localized-title';

@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { Button } from '$lib/components/admin/kit';
 	import { resolve } from '$app/paths';
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { getLocale } from '$lib/paraglide/runtime';
-	import { Button } from '$lib/components/ui';
 	import { Page, Card, StatusBadge, EmptyState, enhanceWithToast } from '$lib/components/admin';
 	import { CircleCheck } from '@lucide/svelte';
 	import { JOB_STATUS, fmtTime, statusOf } from '../../labels';

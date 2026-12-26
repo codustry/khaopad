@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { Button } from '$lib/components/admin/kit';
 	import { Plus, Boxes } from '@lucide/svelte';
-	import { Badge, Button, Input, Label } from '$lib/components/ui';
+	import { Badge, Input, Label } from '$lib/components/ui';
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { Page, DataTable } from '$lib/components/admin';

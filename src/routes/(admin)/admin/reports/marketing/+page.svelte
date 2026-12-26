@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Download } from '@lucide/svelte';
-	import { Button, Input, Label } from '$lib/components/ui';
+	import { Button } from '$lib/components/admin/kit';
+	import { Input, Label } from '$lib/components/ui';
 	import {
 		Page,
 		IndexTable,

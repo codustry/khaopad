@@ -7,7 +7,7 @@
 	 * bottom of the screen on phones, where the thumb is.
 	 */
 	export const dialogContentVariants = tv({
-		base: 'fixed inset-x-0 bottom-0 flex max-h-[90dvh] w-full flex-col rounded-t-[var(--admin-radius-card)] border border-border bg-popover text-popover-foreground shadow-[var(--admin-shadow-overlay)] outline-none transition-[opacity,translate] duration-150 ease-out starting:translate-y-4 starting:opacity-0 motion-reduce:transition-none sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[var(--admin-radius-card)] sm:starting:translate-y-[-48%]',
+		base: 'fixed inset-x-0 bottom-0 flex max-h-[90dvh] w-full flex-col rounded-t-[var(--admin-radius-card)] bg-popover ring-1 ring-foreground/10 text-popover-foreground shadow-[var(--admin-shadow-overlay)] outline-none transition-[opacity,translate] duration-150 ease-out starting:translate-y-4 starting:opacity-0 motion-reduce:transition-none sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[var(--admin-radius-card)] sm:starting:translate-y-[-48%]',
 		variants: {
 			size: {
 				sm: 'sm:max-w-sm',
@@ -29,6 +29,7 @@
 	import { X } from '@lucide/svelte';
 	import * as m from '$lib/paraglide/messages';
 	import { cn } from '$lib/utils';
+	import { buttonVariants } from '$lib/components/admin/kit/Button.svelte';
 	import { OVERLAY_Z, overlayPortalTarget } from '../portal-target';
 	import DialogOverlay from './dialog-overlay.svelte';
 
@@ -78,7 +79,7 @@
 		{@render children?.()}
 		{#if showClose}
 			<DialogPrimitive.Close
-				class="absolute right-3 top-3 inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:w-8"
+				class={cn(buttonVariants({ variant: 'ghost', size: 'icon-sm' }), 'absolute right-2 top-2 text-muted-foreground')}
 			>
 				<X class="h-4 w-4" aria-hidden="true" />
 				<span class="sr-only">{m.admin_close()}</span>

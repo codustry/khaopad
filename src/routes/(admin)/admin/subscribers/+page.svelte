@@ -6,7 +6,6 @@
 	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { formatAdminDate } from '$lib/i18n/format';
-	import { Button } from '$lib/components/ui';
 	import {
 		confirmSubmit,
 		IndexTable,
@@ -14,7 +13,7 @@
 		EmptyState,
 		type Column
 	} from '$lib/components/admin';
-	import { Page, Card, Stack, Inline, Banner, LinkAction } from '$lib/components/admin/kit';
+	import { Page, Card, Stack, Inline, Banner, LinkAction, Button } from '$lib/components/admin/kit';
 	import type { SubscriberRecord } from '$lib/server/content/types';
 
 	let {

@@ -16,10 +16,10 @@
 	 * State stays in the URL: this component only calls `onChange`.
 	 */
 	import { page } from '$app/state';
+	import Button from './kit/Button.svelte';
 	import { ChevronDown, Plus, SlidersHorizontal, X } from '@lucide/svelte';
 	import * as Popover from '$lib/components/ui/popover';
 	import * as Sheet from '$lib/components/ui/sheet';
-	import { Button } from '$lib/components/ui';
 	import * as m from '$lib/paraglide/messages';
 	import { cn } from '$lib/utils';
 	import type { Filter } from './TableToolbar.svelte';

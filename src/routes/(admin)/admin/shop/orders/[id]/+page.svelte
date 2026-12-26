@@ -34,7 +34,7 @@
 		Truck,
 		Undo2
 	} from '@lucide/svelte';
-	import { Button, Input, Label } from '$lib/components/ui';
+	import { Input, Label } from '$lib/components/ui';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import {
 		Page,
@@ -48,7 +48,7 @@
 		type MenuAction
 	} from '$lib/components/admin';
 	import { statusLabel } from '$lib/components/admin/status-map';
-	import { LinkAction } from '$lib/components/admin/kit';
+	import { LinkAction, Button } from '$lib/components/admin/kit';
 	import * as m from '$lib/paraglide/messages';
 	import { lineTitle } from '$lib/shop/variant-label';
 	import { adminBrand } from '$lib/components/admin/admin-title';

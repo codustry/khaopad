@@ -5,8 +5,7 @@
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { formatDateTime } from '$lib/i18n/format';
-	import { Button } from '$lib/components/ui';
-	import { Page, Card, Badge, DescriptionList, EmptyState, Inline } from '$lib/components/admin/kit';
+	import { Page, Card, Badge, DescriptionList, EmptyState, Inline, Button } from '$lib/components/admin/kit';
 	import { confirmAction, confirmSubmit } from '$lib/components/admin';
 	import { Trash2 } from '@lucide/svelte';
 	import FormEditor from '../FormEditor.svelte';

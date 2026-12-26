@@ -12,36 +12,15 @@
 	 */
 	import { resolve } from '$app/paths';
 	import * as m from '$lib/paraglide/messages';
-	import { Button } from '$lib/components/ui';
 	import PageHeader from '$lib/components/admin/PageHeader.svelte';
-	import {
-		Badge,
-		Banner,
-		Card,
-		CheckboxRow,
-		DataTable,
-		DescriptionList,
-		EmptyState,
-		FormField,
-		Inline,
-		LinkAction,
-		List,
-		ListRow,
-		Page,
-		SaveBar,
-		Section,
-		Select,
-		Stack,
-		StatCard,
-		SwitchRow,
-		Textarea,
-		TextInput,
-		Toolbar,
-		type Column
-	} from '$lib/components/admin/kit';
+	import { Badge, Banner, Card, CheckboxRow, DataTable, DescriptionList, EmptyState, FormField, Inline, LinkAction, List, ListRow, Page, SaveBar, Section, Select, Stack, StatCard, SwitchRow, Textarea, TextInput, Toolbar, type Column, Button } from '$lib/components/admin/kit';
 	import { adminTitle } from '$lib/components/admin/admin-title';
 	import { localeEndonym } from '$lib/i18n/admin-locale';
 	import { SAMPLE, TYPE_ROLES } from './sample-copy';
+	import * as Tabs from '$lib/components/ui/tabs';
+	import * as Tooltip from '$lib/components/ui/tooltip';
+	import * as InputGroup from '$lib/components/ui/input-group';
+	import { Copy, Plus, Trash2 } from '@lucide/svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -76,11 +55,11 @@
 		['width="narrow"', '672', m.admin_kit_use_page_narrow],
 		['width="default"', '1000', m.admin_kit_use_page_default],
 		['width="wide"', '1400', m.admin_kit_use_page_wide],
-		['--admin-page-gutter', '16 · 24 md · 32 lg', m.admin_kit_use_page_gutter],
+		['--admin-page-gutter', '16 · 24 md', m.admin_kit_use_page_gutter],
 		['--admin-space-header', '20 · 24 md', m.admin_kit_use_page_header]
 	] as const;
 	const SIZES = [
-		['--admin-control-h', '44 · 36 md', m.admin_kit_use_control],
+		['--admin-control-h', '44 · 32 md', m.admin_kit_use_control],
 		['--admin-row-h', '44 · 36 md', m.admin_kit_use_row],
 		['--admin-radius-control', '8', m.admin_kit_use_radius_control],
 		['--admin-radius-card', '12', m.admin_kit_use_radius_card]
@@ -293,6 +272,75 @@
 						</FormField>
 					</div>
 				</Card>
+
+				<!-- ── Buttons (5.2, Tonbab's scale; 44px on touch screens) ── -->
+				<Card title="Button" description={m.admin_kit_buttons_desc()}>
+					<Stack>
+						<Inline>
+							<Button>{s.save}</Button>
+							<Button variant="outline">{s.discard}</Button>
+							<Button variant="secondary">{s.secondary}</Button>
+							<Button variant="ghost">{s.ghost}</Button>
+							<Button variant="destructive"><Trash2 aria-hidden="true" />{s.delete}</Button>
+							<Button variant="link">{s.link}</Button>
+							<Button disabled>{s.save}</Button>
+						</Inline>
+						<Inline>
+							<Button size="xs">{s.action}</Button>
+							<Button size="sm">{s.action}</Button>
+							<Button>{s.action}</Button>
+							<Button size="lg">{s.action}</Button>
+							<Button size="icon-xs" variant="outline" aria-label={s.upload}><Plus aria-hidden="true" /></Button>
+							<Button size="icon-sm" variant="outline" aria-label={s.upload}><Plus aria-hidden="true" /></Button>
+							<Button size="icon" variant="outline" aria-label={s.upload}><Plus aria-hidden="true" /></Button>
+							<Button size="icon-lg" variant="outline" aria-label={s.upload}><Plus aria-hidden="true" /></Button>
+						</Inline>
+					</Stack>
+				</Card>
+
+				<div class="grid gap-[var(--admin-space-section)] lg:grid-cols-2 [&>*]:min-w-0">
+					<Card title="Tabs" description={m.admin_kit_tabs_desc()}>
+						<Stack>
+							<Tabs.Root value="a">
+								<Tabs.List>
+									<Tabs.Trigger value="a">{s.tabs[0]}</Tabs.Trigger>
+									<Tabs.Trigger value="b">{s.tabs[1]}</Tabs.Trigger>
+									<Tabs.Trigger value="c">{s.tabs[2]}</Tabs.Trigger>
+								</Tabs.List>
+								<Tabs.Content value="a" class="type-body ink-subdued">{s.tabsBody}</Tabs.Content>
+								<Tabs.Content value="b" class="type-body ink-subdued">{s.tabs[1]}</Tabs.Content>
+								<Tabs.Content value="c" class="type-body ink-subdued">{s.tabs[2]}</Tabs.Content>
+							</Tabs.Root>
+							<Tabs.Root value="a">
+								<Tabs.List variant="line">
+									<Tabs.Trigger value="a">{s.tabs[0]}</Tabs.Trigger>
+									<Tabs.Trigger value="b">{s.tabs[1]}</Tabs.Trigger>
+									<Tabs.Trigger value="c">{s.tabs[2]}</Tabs.Trigger>
+								</Tabs.List>
+							</Tabs.Root>
+						</Stack>
+					</Card>
+					<Card title="InputGroup · Tooltip" description={m.admin_kit_input_group_desc()}>
+						<Tooltip.Provider delayDuration={200}>
+							<InputGroup.Root>
+								<InputGroup.Addon>https://</InputGroup.Addon>
+								<InputGroup.Input value={s.domain} aria-label={s.tooltip} readonly />
+								<InputGroup.Addon align="inline-end">
+									<Tooltip.Root>
+										<Tooltip.Trigger>
+											{#snippet child({ props })}
+												<InputGroup.Button {...props} aria-label={s.tooltip}>
+													<Copy aria-hidden="true" />
+												</InputGroup.Button>
+											{/snippet}
+										</Tooltip.Trigger>
+										<Tooltip.Content>{s.tooltip}</Tooltip.Content>
+									</Tooltip.Root>
+								</InputGroup.Addon>
+							</InputGroup.Root>
+						</Tooltip.Provider>
+					</Card>
+				</div>
 
 				<div class="grid gap-[var(--admin-space-section)] lg:grid-cols-2 [&>*]:min-w-0">
 					<Card title="SwitchRow · CheckboxRow" description={m.admin_kit_rows_desc()}>

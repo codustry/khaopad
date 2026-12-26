@@ -29,7 +29,7 @@
 		{align}
 		{collisionPadding}
 		class={cn(
-			'w-72 max-w-[calc(100vw-1rem)] rounded-[var(--admin-radius-control)] border border-border bg-popover p-4 text-sm text-popover-foreground shadow-[var(--admin-shadow-overlay)] outline-none transition-opacity duration-150 starting:opacity-0 motion-reduce:transition-none',
+			'w-72 max-w-[calc(100vw-1rem)] rounded-lg bg-popover ring-1 ring-foreground/10 p-4 text-sm text-popover-foreground shadow-[var(--admin-shadow-overlay)] outline-none transition-opacity duration-150 starting:opacity-0 motion-reduce:transition-none',
 			OVERLAY_Z.floating,
 			className
 		)}

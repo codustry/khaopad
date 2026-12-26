@@ -6,11 +6,11 @@
 	 * so the preview cannot drift from what shoppers get.
 	 */
 	import { enhance } from '$app/forms';
+	import { Button } from '$lib/components/admin/kit';
 	import { resolve } from '$app/paths';
 	import { Pencil, Trash2 } from '@lucide/svelte';
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from '$lib/components/admin/admin-title';
-	import { Button } from '$lib/components/ui';
 	import Page from '$lib/components/admin/Page.svelte';
 	import IndexTable from '$lib/components/admin/IndexTable.svelte';
 	import ActionMenu, { type MenuAction } from '$lib/components/admin/ActionMenu.svelte';

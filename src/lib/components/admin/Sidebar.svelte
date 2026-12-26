@@ -1,38 +1,56 @@
 <script lang="ts">
 	/**
-	 * The admin sidebar.
+	 * The admin sidebar (5.2: rebuilt on Tonbab's sidebar).
 	 *
-	 * Groups follow the operator's tasks (Home, Content, Shop, Site,
-	 * Plugins; see sidebar-nav.ts). The Administration group is not listed:
-	 * its items are the Settings hub's cards, behind the pinned Settings
-	 * entry. Settings and the user menu are pinned to the footer, outside
-	 * the scrolling list, so they are on screen at 900px (AUDIT S3).
-	 * Profile and Sign out live in the user menu.
+	 * Look and behaviour from Tonbab (`src/lib/components/layout/Sidebar.svelte`):
+	 *   - a near-white panel with a hairline edge; 256px wide, a 56px icon
+	 *     rail when collapsed (the toggle is the panel button in the top
+	 *     bar, owned by the layout and saved in localStorage);
+	 *   - the site tile and a two-line identity (name, host) at the top;
+	 *   - groups that fold, each remembered per browser, and the group
+	 *     holding the current page always opens;
+	 *   - a flat accent fill for the current item, 70% ink for the rest;
+	 *   - the clicked item shows a spinner until the next page arrives;
+	 *   - the account at the bottom, with a menu that names who and where.
+	 *
+	 * Kept from Khao Pad: groups follow the operator's tasks (Home,
+	 * Content, Shop, Site, Plugins; sidebar-nav.ts), plugin groups appear
+	 * only when the plugin is on, items are filtered by role, the
+	 * Administration group lives behind the pinned Settings entry, count
+	 * badges use the attention tone (a dot in the rail), and headings are
+	 * sentence case with no tracking, which pulled Thai tone marks apart
+	 * (AUDIT S9). Not taken from Tonbab: its inbox, app launcher,
+	 * onboarding guide and settings registry, which are ERP features.
 	 *
 	 * The phone drawer (variant "drawer", opened by the tab bar's More)
-	 * starts with Create shortcuts.
-	 *
-	 * Count badges (pending comments and reviews, orders to fulfil) come
-	 * from the layout load as `counts`, keyed by href. In the collapsed
-	 * (64px) rail a count becomes a dot.
-	 *
-	 * Group headings are 12px, medium weight and sentence case: no
-	 * uppercase and no tracking, which pulled Thai tone marks apart at the
-	 * old 10px uppercase style (AUDIT S9).
+	 * starts with Create shortcuts, never collapses, and has 44px rows.
 	 */
 	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
-	import { ChevronLeft, ChevronsUpDown, LogOut, Plus, UserCircle, X } from '@lucide/svelte';
+	import { navigating, page } from '$app/state';
+	import { slide } from 'svelte/transition';
+	import {
+		ChevronRight,
+		ChevronsUpDown,
+		ExternalLink,
+		LoaderCircle,
+		LogOut,
+		Plus,
+		UserCircle,
+		X
+	} from '@lucide/svelte';
 	import { Avatar } from '$lib/components/ui';
+	import * as Tooltip from '$lib/components/ui/tooltip';
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from './admin-title';
 	import { cn } from '$lib/utils';
 	import ActionMenu, { type MenuAction } from './ActionMenu.svelte';
 	import {
 		isNavItemActive,
+		isPendingNav,
 		isPinnedNavHref,
 		isSettingsHubGroup,
 		listNavGroups,
+		parseGroupState,
 		quickCreateItems,
 		type NavItem
 	} from './sidebar-nav';
@@ -47,6 +65,7 @@
 		counts = {},
 		siteName = null,
 		variant = 'rail',
+		collapsed: railCollapsed = false,
 		onClose
 	}: {
 		user: User;
@@ -64,34 +83,12 @@
 		siteName?: string | null;
 		/** `rail` = desktop (collapsible); `drawer` = mobile (close button). */
 		variant?: 'rail' | 'drawer';
+		/** Desktop icon rail. The layout owns and saves it; the drawer ignores it. */
+		collapsed?: boolean;
 		onClose?: () => void;
 	} = $props();
 
-	const COLLAPSE_KEY = 'khaopad:cms:sidebar:collapsed';
-
-	// Collapse state persists across reloads via localStorage, hydrated on
-	// mount to avoid an SSR/CSR mismatch. The drawer never collapses.
-	let storedCollapsed = $state(false);
-
-	$effect(() => {
-		if (typeof window === 'undefined') return;
-		try {
-			storedCollapsed = localStorage.getItem(COLLAPSE_KEY) === '1';
-		} catch {
-			// Private mode etc: fall back to expanded.
-		}
-	});
-
-	const collapsed = $derived(variant === 'rail' && storedCollapsed);
-
-	function toggleCollapsed() {
-		storedCollapsed = !storedCollapsed;
-		try {
-			localStorage.setItem(COLLAPSE_KEY, storedCollapsed ? '1' : '0');
-		} catch {
-			// ignore
-		}
-	}
+	const collapsed = $derived(variant === 'rail' && railCollapsed);
 
 	const currentPath = $derived(page.url.pathname);
 	const groups = $derived(listNavGroups(enabledPlugins));
@@ -130,6 +127,50 @@
 			: []
 	);
 
+	// ─── Folding groups ────────────────────────────────────────────────
+	// Saved per browser; a group with no saved value is open. The first
+	// group (Home) has no heading and never folds.
+	const GROUPS_KEY = 'khaopad:cms:sidebar:groups';
+	let groupOpen = $state<Record<string, boolean>>({});
+
+	$effect(() => {
+		try {
+			groupOpen = parseGroupState(localStorage.getItem(GROUPS_KEY));
+		} catch {
+			// Storage blocked: every group open.
+		}
+	});
+
+	// The group holding the current page opens, so a deep link never
+	// lands inside a folded group.
+	$effect(() => {
+		for (const g of visibleGroups) {
+			if (groupOpen[g.id] === false && g.items.some(isActive)) groupOpen[g.id] = true;
+		}
+	});
+
+	function toggleGroup(id: string) {
+		groupOpen[id] = groupOpen[id] === false;
+		try {
+			localStorage.setItem(GROUPS_KEY, JSON.stringify(groupOpen));
+		} catch {
+			// ignore quota / private mode
+		}
+	}
+
+	const isOpen = (id: string, index: number) =>
+		collapsed || index === 0 || groupOpen[id] !== false;
+
+	// Folding animates, unless the reader asked for less motion.
+	let reducedMotion = $state(false);
+	$effect(() => {
+		const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+		reducedMotion = mq.matches;
+		const onChange = (e: MediaQueryListEvent) => (reducedMotion = e.matches);
+		mq.addEventListener('change', onChange);
+		return () => mq.removeEventListener('change', onChange);
+	});
+
 	const ROLE_LABELS: Record<string, () => string> = {
 		super_admin: m.cms_role_super_admin,
 		admin: m.cms_role_admin,
@@ -141,164 +182,217 @@
 
 	const userMenu = $derived<MenuAction[]>([
 		{ label: m.cms_profile(), href: resolve('/(admin)/admin/profile'), icon: UserCircle },
+		{ label: m.admin_view_site(), href: resolve('/'), icon: ExternalLink, external: true },
 		...(onLogout ? [{ label: m.account_sign_out(), onSelect: onLogout, icon: LogOut }] : [])
 	]);
 
-	const linkBase =
-		'relative flex items-center gap-2.5 rounded-md px-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring';
-	const linkIdle =
-		'text-sidebar-foreground/85 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground';
-	const linkActive = 'bg-card font-medium text-foreground shadow-[var(--admin-shadow-card)]';
+	// Rows: 36px with a mouse (Tonbab's py-2), 44px in the phone drawer.
+	const row = $derived(
+		cn(
+			'relative flex items-center rounded-md px-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+			variant === 'drawer' ? 'min-h-11' : 'min-h-9',
+			collapsed ? 'justify-center' : 'gap-3'
+		)
+	);
+	const rowIdle =
+		'text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground';
+	const rowActive = 'bg-sidebar-accent text-sidebar-accent-foreground';
 </script>
 
-{#snippet navLink(item: NavItem)}
+{#snippet itemBody(item: NavItem, active: boolean)}
 	{@const Icon = item.icon}
-	{@const active = isActive(item)}
 	{@const count = counts[item.href] ?? 0}
-	<a
-		href={resolve(item.href)}
-		title={collapsed ? item.label() : undefined}
-		class={cn(
-			linkBase,
-			// Denser rail on desktop; 44px tap targets in the phone drawer.
-			variant === 'drawer' ? 'min-h-11' : 'min-h-8',
-			active ? linkActive : linkIdle,
-			collapsed && 'justify-center px-0'
-		)}
-		aria-current={active ? 'page' : undefined}
-	>
+	{#if !active && isPendingNav(navigating.to?.url, item.href)}
+		<!-- Clicked; the next page is still loading. -->
+		<LoaderCircle
+			class="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none"
+			aria-hidden="true"
+		/>
+	{:else}
 		<Icon class="h-4 w-4 shrink-0" aria-hidden="true" />
-		{#if collapsed}
-			<span class="sr-only">{item.label()}</span>
-			{#if count > 0}
-				<span
-					class="absolute right-2 top-1.5 h-2 w-2 rounded-full bg-[color:var(--admin-attention)]"
-					aria-hidden="true"
-				></span>
-				<span class="sr-only">{m.admin_nav_badge({ count: String(count) })}</span>
-			{/if}
-		{:else}
-			<span class="min-w-0 flex-1 truncate">{item.label()}</span>
-			{#if count > 0}
-				<span
-					class="ml-auto min-w-5 rounded-full bg-[color:var(--admin-attention-subdued)] px-1.5 text-center text-xs font-medium leading-5 tabular-nums text-[color:var(--admin-attention-text)]"
-				>
-					<span aria-hidden="true">{count > 99 ? '99+' : count}</span>
-					<span class="sr-only">{m.admin_nav_badge({ count: String(count) })}</span>
-				</span>
-			{/if}
+	{/if}
+	{#if collapsed}
+		<span class="sr-only">{item.label()}</span>
+		{#if count > 0}
+			<span
+				class="absolute right-2 top-1.5 h-2 w-2 rounded-full bg-[color:var(--admin-attention)]"
+				aria-hidden="true"
+			></span>
+			<span class="sr-only">{m.admin_nav_badge({ count: String(count) })}</span>
 		{/if}
-	</a>
+	{:else}
+		<span class="min-w-0 flex-1 truncate">{item.label()}</span>
+		{#if count > 0}
+			<span
+				class="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-[color:var(--admin-attention-subdued)] px-1.5 text-xs font-medium tabular-nums text-[color:var(--admin-attention-text)]"
+			>
+				<span aria-hidden="true">{count > 99 ? '99+' : count}</span>
+				<span class="sr-only">{m.admin_nav_badge({ count: String(count) })}</span>
+			</span>
+		{/if}
+	{/if}
+{/snippet}
+
+{#snippet navLink(item: NavItem)}
+	{@const active = isActive(item)}
+	{#if collapsed}
+		<!-- The rail shows icons only: the name is sr-only text and a tooltip. -->
+		<Tooltip.Root>
+			<Tooltip.Trigger>
+				{#snippet child({ props })}
+					<a
+						{...props}
+						href={resolve(item.href)}
+						class={cn(row, active ? rowActive : rowIdle)}
+						aria-current={active ? 'page' : undefined}
+					>
+						{@render itemBody(item, active)}
+					</a>
+				{/snippet}
+			</Tooltip.Trigger>
+			<Tooltip.Content side="right">{item.label()}</Tooltip.Content>
+		</Tooltip.Root>
+	{:else}
+		<a
+			href={resolve(item.href)}
+			class={cn(row, active ? rowActive : rowIdle)}
+			aria-current={active ? 'page' : undefined}
+		>
+			{@render itemBody(item, active)}
+		</a>
+	{/if}
 {/snippet}
 
 <aside
 	class={cn(
 		'flex h-full flex-col border-r border-sidebar-border bg-sidebar-background text-sidebar-foreground',
-		'transition-[width] duration-200 ease-out',
-		collapsed ? 'w-16' : variant === 'drawer' ? 'w-72 max-w-[85vw]' : 'w-60'
+		'transition-[width] duration-200 ease-out motion-reduce:transition-none',
+		collapsed ? 'w-14' : variant === 'drawer' ? 'w-72 max-w-[85vw]' : 'w-64'
 	)}
 >
-	<!-- Site row -->
-	<div class="flex h-14 shrink-0 items-center gap-2 px-3">
-		<a
-			href={resolve('/(admin)/admin/dashboard')}
-			class={cn(
-				'flex min-w-0 flex-1 items-center gap-2.5 rounded-md py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
-				collapsed && 'justify-center'
-			)}
-			title={displayName}
-		>
-			<span
-				class="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground"
-				aria-hidden="true"
+	<Tooltip.Provider delayDuration={200}>
+		<!-- Site: tile, name and host. Same 56px as the top bar. -->
+		<div class={cn('flex h-14 shrink-0 items-center gap-1 px-2', collapsed && 'justify-center')}>
+			<a
+				href={resolve('/(admin)/admin/dashboard')}
+				class={cn(
+					'flex min-w-0 flex-1 items-center gap-2 rounded-lg p-1.5 transition-colors hover:bg-sidebar-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+					collapsed && 'flex-none justify-center'
+				)}
+				title={displayName}
 			>
-				{displayName.trim().charAt(0).toUpperCase() || 'K'}
-			</span>
-			{#if collapsed}
-				<span class="sr-only">{displayName}</span>
-			{:else}
-				<!-- Two lines before it clips, so a Thai + English shop name fits whole. -->
-				<span class="line-clamp-2 break-words text-sm font-semibold">{displayName}</span>
-			{/if}
-		</a>
-		{#if variant === 'drawer' && onClose}
-			<button
-				type="button"
-				onclick={onClose}
-				class="grid h-11 w-11 shrink-0 place-items-center rounded-md text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-				aria-label={m.admin_menu_close()}
-			>
-				<X class="h-4 w-4" aria-hidden="true" />
-			</button>
-		{:else if variant === 'rail' && !collapsed}
-			<button
-				type="button"
-				onclick={toggleCollapsed}
-				class="grid h-8 w-8 shrink-0 place-items-center rounded-md text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-				aria-label={m.admin_sidebar_collapse()}
-				title={m.admin_sidebar_collapse()}
-			>
-				<ChevronLeft class="h-4 w-4" aria-hidden="true" />
-			</button>
-		{/if}
-	</div>
-
-	<!-- Navigation groups (the only scrolling part) -->
-	<nav class="flex-1 overflow-y-auto px-2 pb-3" aria-label={m.admin_nav_label()}>
-		{#if createItems.length > 0}
-			<div class="mb-4">
-				<div class="px-2 pb-1 text-xs font-medium text-sidebar-foreground/70">
-					{m.admin_quick_create()}
-				</div>
-				<ul class="grid grid-cols-1 gap-1">
-					{#each createItems as item (item.href)}
-						{@const Icon = item.icon}
-						<li>
-							<a
-								href={resolve(item.href)}
-								class={cn(linkBase, linkIdle, 'min-h-11 border border-sidebar-border')}
-							>
-								<Plus class="h-4 w-4 shrink-0" aria-hidden="true" />
-								<span class="min-w-0 flex-1 truncate">{item.label()}</span>
-								<Icon class="h-4 w-4 shrink-0 text-sidebar-foreground/60" aria-hidden="true" />
-							</a>
-						</li>
-					{/each}
-				</ul>
-			</div>
-		{/if}
-		{#each visibleGroups as group, i (group.id)}
-			<div class={cn(i > 0 && 'mt-4')}>
+				<span
+					class="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-sidebar-primary text-sm font-semibold text-sidebar-primary-foreground"
+					aria-hidden="true"
+				>
+					{displayName.trim().charAt(0).toUpperCase() || 'K'}
+				</span>
 				{#if collapsed}
-					{#if i > 0}<div class="mx-2 mb-2 border-t border-sidebar-border"></div>{/if}
-				{:else if i > 0}
-					<!-- The first group (Home) needs no heading. -->
-					<div class="px-2 pb-1 text-xs font-medium text-sidebar-foreground/70">
-						{group.title()}
-					</div>
+					<span class="sr-only">{displayName}</span>
+				{:else}
+					<span class="min-w-0 flex-1">
+						<span class="block truncate text-sm font-semibold">{displayName}</span>
+						<span class="block truncate text-xs text-sidebar-foreground/60">{page.url.host}</span>
+					</span>
 				{/if}
-				<ul id={`nav-group-${group.id}`} class="space-y-0.5">
-					{#each group.items as item (item.href)}
-						<li>{@render navLink(item)}</li>
-					{/each}
-				</ul>
-			</div>
-		{/each}
-	</nav>
+			</a>
+			{#if variant === 'drawer' && onClose}
+				<button
+					type="button"
+					onclick={onClose}
+					class="grid h-11 w-11 shrink-0 place-items-center rounded-md text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+					aria-label={m.admin_menu_close()}
+				>
+					<X class="h-4 w-4" aria-hidden="true" />
+				</button>
+			{/if}
+		</div>
 
-	<!-- Pinned footer: Settings + user menu, outside the scroll area -->
-	<div class="shrink-0 space-y-1 border-t border-sidebar-border p-2">
-		{#if settingsItem}
-			{@render navLink(settingsItem)}
-		{/if}
-		<div class={cn('flex items-center gap-1', collapsed && 'flex-col')}>
+		<!-- Navigation groups (the only scrolling part) -->
+		<nav
+			class="flex-1 overflow-y-auto overflow-x-hidden px-2 py-2"
+			aria-label={m.admin_nav_label()}
+		>
+			{#if createItems.length > 0}
+				<div class="mb-4">
+					<div class="px-2 pb-1 text-xs font-medium text-sidebar-foreground/60">
+						{m.admin_quick_create()}
+					</div>
+					<ul class="grid grid-cols-1 gap-1">
+						{#each createItems as item (item.href)}
+							{@const Icon = item.icon}
+							<li>
+								<a
+									href={resolve(item.href)}
+									class={cn(row, rowIdle, 'border border-sidebar-border')}
+								>
+									<Plus class="h-4 w-4 shrink-0" aria-hidden="true" />
+									<span class="min-w-0 flex-1 truncate">{item.label()}</span>
+									<Icon class="h-4 w-4 shrink-0 text-sidebar-foreground/60" aria-hidden="true" />
+								</a>
+							</li>
+						{/each}
+					</ul>
+				</div>
+			{/if}
+			{#each visibleGroups as group, i (group.id)}
+				{@const open = isOpen(group.id, i)}
+				<div class="mb-4 last:mb-0">
+					{#if collapsed}
+						{#if i > 0}<div class="mx-1 mb-2 h-px bg-sidebar-border"></div>{/if}
+					{:else if i > 0}
+						<!-- The first group (Home) needs no heading. -->
+						<button
+							type="button"
+							onclick={() => toggleGroup(group.id)}
+							aria-expanded={open}
+							aria-controls={`nav-group-${group.id}`}
+							class={cn(
+								'mb-1 flex w-full items-center gap-1 rounded-md px-2 text-left text-xs font-medium text-sidebar-foreground/60 transition-colors hover:bg-sidebar-accent/40 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+								variant === 'drawer' ? 'min-h-11' : 'min-h-7'
+							)}
+						>
+							<span class="min-w-0 flex-1 truncate">{group.title()}</span>
+							<ChevronRight
+								class={cn(
+									'h-3.5 w-3.5 shrink-0 text-sidebar-foreground/50 transition-transform duration-150 motion-reduce:transition-none',
+									open && 'rotate-90'
+								)}
+								aria-hidden="true"
+							/>
+						</button>
+					{/if}
+					{#if open}
+						<ul
+							id={`nav-group-${group.id}`}
+							class="space-y-0.5"
+							transition:slide={{ duration: reducedMotion ? 0 : 150 }}
+						>
+							{#each group.items as item (item.href)}
+								<li>{@render navLink(item)}</li>
+							{/each}
+						</ul>
+					{/if}
+				</div>
+			{/each}
+		</nav>
+
+		<!-- Pinned footer: Settings + account, outside the scroll area -->
+		<div class="shrink-0 space-y-1 border-t border-sidebar-border p-2">
+			{#if settingsItem}
+				{@render navLink(settingsItem)}
+			{/if}
+			<!-- grid: stretches the menu's inline-flex root to the full width. -->
+			<div class="grid">
 			<ActionMenu
 				items={userMenu}
 				label={m.admin_user_menu({ name: user.name })}
 				align="start"
 				placement="top"
+				menuClass={collapsed ? 'w-60' : 'w-full max-w-none'}
 				triggerClass={cn(
-					'flex min-w-0 flex-1 items-center gap-2.5 rounded-md p-1.5 text-left hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+					'flex w-full min-w-0 items-center gap-2 rounded-lg p-1.5 text-left transition-colors hover:bg-sidebar-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+					variant === 'drawer' && 'min-h-11',
 					collapsed && 'justify-center'
 				)}
 			>
@@ -307,23 +401,17 @@
 					{#if !collapsed}
 						<span class="min-w-0 flex-1">
 							<span class="block truncate text-sm font-medium">{user.name}</span>
-							<span class="block truncate text-xs text-sidebar-foreground/70">{roleLabel}</span>
+							<span class="block truncate text-xs text-sidebar-foreground/60">{roleLabel}</span>
 						</span>
-						<ChevronsUpDown class="h-4 w-4 shrink-0 text-sidebar-foreground/60" aria-hidden="true" />
+						<ChevronsUpDown class="h-4 w-4 shrink-0 text-sidebar-foreground/50" aria-hidden="true" />
 					{/if}
 				{/snippet}
+				{#snippet header()}
+					<div class="truncate text-sm font-medium">{user.name}</div>
+					<div class="truncate text-xs text-muted-foreground">{roleLabel} · {displayName}</div>
+				{/snippet}
 			</ActionMenu>
-			{#if collapsed}
-				<button
-					type="button"
-					onclick={toggleCollapsed}
-					class="grid h-8 w-8 place-items-center rounded-md text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-					aria-label={m.admin_sidebar_expand()}
-					title={m.admin_sidebar_expand()}
-				>
-					<ChevronLeft class="h-4 w-4 rotate-180" aria-hidden="true" />
-				</button>
-			{/if}
+			</div>
 		</div>
-	</div>
+	</Tooltip.Provider>
 </aside>
