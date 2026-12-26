@@ -55,7 +55,7 @@
 
 <details class="w-full" open={!!error}>
 	<summary
-		class="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md border border-input bg-background px-3 py-1.5 text-sm font-medium md:min-h-9 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden"
+		class="type-body type-medium inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md border border-input bg-background px-3 py-1.5 md:min-h-9 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden"
 	>
 		<Banknote class="h-3.5 w-3.5" aria-hidden="true" />
 		{m.shop_record_title()}
@@ -87,15 +87,15 @@
 		class="mt-3 space-y-3 rounded-md border border-input bg-muted/30 p-3"
 	>
 		<input type="hidden" name="nonce" value={nonce} />
-		<p class="text-xs text-muted-foreground">{m.shop_record_help()}</p>
+		<p class="type-help text-muted-foreground">{m.shop_record_help()}</p>
 		<div class="grid gap-3 sm:grid-cols-2">
 			<div class="space-y-1">
-				<Label for="record-method" class="text-xs">{m.shop_record_method()}</Label>
+				<Label for="record-method" class="type-label ">{m.shop_record_method()}</Label>
 				<select
 					id="record-method"
 					name="method"
 					value={defaultMethod}
-					class="h-11 w-full rounded-md border border-input bg-background px-2 py-1.5 text-base md:h-9 md:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+					class="type-control h-11 w-full rounded-md border border-input bg-background px-2 py-1.5 md:h-9 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
 				>
 					{#each METHODS as [value, label] (value)}
 						<option {value}>{label()}</option>
@@ -103,7 +103,7 @@
 				</select>
 			</div>
 			<div class="space-y-1">
-				<Label for="record-amount" class="text-xs">{m.shop_record_amount()}</Label>
+				<Label for="record-amount" class="type-label ">{m.shop_record_amount()}</Label>
 				<Input
 					id="record-amount"
 					name="amount"
@@ -113,12 +113,12 @@
 					aria-describedby="record-amount-help"
 					class="tabular-nums"
 				/>
-				<p id="record-amount-help" class="text-xs text-muted-foreground">
+				<p id="record-amount-help" class="type-help text-muted-foreground">
 					{m.shop_record_amount_help({ total: totalLabel })}
 				</p>
 			</div>
 			<div class="space-y-1">
-				<Label for="record-reference" class="text-xs">{m.shop_record_reference()}</Label>
+				<Label for="record-reference" class="type-label ">{m.shop_record_reference()}</Label>
 				<Input
 					id="record-reference"
 					name="reference"
@@ -127,12 +127,12 @@
 				/>
 			</div>
 			<div class="space-y-1">
-				<Label for="record-note" class="text-xs">{m.shop_record_note()}</Label>
+				<Label for="record-note" class="type-label ">{m.shop_record_note()}</Label>
 				<Input id="record-note" name="note" maxlength={500} />
 			</div>
 		</div>
 		{#if error}
-			<p role="alert" class="text-xs text-[color:var(--admin-critical-text)]">{error}</p>
+			<p role="alert" class="type-caption text-[color:var(--admin-critical-text)]">{error}</p>
 		{/if}
 		<div class="flex justify-end">
 			<Button type="submit" size="sm">{m.shop_record_submit()}</Button>
