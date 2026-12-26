@@ -468,7 +468,7 @@
 											<li>
 												<a
 													href={resolve('/(admin)/admin/shop/orders/[id]', { id: order.id })}
-													class="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/40"
+													class="flex min-h-11 items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/40 md:min-h-0"
 												>
 													<div class="min-w-0 flex-1">
 														<div class="truncate text-sm font-medium">{order.orderNumber}</div>
@@ -503,7 +503,7 @@
 													href={resolve('/(admin)/admin/shop/products/[id]', {
 														id: row.productId
 													})}
-													class="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/40"
+													class="flex min-h-11 items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/40 md:min-h-0"
 												>
 													<div class="min-w-0 flex-1">
 														<div class="truncate text-sm font-medium">
