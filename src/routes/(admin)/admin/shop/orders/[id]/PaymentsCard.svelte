@@ -144,29 +144,29 @@
 </script>
 
 <Card title={m.shop_pay_title()} id="payments">
-	<div class="space-y-3 text-sm">
+	<div class="type-body space-y-3">
 
 	{#if unappliedSatang > 0}
 		<div
 			role="alert"
-			class="flex gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm"
+			class="type-body flex gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3"
 		>
 			<AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--admin-critical-text)]" aria-hidden="true" />
 			<div class="space-y-1">
 				<p class="font-medium text-[color:var(--admin-critical-text)]">
 					{m.shop_pay_refund_due_title({ amount: formatSatang(unappliedSatang as Satang, 'th') })}
 				</p>
-				<p class="text-xs text-muted-foreground">{m.shop_pay_refund_due_body()}</p>
+				<p class="type-help text-muted-foreground">{m.shop_pay_refund_due_body()}</p>
 			</div>
 		</div>
 	{/if}
 
 	{#if error}
-		<p role="alert" class="text-xs text-[color:var(--admin-critical-text)]">{error}</p>
+		<p role="alert" class="type-caption text-[color:var(--admin-critical-text)]">{error}</p>
 	{/if}
 
 	{#if slipsWaiting > 0}
-		<p class="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs">
+		<p class="type-caption rounded-md border border-border bg-muted/40 px-3 py-2">
 			{m.shop_slips_order_waiting({ count: slipsWaiting })}
 			<a
 				href={resolve('/(admin)/admin/shop/payments/slips')}
@@ -177,7 +177,7 @@
 	{/if}
 
 	{#if rows.length === 0}
-		<p class="text-xs text-muted-foreground">{m.shop_pay_empty()}</p>
+		<p class="type-help text-muted-foreground">{m.shop_pay_empty()}</p>
 	{:else}
 		<ul class="divide-y divide-border">
 			{#each rows as row (row.id)}
@@ -186,10 +186,10 @@
 						<div class="min-w-0 space-y-0.5">
 							<div class="flex flex-wrap items-center gap-2">
 								<span class="font-medium">{PROVIDER_LABEL[row.provider] ?? row.provider}</span>
-								<span class="text-xs text-muted-foreground">· {methodLabel(row.method)}</span>
+								<span class="type-help text-muted-foreground">· {methodLabel(row.method)}</span>
 								<StatusBadge status={row.status} label={statusLabel(row)} tone={statusTone(row)} />
 							</div>
-							<div class="text-xs text-muted-foreground">
+							<div class="type-help text-muted-foreground">
 								{when(row.processedAt ?? row.createdAt)}
 								{#if row.kind === 'charge' && (row.providerChargeId ?? row.providerRef)}
 									·
@@ -199,17 +199,17 @@
 								{/if}
 							</div>
 							{#if row.kind !== 'charge' && row.reference}
-								<div class="text-xs text-muted-foreground">
+								<div class="type-help text-muted-foreground">
 									{m.shop_pay_ref({ ref: row.reference })}
 								</div>
 							{/if}
 							{#if row.note && row.status === 'unapplied'}
-								<div class="text-xs text-[color:var(--admin-critical-text)]">{unappliedText(row.note)}</div>
+								<div class="type-caption text-[color:var(--admin-critical-text)]">{unappliedText(row.note)}</div>
 							{:else if row.note && row.kind === 'manual'}
-								<div class="text-xs text-muted-foreground">{row.note}</div>
+								<div class="type-help text-muted-foreground">{row.note}</div>
 							{/if}
 							{#if row.resolvedAt && row.resolutionNote}
-								<div class="text-xs text-muted-foreground">
+								<div class="type-help text-muted-foreground">
 									{m.shop_pay_resolved_by({ note: row.resolutionNote })}
 								</div>
 							{/if}
@@ -233,7 +233,7 @@
 						>
 							<input type="hidden" name="txId" value={row.id} />
 							<div class="flex-1 space-y-1">
-								<Label for="resolve-{row.id}" class="text-xs">
+								<Label for="resolve-{row.id}" class="type-label ">
 									{m.shop_pay_resolve_note_label()}
 								</Label>
 								<Input
@@ -256,7 +256,7 @@
 
 	{@render children?.()}
 
-	<details class="text-xs">
+	<details class="type-caption">
 		<summary
 			class="cursor-pointer rounded-sm py-3.5 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:py-0"
 		>
