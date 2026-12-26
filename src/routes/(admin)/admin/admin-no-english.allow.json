@@ -122,6 +122,26 @@
     "src/routes/(admin)/admin/navigation/+page.svelte": {
       "Primary": "Stored English label of the built-in menu, compared, not shown.",
       "Footer": "Stored English label of the built-in menu, compared, not shown."
+    },
+    "src/routes/(admin)/admin/kit/+page.svelte": {
+      "src/app.css · type-*": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only).",
+      "ink": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only).",
+      "ink-subdued": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only).",
+      "ink-critical": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only).",
+      "ink-success": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only).",
+      "Card tone=critical": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only).",
+      "Card flush + List / ListRow": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only).",
+      "FormField · TextInput · Select · Textarea": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only).",
+      "SwitchRow · CheckboxRow": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only).",
+      "Stack · Inline · Toolbar · LinkAction": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only).",
+      "DataTable": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only).",
+      "DescriptionList": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only).",
+      "layout=stacked · layout=columns": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only).",
+      "Badge": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only).",
+      "EmptyState": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only).",
+      "Banner": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only).",
+      "SaveBar": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only).",
+      "Page · PageHeader": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only)."
     }
   }
 }

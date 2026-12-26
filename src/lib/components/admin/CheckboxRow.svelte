@@ -36,14 +36,14 @@
 </script>
 
 {#snippet text()}
-	<span class="min-w-0 flex-1 py-2">
+	<span class="type-label min-w-0 flex-1 py-2.5 md:py-1.5">
 		{#if typeof label === 'string'}{label}{:else}{@render label()}{/if}
 	</span>
 {/snippet}
 
 <div class={cn('space-y-0.5', className)}>
 	<label
-		class="-mx-2 flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-2 text-sm hover:bg-muted/60 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 md:min-h-9"
+		class="-mx-2 flex min-h-[var(--admin-row-h)] cursor-pointer items-center gap-3 rounded-[var(--admin-radius-control)] px-2 text-foreground hover:bg-muted/60 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60"
 	>
 		{#if asSwitch}
 			{@render text()}
@@ -67,7 +67,7 @@
 		{/if}
 	</label>
 	{#if description}
-		<p id={descId} class={cn('text-xs text-muted-foreground', !asSwitch && 'pl-8 md:pl-7')}>
+		<p id={descId} class={cn('type-help ink-subdued', !asSwitch && 'pl-8 md:pl-7')}>
 			{description}
 		</p>
 	{/if}

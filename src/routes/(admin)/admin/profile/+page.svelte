@@ -14,6 +14,7 @@
 		Label
 	} from '$lib/components/ui';
 	import { PageShell, PageHeader } from '$lib/components/admin';
+	import { Select } from '$lib/components/admin/kit';
 	import { UserCircle } from '@lucide/svelte';
 	import type { PageData } from './$types';
 
@@ -73,7 +74,7 @@
 	{/if}
 	{#if languageSaved && !form}
 		<div
-			class="mb-6 rounded-md border border-primary/30 bg-primary/5 px-3 py-2.5 text-sm text-foreground"
+			class="type-body mb-6 rounded-md border border-primary/30 bg-primary/5 px-3 py-2.5 text-foreground"
 			role="status"
 		>
 			{m.cms_profile_language_saved()}
@@ -165,18 +166,17 @@
 				<form method="POST" action="?/updateLanguage" class="space-y-6">
 					<div class="space-y-1.5">
 						<Label for="adminLocale" class="sr-only">{m.cms_profile_language()}</Label>
-						<select
+						<Select
 							id="adminLocale"
 							name="adminLocale"
 							value={data.profile.adminLocale ?? ''}
-							class="flex h-11 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 sm:h-9 sm:text-sm"
 						>
 							<option value="">{m.cms_profile_language_auto()}</option>
 							{#each data.adminLocales as locale (locale)}
 								<option value={locale} lang={locale}>{localeEndonym(locale)}</option>
 							{/each}
-						</select>
-						<p class="text-xs text-muted-foreground">{m.cms_profile_language_help()}</p>
+						</Select>
+						<p class="type-help ink-subdued">{m.cms_profile_language_help()}</p>
 					</div>
 
 					<Button type="submit">{m.cms_save()}</Button>

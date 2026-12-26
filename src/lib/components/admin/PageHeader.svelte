@@ -61,7 +61,7 @@
 			it a screen reader announces two unlabelled "navigation" regions.
 		-->
 		<nav aria-label={m.admin_breadcrumb()} class="mb-2">
-			<ol class="flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
+			<ol class="type-body ink-subdued flex flex-wrap items-center gap-1">
 				{#each breadcrumbs as crumb, i (crumb.label + i)}
 					<li class="flex items-center gap-1">
 						{#if i > 0}
@@ -108,13 +108,13 @@
 			{/if}
 			<div class="min-w-0 flex-1">
 				<div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-					<h1 class="min-w-0 truncate text-xl font-semibold tracking-tight lg:text-2xl">{title}</h1>
+					<h1 class="type-title min-w-0 break-words">{title}</h1>
 					{#if titleMeta}
 						<div class="flex flex-wrap items-center gap-1.5">{@render titleMeta()}</div>
 					{/if}
 				</div>
 				{#if description}
-					<p class="mt-1 text-sm text-muted-foreground">{description}</p>
+					<p class="type-body ink-subdued mt-1">{description}</p>
 				{/if}
 			</div>
 		</div>

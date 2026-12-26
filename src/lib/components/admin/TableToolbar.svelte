@@ -145,7 +145,7 @@
 			? 'mb-3'
 			: 'mb-4'} flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted px-4 py-3"
 	>
-		<p class="text-sm font-medium">
+		<p class="type-body type-medium">
 			{m.admin_n_selected({ count: selectedCount })}
 		</p>
 		<div class="flex flex-wrap items-center gap-2">
@@ -172,7 +172,7 @@
 				oninput={onSearchInput}
 				placeholder={searchPlaceholder ?? m.admin_search()}
 				aria-label={searchPlaceholder ?? m.admin_search()}
-				class="search-input h-11 w-full rounded-md border border-input bg-background pl-9 pr-9 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:text-sm"
+				class="type-control search-input h-11 w-full rounded-md border border-input bg-background pl-9 pr-9 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-9"
 			/>
 			{#if searchValue}
 				<button
@@ -192,12 +192,12 @@
 		{/if}
 
 		{#each chips ? [] : filters as filter (filter.param)}
-			<label class="flex items-center gap-2 text-sm">
+			<label class="type-body flex items-center gap-2">
 				<span class="text-muted-foreground">{filter.label}:</span>
 				<select
 					value={page.url.searchParams.get(filter.param) ?? ''}
 					onchange={(e) => navigateWith(filter.param, (e.target as HTMLSelectElement).value)}
-					class="h-11 rounded-md border border-input bg-background px-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:text-sm"
+					class="type-control h-11 rounded-md border border-input bg-background px-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-9"
 				>
 					<option value="">{m.cms_filter_all()}</option>
 					{#each filter.options as option (option.value)}

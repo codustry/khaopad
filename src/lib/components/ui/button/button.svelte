@@ -61,6 +61,7 @@
 {#if href}
 	<a
 		{href}
+		data-slot="button"
 		class={cn(buttonVariants({ variant, size }), className)}
 		{...rest as HTMLAnchorAttributes}
 	>
@@ -68,6 +69,7 @@
 	</a>
 {:else}
 	<button
+		data-slot="button"
 		class={cn(buttonVariants({ variant, size }), className)}
 		{...rest as HTMLButtonAttributes}
 	>
