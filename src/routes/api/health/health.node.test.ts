@@ -19,6 +19,7 @@ function platform(ok: boolean) {
 
 type Body = {
   ok: boolean;
+  version?: string;
   bindings: Record<string, unknown>;
   plugins?: string[];
   features?: { shop: boolean };
