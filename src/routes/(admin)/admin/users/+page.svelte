@@ -7,7 +7,7 @@
 	import { formatDate } from '$lib/i18n/format';
 	import { Avatar, Badge, Card, Input, Label } from '$lib/components/ui';
 	import { Page, confirmSubmit } from '$lib/components/admin';
-	import { Select, TextInput, Button } from '$lib/components/admin/kit';
+	import { ActionMenu, Select, TextInput, Button } from '$lib/components/admin/kit';
 	import type { UserRole } from '$lib/server/auth/types';
 	import type { PageData } from './$types';
 
@@ -289,29 +289,28 @@
 							<Badge variant={roleBadgeVariant(item.role)}>{roleLabel(item.role)}</Badge>
 						{/if}
 
-						<!-- Actions -->
-						<div class="flex items-center gap-1">
-							{#if editable && editingId !== item.id}
-								<Button
-									type="button"
-									size="sm"
-									variant="outline"
-									onclick={() => startEdit(item)}
-								>
-									{m.cms_user_change_role()}
-								</Button>
-								<form
-									method="POST"
-									action="?/delete"
-									use:enhance={confirmSubmit({ title: m.admin_delete_named_confirm({ name: item.name }), body: m.cms_user_delete_confirm(), confirmLabel: m.cms_delete(), tone: 'critical' })}
-								>
-									<input type="hidden" name="id" value={item.id} />
-									<Button type="submit" size="sm" variant="ghost" class="text-destructive">
-										{m.cms_user_delete()}
-									</Button>
-								</form>
-							{/if}
-						</div>
+						<!-- Actions: one ⋯ row menu (5.2), so a row never runs out of room. -->
+						{#if editable && editingId !== item.id}
+							<form
+								id="user-delete-{item.id}"
+								method="POST"
+								action="?/delete"
+								class="hidden"
+								use:enhance={confirmSubmit({ title: m.admin_delete_named_confirm({ name: item.name }), body: m.cms_user_delete_confirm(), confirmLabel: m.cms_delete(), tone: 'critical' })}
+							>
+								<input type="hidden" name="id" value={item.id} />
+							</form>
+							<ActionMenu
+								items={[
+									{ label: m.cms_user_change_role(), onSelect: () => startEdit(item) },
+									{ label: m.cms_user_delete(), form: `user-delete-${item.id}`, tone: 'critical' }
+								]}
+								label={m.admin_row_actions({ name: item.name })}
+								iconOnly
+								variant="ghost"
+								size="sm"
+							/>
+						{/if}
 					</li>
 				{/each}
 			</ul>

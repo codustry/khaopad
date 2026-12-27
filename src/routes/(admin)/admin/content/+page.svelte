@@ -25,10 +25,10 @@
 
 	const columns: Column<Collection>[] = [
 		{ key: 'apiId', header: m.admin_content_col_api_id(), cell: apiIdCell },
-		{ key: 'kind', header: m.admin_content_col_kind(), cell: kindCell },
+		{ key: 'kind', header: m.admin_content_col_kind(), cell: kindCell, priority: 2 },
 		{ key: 'fieldCount', header: m.admin_content_col_fields(), align: 'right', numeric: true, cell: fieldsCell },
 		{ key: 'entryCount', header: m.admin_content_col_entries(), align: 'right', numeric: true },
-		{ key: 'flags', header: m.admin_content_col_flags(), cell: flagsCell },
+		{ key: 'flags', header: m.admin_content_col_flags(), cell: flagsCell, priority: 2 },
 		{ key: 'actions', header: m.col_actions(), align: 'right', class: 'w-40', cell: actionsCell },
 	];
 </script>

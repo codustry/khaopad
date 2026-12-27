@@ -23,6 +23,7 @@
 	 * every call site a second time.
 	 */
 	import type { Snippet } from 'svelte';
+	import type { ColumnPriority } from './table-priority';
 
 	export type SortDirection = 'asc' | 'desc';
 
@@ -46,11 +47,29 @@
 		 * line. Unset means secondary.
 		 */
 		mobile?: 'secondary' | 'end' | 'hidden';
+		/**
+		 * Column priority (5.2, Tonbab's DataTable): which columns give way
+		 * first when the table is narrow, so it fits instead of scrolling
+		 * sideways. Measured against the table's own width (a container
+		 * query), not the viewport, so a collapsed sidebar or a narrow
+		 * page column count too.
+		 *
+		 *   1  always shown (the default: the name, the status, the money)
+		 *   2  from a 42rem (672px) wide table
+		 *   3  from 56rem (896px)
+		 *   4  from 64rem (1024px)
+		 *
+		 * The first column and a row-actions column stay priority 1.
+		 */
+		priority?: ColumnPriority;
 	};
+
+	export type { ColumnPriority } from './table-priority';
 </script>
 
 <script lang="ts" generics="T">
 	import { cn } from '$lib/utils';
+	import { priorityClass } from './table-priority';
 	import * as m from '$lib/paraglide/messages';
 	import { ArrowDown, ArrowUp, ArrowUpDown } from '@lucide/svelte';
 
@@ -139,6 +158,13 @@
 	let scroller = $state<HTMLElement | null>(null);
 	let fadeStart = $state(false);
 	let fadeEnd = $state(false);
+	/**
+	 * The table fits its card (5.2). Then nothing needs to scroll, and the
+	 * scroll container would only clip the row ⋯ menus, so it lets them
+	 * out. Starts true: priorities make the table fit, and SSR has no
+	 * width to measure.
+	 */
+	let fits = $state(true);
 
 	function updateFades() {
 		if (!scroller) return;
@@ -148,6 +174,7 @@
 		const pos = Math.abs(scrollLeft);
 		fadeStart = max > 1 && pos > 1;
 		fadeEnd = max > 1 && pos < max - 1;
+		fits = max <= 1;
 	}
 
 	$effect(() => {
@@ -174,7 +201,7 @@
 		tables on a phone instead of letting them scroll, which is the
 		exact defect fixed across 13 files in v3.8.0.
 	-->
-	<div class="relative">
+	<div class="relative @container/table">
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<div
 		bind:this={scroller}
@@ -183,12 +210,14 @@
 		aria-label={scrollLabel}
 		tabindex={scrollLabel ? 0 : undefined}
 		class={cn(
-			'overflow-x-auto bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-			// Inside an IndexTable the row ⋯ menus would be clipped by the
-			// scroll container; from lg up the table fits, so let them out.
-			bare
-				? 'lg:overflow-visible'
-				: 'rounded-[var(--admin-radius-card)] border border-border shadow-[var(--admin-shadow-card)]',
+			'bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+			// Inside an IndexTable card, a table that fits lets its row ⋯
+			// menus out of the scroll container; one that does not (too many
+			// priority-1 columns) still scrolls rather than clipping. A
+			// standalone table keeps its own rounded, clipping frame.
+			bare && fits ? 'overflow-visible' : 'overflow-x-auto',
+			!bare &&
+				'rounded-[var(--admin-radius-card)] border border-border shadow-[var(--admin-shadow-card)]',
 			className
 		)}
 	>
@@ -220,6 +249,7 @@
 							class={cn(
 								'type-help type-medium px-4 py-2 text-muted-foreground',
 								alignClass(col),
+								priorityClass(col.priority),
 								col.class
 							)}
 							aria-sort={isActive ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
@@ -276,6 +306,7 @@
 									'px-4 py-2.5',
 									alignClass(col),
 									col.numeric && 'tabular-nums',
+									priorityClass(col.priority),
 									col.class
 								)}
 							>

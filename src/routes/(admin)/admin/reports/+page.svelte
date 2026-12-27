@@ -20,7 +20,7 @@
 		{ key: 'gross', header: m.shop_report_gross(), align: 'right', numeric: true, cell: grossCell },
 		{ key: 'discounts', header: m.shop_report_discounts(), align: 'right', numeric: true, cell: discountsCell },
 		{ key: 'net', header: m.shop_report_net(), align: 'right', numeric: true, cell: netCell },
-		{ key: 'vat', header: m.shop_report_vat(), align: 'right', numeric: true, cell: vatCell },
+		{ key: 'vat', header: m.shop_report_vat(), align: 'right', numeric: true, cell: vatCell, priority: 2 },
 		{ key: 'refunds', header: m.shop_report_refunds(), align: 'right', numeric: true, cell: refundsCell }
 	];
 

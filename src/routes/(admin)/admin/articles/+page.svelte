@@ -101,8 +101,8 @@
 	const columns: Column<ArticleRecord>[] = [
 		{ key: 'title', header: m.col_title(), sortable: true, cell: titleCell },
 		{ key: 'status', header: m.col_status(), sortable: true, cell: statusCell },
-		{ key: 'languages', header: m.col_languages(), cell: languagesCell },
-		{ key: 'updated', header: m.col_updated(), sortable: true, cell: updatedCell },
+		{ key: 'languages', header: m.col_languages(), cell: languagesCell, priority: 3 },
+		{ key: 'updated', header: m.col_updated(), sortable: true, cell: updatedCell, priority: 2 },
 		{
 			key: 'actions',
 			header: m.col_actions(),
