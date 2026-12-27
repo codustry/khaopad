@@ -5,10 +5,40 @@
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { Input, Label } from '$lib/components/ui';
-	import { ArrowRight, Crown } from '@lucide/svelte';
+	import { ArrowRight, Crown, Globe, Store } from '@lucide/svelte';
+	import { SITE_TYPE_FIELD, type SiteType } from '$lib/plugins/site-type';
 
-	let { form }: { form: { ok?: boolean; error?: string } | null } = $props();
+	let { form }: { form: { ok?: boolean; error?: string; siteType?: SiteType } | null } =
+		$props();
 	let loading = $state(false);
+
+	/**
+	 * 5.2 — what the site is for. Only turns the optional shop plugin on
+	 * or off (Settings → Features changes it later). Website first and
+	 * preselected: it matches the engine default, shop off.
+	 */
+	const siteTypes: ReadonlyArray<{
+		value: SiteType;
+		icon: typeof Globe;
+		title: () => string;
+		help: () => string;
+	}> = [
+		{
+			value: 'website',
+			icon: Globe,
+			title: m.admin_site_type_website,
+			help: m.admin_site_type_website_help
+		},
+		{
+			value: 'store',
+			icon: Store,
+			title: m.admin_site_type_store,
+			help: m.admin_site_type_store_help
+		}
+	];
+	// Seeded once from a failed submit so the choice survives the error.
+	// svelte-ignore state_referenced_locally
+	let siteType = $state<SiteType>(form?.siteType ?? 'website');
 </script>
 
 <svelte:head>
@@ -121,6 +151,34 @@
 					/>
 					<p class="text-xs text-muted-foreground">{m.admin_auth_password_min()}</p>
 				</div>
+
+				<fieldset class="space-y-2" aria-describedby="site-type-help">
+					<legend class="type-label mb-1.5">
+						{m.admin_site_type_setup_legend()}
+					</legend>
+					{#each siteTypes as option (option.value)}
+						{@const Icon = option.icon}
+						<label
+							class="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-input bg-background p-3 transition-colors hover:bg-muted/50 has-[:checked]:border-primary has-[:checked]:bg-muted/60 has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50"
+						>
+							<input
+								type="radio"
+								name={SITE_TYPE_FIELD}
+								value={option.value}
+								bind:group={siteType}
+								class="mt-1 h-4 w-4 shrink-0 accent-primary"
+							/>
+							<Icon class="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+							<span class="min-w-0">
+								<span class="type-label block">{option.title()}</span>
+								<span class="type-help ink-subdued block">{option.help()}</span>
+							</span>
+						</label>
+					{/each}
+					<p id="site-type-help" class="type-help ink-subdued">
+						{m.admin_site_type_setup_help()}
+					</p>
+				</fieldset>
 
 				<Button type="submit" disabled={loading} class="w-full">
 					{loading ? m.cms_signing_up() : m.cms_sign_up()}

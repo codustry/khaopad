@@ -6,6 +6,13 @@ import {
   hasAnySuperAdmin,
 } from "$lib/server/auth/bootstrap";
 import { createAuth, authEnvFrom } from "$lib/server/auth";
+import { logAudit } from "$lib/server/audit";
+import {
+  SITE_TYPE_FIELD,
+  parseSiteType,
+  pluginsForSiteType,
+  type SiteType,
+} from "$lib/plugins/site-type";
 import type { PageServerLoad, Actions } from "./$types";
 
 export const load: PageServerLoad = async ({ locals, platform }) => {
@@ -20,7 +27,7 @@ export const load: PageServerLoad = async ({ locals, platform }) => {
 };
 
 export const actions: Actions = {
-  default: async ({ request, platform }) => {
+  default: async ({ request, platform, locals }) => {
     if (!platform?.env) {
       throw error(503, "Platform not configured");
     }
@@ -32,10 +39,14 @@ export const actions: Actions = {
     const name = String(form.get("name") ?? "").trim();
     const email = String(form.get("email") ?? "").trim();
     const password = String(form.get("password") ?? "");
+    // 5.2: "Website" or "Online store". Only switches the optional shop
+    // plugin on or off; see $lib/plugins/site-type.
+    const siteType = parseSiteType(form.get(SITE_TYPE_FIELD));
 
     if (!name || !email || password.length < 8) {
       return {
         ok: false,
+        siteType,
         error:
           "Name, email, and a password of at least 8 characters are required.",
       };
@@ -56,13 +67,14 @@ export const actions: Actions = {
     } catch (err) {
       return {
         ok: false,
+        siteType,
         error: err instanceof Error ? dbErrorMessage(err) : "Sign-up failed",
       };
     }
 
     const userId = (result as { user?: { id?: string } } | undefined)?.user?.id;
     if (!userId) {
-      return { ok: false, error: "Sign-up returned no user" };
+      return { ok: false, siteType, error: "Sign-up returned no user" };
     }
 
     // Promote to super_admin because this is the very first account —
@@ -77,6 +89,36 @@ export const actions: Actions = {
       throw error(403, "Sign-up is closed.");
     }
 
+    await applySiteType(locals.content, platform.env.DB, userId, siteType);
+
     throw redirect(302, "/admin/login?bootstrapped=1");
   },
 };
+
+/**
+ * Apply the first-run site-type choice to `enabledPlugins`.
+ *
+ * Writes only when the choice changes the stored set: "Website" on a
+ * fresh install (shop already off) writes nothing. Never fails the
+ * sign-up: the account exists by now, and the owner can still switch
+ * the shop in Settings → Features if this write did not land.
+ */
+async function applySiteType(
+  content: App.Locals["content"],
+  db: D1Database,
+  userId: string,
+  siteType: SiteType,
+): Promise<void> {
+  try {
+    const settings = await content.getSettings();
+    const next = pluginsForSiteType(settings.enabledPlugins, siteType);
+    if (!next) return;
+    await content.updateSettings({ enabledPlugins: next });
+    await logAudit(db, userId, "settings.update", "site", {
+      enabledPlugins: next,
+      siteType,
+    });
+  } catch (err) {
+    console.error("[signup] could not apply the site type", err);
+  }
+}
