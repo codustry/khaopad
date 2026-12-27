@@ -80,7 +80,7 @@
 						{m.seo_slug_rename_help()}
 					</p>
 				</div>
-				<div class="grid gap-6 lg:grid-cols-2">
+				<div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
 					<div class="min-w-0 space-y-2">
 						<h3 class="text-sm font-medium">{m.shop_admin_en_section()}</h3>
 						<SeoPanel

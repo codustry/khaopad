@@ -2,6 +2,7 @@ import { dbErrorMessage } from "$lib/db-error";
 import { json } from "@sveltejs/kit";
 import { isPluginEnabled } from "$lib/plugins/optional";
 import { getEnabledPlugins } from "$lib/server/plugins/enabled";
+import { CURRENT_ENGINE_VERSION } from "$lib/server/updater/version";
 import type { RequestHandler } from "./$types";
 
 /**
@@ -28,6 +29,9 @@ import type { RequestHandler } from "./$types";
  * `features.shop` says whether the storefront shop exists. A site whose
  * settings cannot be read reports none enabled, the same fail-closed
  * rule the shop routes follow.
+ *
+ * `version` is the running engine version (package.json), so fleet
+ * monitoring and the update docs can confirm an upgrade landed.
  *
  * No auth gate — the response intentionally exposes nothing
  * sensitive (timestamps, boolean reachability flags, plugin slugs).
@@ -60,6 +64,7 @@ export const GET: RequestHandler = async ({ platform, url, locals }) => {
   const okAll = d1.ok && r2.ok && kv.ok;
   const body: Record<string, unknown> = {
     ok: okAll,
+    version: CURRENT_ENGINE_VERSION,
     timestamp: new Date().toISOString(),
     bindings: { d1, r2, kv },
     plugins,

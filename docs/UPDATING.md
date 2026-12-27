@@ -447,7 +447,9 @@ Admin → Navigation are never hidden.
   group has it off and will lose its storefront shop on upgrade.
 - **After upgrading, staging or production:** `GET /api/health` now
   reports the site type, e.g.
-  `"plugins":["shop"],"features":{"shop":true}`. The one-click updater's
+  `"plugins":["shop"],"features":{"shop":true}`. From 5.2 it also
+  reports `"version"` (the running engine version), so you can confirm
+  the upgrade landed. The one-click updater's
   staging health check prints this as **Site type** in the run log and
   summary. For a store it must read `"shop":true` before you press
   **Publish**. The staging Worker has its own database, so switch Shop on
