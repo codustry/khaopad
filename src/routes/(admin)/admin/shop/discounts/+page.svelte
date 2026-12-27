@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadState from '$lib/components/admin/LoadState.svelte';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { Plus } from '@lucide/svelte';
@@ -515,9 +516,7 @@
 
 		<Card title={m.shop_admin_existing_codes({ count: String(data.codes.length) })} flush>
 			{#if data.codes.length === 0}
-				<p class="type-body ink-subdued px-[var(--admin-space-card)] pb-[var(--admin-space-card)]">
-					{m.shop_admin_no_codes()}
-				</p>
+				<LoadState count={0} inset emptyTitle={m.shop_admin_no_codes()} />
 			{:else}
 				<div class="hidden md:block">
 					<DataTable {columns} rows={data.codes} getKey={(c) => c.id} bare />

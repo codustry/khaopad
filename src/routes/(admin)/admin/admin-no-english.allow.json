@@ -135,6 +135,7 @@
       "SwitchRow · CheckboxRow": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only).",
       "Stack · Inline · Toolbar · LinkAction": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only).",
       "DataTable": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only).",
+      "LoadState": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only).",
       "DescriptionList": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only).",
       "layout=stacked · layout=columns": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only).",
       "Badge": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only).",

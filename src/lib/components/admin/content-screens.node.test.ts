@@ -69,8 +69,12 @@ describe("IndexTable", () => {
   });
 
   it("tells a filtered empty view apart from no records at all", () => {
-    expect(src).toContain("admin_no_results");
-    expect(src).toContain("admin_clear_filters");
+    // 5.2: the no-matches / empty split lives in the shared LoadState.
+    expect(src).toContain("<LoadState");
+    expect(src).toContain("{filtered}");
+    const ls = readFileSync(join(DIR, "LoadState.svelte"), "utf8");
+    expect(ls).toContain("admin_no_results");
+    expect(ls).toContain("admin_clear_filters");
   });
 
   it("renders a stacked list on phones instead of a sideways table", () => {

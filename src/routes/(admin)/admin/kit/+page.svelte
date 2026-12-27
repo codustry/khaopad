@@ -13,7 +13,7 @@
 	import { resolve } from '$app/paths';
 	import * as m from '$lib/paraglide/messages';
 	import PageHeader from '$lib/components/admin/PageHeader.svelte';
-	import { Badge, Banner, Card, CheckboxRow, DataTable, DescriptionList, EmptyState, FormField, Inline, LinkAction, List, ListRow, Page, SaveBar, Section, Select, Stack, StatCard, SwitchRow, Textarea, TextInput, Toolbar, type Column, Button } from '$lib/components/admin/kit';
+	import { Badge, Banner, Card, CheckboxRow, DataTable, DescriptionList, EmptyState, FormField, LoadState, Inline, LinkAction, List, ListRow, Page, SaveBar, Section, Select, Stack, StatCard, SwitchRow, Textarea, TextInput, Toolbar, type Column, Button } from '$lib/components/admin/kit';
 	import { adminTitle } from '$lib/components/admin/admin-title';
 	import { localeEndonym } from '$lib/i18n/admin-locale';
 	import { SAMPLE, TYPE_ROLES } from './sample-copy';
@@ -407,6 +407,11 @@
 							{#snippet action()}<Button>{s.action}</Button>{/snippet}
 						</EmptyState>
 						<EmptyState size="sm" title={s.emptyTitle} />
+					</Card>
+					<Card title="LoadState" description={m.admin_kit_load_state_desc()} flush>
+						<LoadState inset count={0} loading skeletonRows={2} />
+						<LoadState inset count={0} emptyTitle={s.emptyTitle} />
+						<LoadState inset count={0} error={s.error} onRetry={() => {}} />
 					</Card>
 					<Card title="Banner">
 						<Banner tone="info">{s.banner}</Banner>

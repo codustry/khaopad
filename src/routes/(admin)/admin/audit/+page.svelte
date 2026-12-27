@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadState from '$lib/components/admin/LoadState.svelte';
 	import * as m from '$lib/paraglide/messages';
 	import { Button } from '$lib/components/admin/kit';
 	import { adminBrand } from '$lib/components/admin/admin-title';
@@ -28,9 +29,7 @@
 <Page width="wide" title={m.cms_audit_log()} description={m.cms_audit_help()}>
 
 	{#if data.items.length === 0}
-		<Card>
-			<div class="p-6 text-sm text-muted-foreground">{m.cms_audit_empty()}</div>
-		</Card>
+		<LoadState count={0} emptyTitle={m.cms_audit_empty()} />
 	{:else}
 		<Card class="overflow-hidden p-0">
 			<ul class="divide-y divide-border">

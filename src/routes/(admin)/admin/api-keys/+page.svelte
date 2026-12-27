@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadState from '$lib/components/admin/LoadState.svelte';
 	import { enhance } from '$app/forms';
 	import { Button } from '$lib/components/admin/kit';
 	import * as m from '$lib/paraglide/messages';
@@ -244,10 +245,8 @@
 			</form>
 		{/if}
 
-		<DataTable columns={columns} rows={data.keys} getKey={(k) => k.id}>
-			{#snippet empty()}
-				<p class="text-sm text-muted-foreground">{m.cms_api_keys_empty()}</p>
-			{/snippet}
-		</DataTable>
+		<LoadState count={data.keys.length} emptyTitle={m.cms_api_keys_empty()}>
+			<DataTable columns={columns} rows={data.keys} getKey={(k) => k.id} />
+		</LoadState>
 	</div>
 </Page>

@@ -1,11 +1,12 @@
 <script lang="ts">
+	import LoadState from '$lib/components/admin/LoadState.svelte';
 	import { resolve } from '$app/paths';
 	import { enhance } from '$app/forms';
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { type StatusTone } from '$lib/components/admin';
-	import { Badge, Card, EmptyState, List, Page, Stack, Banner, Button } from '$lib/components/admin/kit';
+	import { Badge, Card, List, Page, Stack, Banner, Button } from '$lib/components/admin/kit';
 	import { formatDateTime } from '$lib/i18n/format';
 	import type { ReviewStatus } from '$plugins/reviews/schema';
 	import type { PageData } from './$types';
@@ -73,7 +74,7 @@
 			</nav>
 
 			{#if data.items.length === 0}
-				<EmptyState size="sm" title={m.admin_reviews_empty({ status: statusLabel(data.status) })} />
+				<LoadState count={0} inset emptyTitle={m.admin_reviews_empty({ status: statusLabel(data.status) })} />
 			{:else}
 				<List label={m.admin_reviews_caption({ status: statusLabel(data.status) })}>
 					{#each data.items as r (r.id)}
