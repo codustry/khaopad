@@ -22,7 +22,7 @@
 	{label}
 	data-slot="combobox-item"
 	class={cn(
-		'relative flex min-h-11 w-full cursor-default select-none items-center gap-2 rounded-sm py-1.5 pl-8 pr-3 text-sm outline-none data-[disabled]:pointer-events-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:opacity-50 sm:min-h-9 sm:pr-2',
+		'relative flex min-h-11 w-full cursor-default select-none items-center gap-2 rounded-md py-1.5 pl-8 pr-3 text-sm outline-none data-[disabled]:pointer-events-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:opacity-50 md:pointer-fine:min-h-8 sm:pr-2',
 		className
 	)}
 	{...restProps}

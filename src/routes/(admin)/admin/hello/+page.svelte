@@ -1,8 +1,9 @@
 <script lang="ts">
 	import * as m from '$lib/paraglide/messages';
+	import { Button } from '$lib/components/admin/kit';
 	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { enhance } from '$app/forms';
-	import { Button, Input } from '$lib/components/ui';
+	import { Input } from '$lib/components/ui';
 	import { Page } from '$lib/components/admin';
 	import type { PageData, ActionData } from './$types';
 

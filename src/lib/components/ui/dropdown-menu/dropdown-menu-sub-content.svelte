@@ -14,7 +14,7 @@
 	bind:ref
 	data-slot="dropdown-menu-sub-content"
 	class={cn(
-		'min-w-[10rem] rounded-[var(--admin-radius-control)] border border-border bg-popover p-1 text-popover-foreground shadow-[var(--admin-shadow-overlay)] outline-none',
+		'min-w-[10rem] rounded-lg bg-popover ring-1 ring-foreground/10 p-1 text-popover-foreground shadow-[var(--admin-shadow-overlay)] outline-none',
 		OVERLAY_Z.floating,
 		className
 	)}

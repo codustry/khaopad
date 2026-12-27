@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { Button } from '$lib/components/admin/kit';
 	import { resolve } from '$app/paths';
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from '$lib/components/admin/admin-title';
-	import { Button, Input, Label } from '$lib/components/ui';
+	import { Input, Label } from '$lib/components/ui';
 	import { ArrowLeft, MailCheck } from '@lucide/svelte';
 
 	type ActionResult = { sent?: boolean; invalid?: boolean } | null;

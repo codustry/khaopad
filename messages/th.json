@@ -2812,5 +2812,8 @@
   "audit_entity_connector": "การเชื่อมต่อ",
   "audit_entity_other": "รายการ",
   "shop_dashboard_view_orders": "ดูคำสั่งซื้อ",
-  "shop_prod_adjust_flip_sign": "สลับระหว่างเพิ่มและลดสต็อก"
+  "shop_prod_adjust_flip_sign": "สลับระหว่างเพิ่มและลดสต็อก",
+  "admin_kit_buttons_desc": "ปุ่มหกแบบ สี่ขนาด และปุ่มไอคอน · สูง 44px บนจอสัมผัส · 32px เมื่อใช้เมาส์",
+  "admin_kit_tabs_desc": "แบบแคปซูลสำหรับสลับมุมมอง · แบบขีดเส้นใต้สำหรับส่วนของหน้า",
+  "admin_kit_input_group_desc": "ข้อความ ไอคอน หรือปุ่มเล็กในกรอบช่องกรอก · คำแนะนำเมื่อชี้ที่ปุ่มไอคอน"
 }

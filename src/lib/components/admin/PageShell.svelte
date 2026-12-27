@@ -32,8 +32,9 @@
 	 *
 	 * ## Gutter and rhythm
 	 *
-	 * Gutter: 16px on phones, 24px from md (768px), 32px from lg (1024px).
-	 * Top 20px (24px from md), bottom 32px. Header → first card 20px
+	 * Gutter: 16px on phones, 24px from md (768px); 5.2 dropped the 32px
+	 * step at lg to match Tonbab's `p-4 sm:p-6` page. Top 16px (24px from
+	 * md), bottom 32px. Header → first card 20px
 	 * (24px from md, PageHeader); card → card `--admin-space-section`.
 	 */
 	export type PageWidth = 'narrow' | 'default' | 'wide';

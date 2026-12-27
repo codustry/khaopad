@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { Button } from '$lib/components/admin/kit';
 	import { enhance } from '$app/forms';
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { roleLabel } from '$lib/components/admin/role-label';
-	import { Button, Card, CardContent, Input, Label } from '$lib/components/ui';
+	import { Card, CardContent, Input, Label } from '$lib/components/ui';
 	import type { PageData } from './$types';
 
 	let {

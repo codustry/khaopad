@@ -234,13 +234,16 @@
     --color-input: oklch(0.85 0.006 265);
     --color-ring: oklch(0.55 0.12 265);
 
-    --color-sidebar-background: oklch(0.945 0.004 265);
+    /* Sidebar (5.2, from Tonbab): a near-white panel with a hairline
+     * edge, lighter than the grey page, and a flat accent fill for the
+     * current item instead of a raised white card. */
+    --color-sidebar-background: oklch(0.985 0.002 265);
     --color-sidebar-foreground: oklch(0.25 0.012 265);
     --color-sidebar-primary: oklch(0.205 0.017 285.82);
     --color-sidebar-primary-foreground: oklch(0.985 0 0);
-    --color-sidebar-accent: oklch(0.91 0.005 265);
+    --color-sidebar-accent: oklch(0.94 0.004 265);
     --color-sidebar-accent-foreground: oklch(0.2 0.01 265);
-    --color-sidebar-border: oklch(0.9 0.004 265);
+    --color-sidebar-border: oklch(0.905 0.004 265);
     --color-sidebar-ring: oklch(0.55 0.12 265);
 
     /* Badge / banner tones: strong (icons, dots), subdued (fills) and
@@ -264,8 +267,10 @@
     --admin-neutral-subdued: oklch(0.93 0.004 265);
     --admin-neutral-text: oklch(0.35 0.01 265);
 
-    /* Radius and elevation, separate from the storefront's --radius. */
-    --radius: 0.625rem;
+    /* Radius and elevation, separate from the storefront's --radius.
+     * 8px (5.2, Tonbab's scale): rounded-lg = 8px for buttons and
+     * fields, rounded-md = 6px for menu rows and small parts. */
+    --radius: 0.5rem;
     --admin-radius-card: 0.75rem;
     --admin-radius-control: 0.5rem;
     --admin-shadow-card: 0 1px 0 0 oklch(0 0 0 / 0.05);
@@ -479,8 +484,8 @@
  *   type-caption  badge, meta, counters 12/18, 400
  *   type-display  stat figure      24/32, 600, tabular numbers
  *
- * Controls are 44px tall on phones (the tap target) and 36px from md
- * up. A text field is its own tap target (a tap beside a 40px field does
+ * Controls are 44px tall on phones and touch screens (the tap target)
+ * and 32px with a mouse from md up (5.2, Tonbab's density; was 36px). A text field is its own tap target (a tap beside a 40px field does
  * not focus it), so fields stay 44px and get lighter instead: no shadow,
  * a hairline border and 12px side padding. Icon buttons and the top-bar
  * search may draw a smaller visual inside a 44px hit area.
@@ -521,7 +526,7 @@
     --admin-page-default: 62.5rem;
     --admin-page-wide: 87.5rem;
     --admin-page-gutter: 1rem;
-    --admin-page-top: 1.25rem;
+    --admin-page-top: 1rem;
     --admin-page-bottom: 2rem;
     --admin-space-header: 1.25rem;
 
@@ -541,16 +546,17 @@
       --admin-lh-title: 2rem;
       --admin-space-card: 1.25rem;
       --admin-space-section: 1.25rem;
-      --admin-control-h: 2.25rem;
       --admin-row-h: 2.25rem;
       --admin-page-gutter: 1.5rem;
       --admin-page-top: 1.5rem;
       --admin-space-header: 1.5rem;
     }
   }
-  @media (min-width: 64rem) {
+  /* Fields shrink only for a mouse: a touch tablet at 1024px keeps 44px,
+   * like the kit Button (`md:pointer-fine:h-8`). */
+  @media (min-width: 48rem) and (pointer: fine) {
     [data-surface="admin"] {
-      --admin-page-gutter: 2rem;
+      --admin-control-h: 2rem;
     }
   }
 }
@@ -643,6 +649,20 @@
 [data-surface="admin"] [data-slot="input"] {
   font-size: var(--admin-fs-control);
   box-shadow: none;
+  /* 5.2: the shared Input takes the kit field frame (ui/field-frame.ts):
+   * the control height token, 8px radius and Tonbab's focus ring. */
+  height: var(--admin-control-h);
+  border-radius: var(--admin-radius-control);
+  background-color: var(--color-card);
+}
+[data-surface="admin"] [data-slot="input"]:focus-visible {
+  border-color: var(--color-ring);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--color-ring) 50%, transparent);
+}
+[data-surface="admin"] [data-slot="input"][aria-invalid="true"] {
+  border-color: var(--color-destructive);
+  box-shadow: 0 0 0 3px
+    color-mix(in oklch, var(--color-destructive) 20%, transparent);
 }
 [data-surface="admin"] [data-slot="button"] {
   font-size: var(--admin-fs-body);

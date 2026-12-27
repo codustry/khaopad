@@ -123,7 +123,9 @@
 		</div>
 
 		{#if actions}
-			<div class="flex shrink-0 flex-wrap items-center gap-2">
+			<!-- Tonbab's rule: beside the title the actions take at most 62% of
+			     the row and wrap, so the title always keeps room. -->
+			<div class="flex max-w-full flex-wrap items-center gap-2 sm:max-w-[62%] sm:justify-end">
 				{@render actions()}
 			</div>
 		{/if}

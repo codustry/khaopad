@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { AlertDialog as AlertDialogPrimitive } from 'bits-ui';
-	import { buttonVariants } from '../button';
+	import { buttonVariants } from '$lib/components/admin/kit/Button.svelte';
 	import { cn } from '$lib/utils';
 
 	let {

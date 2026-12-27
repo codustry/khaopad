@@ -2,8 +2,7 @@
 	import { resolve } from '$app/paths';
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from '$lib/components/admin/admin-title';
-	import { Button } from '$lib/components/ui';
-	import { Page, IndexTable, Badge, EmptyState } from '$lib/components/admin/kit';
+	import { Page, IndexTable, Badge, EmptyState, Button } from '$lib/components/admin/kit';
 	import type { Column } from '$lib/components/admin';
 	import type { FormRecord } from '$lib/server/content/types';
 

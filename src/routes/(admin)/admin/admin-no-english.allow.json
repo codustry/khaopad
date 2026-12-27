@@ -141,7 +141,11 @@
       "EmptyState": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only).",
       "Banner": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only).",
       "SaveBar": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only).",
-      "Page · PageHeader": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only)."
+      "Page · PageHeader": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only).",
+      "Button": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only).",
+      "Tabs": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only).",
+      "InputGroup · Tooltip": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only).",
+      "https://": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only)."
     }
   }
 }

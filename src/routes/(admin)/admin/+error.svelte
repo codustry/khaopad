@@ -6,12 +6,12 @@
 	 * a minimal card with their own <main>.
 	 */
 	import { resolve } from '$app/paths';
+	import { Button } from '$lib/components/admin/kit';
 	import { page } from '$app/state';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { PageShell } from '$lib/components/admin';
-	import { Button } from '$lib/components/ui';
 
 	const status = $derived(page.status);
 	const signedIn = $derived(Boolean((page.data as { user?: unknown }).user));

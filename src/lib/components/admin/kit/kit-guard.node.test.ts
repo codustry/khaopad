@@ -168,3 +168,40 @@ describe("admin kit guard", () => {
     expect(problems).toEqual([]);
   });
 });
+
+/**
+ * One admin button (5.2). The kit Button (Tonbab's look, 44px on touch
+ * screens) serves every admin screen; `$lib/components/ui/button` stays
+ * as it was for the storefront. A page that imports the shared one gets
+ * the old 36px storefront button back, so admin code may not.
+ */
+describe("admin buttons come from the kit", () => {
+  const ADMIN_LIB = join(ROOT, "src/lib/components/admin");
+  const UI_BUTTON =
+    /import\s*\{[^}]*\b(?:Button|buttonVariants)\b[^}]*\}\s*from\s*['"]\$lib\/components\/ui(?:\/button)?['"]/;
+  const adminFiles = [...svelteFiles(ROUTES), ...svelteFiles(ADMIN_LIB)];
+
+  it("no admin route or admin component imports the shared ui Button", () => {
+    const offenders = adminFiles
+      .filter((f) => UI_BUTTON.test(readFileSync(f, "utf8")))
+      .map((f) => relative(ROOT, f));
+    expect(offenders).toEqual([]);
+  });
+
+  it("the guard pattern catches both import forms", () => {
+    expect(UI_BUTTON.test(`import { Button } from '$lib/components/ui';`)).toBe(
+      true,
+    );
+    expect(
+      UI_BUTTON.test(`import { Badge, Button } from "$lib/components/ui";`),
+    ).toBe(true);
+    expect(
+      UI_BUTTON.test(
+        `import { buttonVariants } from '$lib/components/ui/button';`,
+      ),
+    ).toBe(true);
+    expect(UI_BUTTON.test(`import { Badge } from '$lib/components/ui';`)).toBe(
+      false,
+    );
+  });
+});

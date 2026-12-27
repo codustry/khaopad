@@ -6,9 +6,10 @@
 	 * this form only collects the facts and asks for confirmation.
 	 */
 	import { enhance } from '$app/forms';
+	import { Button } from '$lib/components/admin/kit';
 	import { invalidateAll } from '$app/navigation';
 	import { Banknote } from '@lucide/svelte';
-	import { Button, Input, Label } from '$lib/components/ui';
+	import { Input, Label } from '$lib/components/ui';
 	import { parseBahtToSatang } from '$plugins/shop/money';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { formatMoney } from '$lib/i18n/format';

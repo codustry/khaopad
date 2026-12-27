@@ -5,8 +5,8 @@
 	 * pay-link token, usable while the order awaits payment.
 	 */
 	import { enhance } from '$app/forms';
+	import { Button } from '$lib/components/admin/kit';
 	import { Check, Copy, Link } from '@lucide/svelte';
-	import { Button } from '$lib/components/ui';
 	import * as m from '$lib/paraglide/messages';
 
 	let {

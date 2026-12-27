@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import {
   createNavRegistry,
+  isPendingNav,
   listNavGroups,
+  parseGroupState,
   pluginGroupOrder,
   type NavGroup,
   type NavItem,
@@ -410,5 +412,25 @@ describe("mobile shell and IA helpers", async () => {
       "/admin/pages/new",
       "/admin/shop/products/new",
     ]);
+  });
+});
+
+describe("sidebar pending row and saved groups (5.2)", () => {
+  it("marks the row the in-flight navigation is heading to", () => {
+    const to = new URL("http://x/admin/articles");
+    expect(isPendingNav(to, "/admin/articles")).toBe(true);
+    expect(isPendingNav(to, "/admin/pages")).toBe(false);
+    expect(isPendingNav(null, "/admin/articles")).toBe(false);
+    expect(isPendingNav(undefined, "/admin/articles")).toBe(false);
+  });
+
+  it("reads saved group state defensively", () => {
+    expect(parseGroupState(null)).toEqual({});
+    expect(parseGroupState("not json")).toEqual({});
+    expect(parseGroupState("[true]")).toEqual({});
+    expect(parseGroupState('{"shop":false,"content":true,"x":1}')).toEqual({
+      shop: false,
+      content: true,
+    });
   });
 });

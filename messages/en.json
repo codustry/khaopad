@@ -2812,5 +2812,8 @@
   "audit_entity_connector": "Connection",
   "audit_entity_other": "Item",
   "shop_dashboard_view_orders": "View orders",
-  "shop_prod_adjust_flip_sign": "Switch between adding and removing stock"
+  "shop_prod_adjust_flip_sign": "Switch between adding and removing stock",
+  "admin_kit_buttons_desc": "Six variants, four sizes and icon buttons · 44px on touch screens · 32px with a mouse",
+  "admin_kit_tabs_desc": "Pill tabs switch views · line tabs mark sections of a screen",
+  "admin_kit_input_group_desc": "Text, an icon or a small button inside the field frame · a tooltip names an icon button"
 }

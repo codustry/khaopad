@@ -37,13 +37,13 @@
 	 * - **Thumbnails**: `thumbnail` renders a leading image cell.
 	 */
 	import { goto, invalidateAll } from '$app/navigation';
+	import Button from './kit/Button.svelte';
 	import { navigating, page as pageState } from '$app/state';
 	import { onDestroy } from 'svelte';
 	import { createDelayedFlag } from './delayed-flag';
 	import SkeletonRows from './SkeletonRows.svelte';
 	import { toast } from './toast.svelte';
 	import * as Popover from '$lib/components/ui/popover';
-	import { Button } from '$lib/components/ui';
 	import * as m from '$lib/paraglide/messages';
 	import { pageHref } from '$lib/pagination';
 	import { normaliseViewQuery } from '$lib/view-query';

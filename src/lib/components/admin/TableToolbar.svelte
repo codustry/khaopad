@@ -16,8 +16,8 @@
 	 * something already discrete.
 	 */
 	import { goto } from '$app/navigation';
+	import Button from './kit/Button.svelte';
 	import { page } from '$app/state';
-	import { Button } from '$lib/components/ui';
 	import { Search, X } from '@lucide/svelte';
 	import * as m from '$lib/paraglide/messages';
 	import type { Snippet } from 'svelte';

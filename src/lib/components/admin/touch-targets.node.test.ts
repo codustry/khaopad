@@ -26,6 +26,36 @@ describe("shared Button", () => {
   );
 });
 
+describe("kit Button (admin, 5.2)", () => {
+  const source = read("src/lib/components/admin/kit/Button.svelte");
+  const sizes = source.slice(source.indexOf("size: {"));
+  it.each([
+    "default",
+    "xs",
+    "sm",
+    "lg",
+    "icon",
+    "icon-xs",
+    "icon-sm",
+    "icon-lg",
+  ])(
+    "size %s is 44px on touch screens and dense only with a mouse from md",
+    (size) => {
+      const line = sizes.match(
+        new RegExp(`(?:^|\\s)'?${size}'?:\\s*'([^']+)'`, "m"),
+      )?.[1];
+      expect(line).toBeDefined();
+      // 44px base (Tonbab's own is 40px with pointer-coarse:h-10).
+      expect(line).toMatch(/(^| )(h-11|size-11)( |$)/);
+      // Every dense height sits behind md + a fine pointer.
+      for (const cls of line!.split(" ")) {
+        if (/^(?:[a-z-]+:)*(h|size)-\d/.test(cls) && !/^(h|size)-11$/.test(cls))
+          expect(cls).toMatch(/^md:pointer-fine:/);
+      }
+    },
+  );
+});
+
 describe("admin top bar on phones", () => {
   const layout = read("src/routes/(admin)/admin/+layout.svelte");
   it("hides view site, theme and language below md", () => {

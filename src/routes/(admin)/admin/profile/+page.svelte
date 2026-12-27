@@ -4,17 +4,9 @@
 	import { localeEndonym } from '$lib/i18n/admin-locale';
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from '$lib/components/admin/admin-title';
-	import {
-		Button,
-		Card,
-		CardContent,
-		CardHeader,
-		CardTitle,
-		Input,
-		Label
-	} from '$lib/components/ui';
+	import { Card, CardContent, CardHeader, CardTitle, Input, Label } from '$lib/components/ui';
 	import { Page } from '$lib/components/admin';
-	import { Select } from '$lib/components/admin/kit';
+	import { Select, Button } from '$lib/components/admin/kit';
 	import type { PageData } from './$types';
 
 	type ActionResult = {

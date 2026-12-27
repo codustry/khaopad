@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { Button } from '$lib/components/admin/kit';
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { slugify } from '$lib/utils';
-	import { Button } from '$lib/components/ui';
 	import { confirmSubmit, Page } from '$lib/components/admin';
 	import type { ContentBlockRecord } from '$lib/server/content/types';
 

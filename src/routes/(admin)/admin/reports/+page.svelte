@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Download } from '@lucide/svelte';
-	import { Button, Input, Label } from '$lib/components/ui';
+	import { Button } from '$lib/components/admin/kit';
+	import { Input, Label } from '$lib/components/ui';
 	import { Page, DataTable, type Column } from '$lib/components/admin';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { formatMoney } from '$lib/i18n/format';

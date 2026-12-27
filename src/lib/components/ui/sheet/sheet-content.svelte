@@ -30,6 +30,7 @@
 	import { X } from '@lucide/svelte';
 	import * as m from '$lib/paraglide/messages';
 	import { cn } from '$lib/utils';
+	import { buttonVariants } from '$lib/components/admin/kit/Button.svelte';
 	import { OVERLAY_Z, overlayPortalTarget } from '../portal-target';
 
 	let {
@@ -77,7 +78,7 @@
 		{@render children?.()}
 		{#if showClose}
 			<SheetPrimitive.Close
-				class="absolute right-3 top-3 inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:w-8"
+				class={cn(buttonVariants({ variant: 'ghost', size: 'icon-sm' }), 'absolute right-2 top-2 text-muted-foreground')}
 			>
 				<X class="h-4 w-4" aria-hidden="true" />
 				<span class="sr-only">{m.admin_close()}</span>

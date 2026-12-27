@@ -16,7 +16,7 @@
 	bind:ref
 	data-slot="dropdown-menu-sub-trigger"
 	class={cn(
-		'flex min-h-11 cursor-default select-none items-center gap-2 rounded-sm px-3 text-sm outline-none data-[highlighted]:bg-accent data-[state=open]:bg-accent sm:min-h-9 sm:px-2 [&_svg]:size-4 [&_svg]:shrink-0',
+		'flex min-h-11 cursor-default select-none items-center gap-2 rounded-md px-3 text-sm outline-none data-[highlighted]:bg-accent data-[state=open]:bg-accent md:pointer-fine:min-h-8 sm:px-2 [&_svg]:size-4 [&_svg]:shrink-0',
 		inset && 'pl-8',
 		className
 	)}

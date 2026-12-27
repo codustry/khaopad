@@ -14,7 +14,7 @@
 	 * which the layout's `ConfirmHost` renders with this component.
 	 */
 	import { focusTrap } from './focus-trap';
-	import { Button } from '$lib/components/ui';
+	import Button from './kit/Button.svelte';
 	import * as m from '$lib/paraglide/messages';
 
 	let {

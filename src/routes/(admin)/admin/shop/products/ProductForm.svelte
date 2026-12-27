@@ -52,6 +52,7 @@
 	 *   and the form re-seeds from the reloaded product afterwards.
 	 */
 	import { deserialize, enhance } from '$app/forms';
+	import { Button } from '$lib/components/admin/kit';
 	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -73,7 +74,7 @@
 	import * as m from '$lib/paraglide/messages';
 	import { variantLabel } from '$lib/shop/variant-label';
 	import { getLocale } from '$lib/paraglide/runtime';
-	import { Button, Input } from '$lib/components/ui';
+	import { Input } from '$lib/components/ui';
 	import * as Popover from '$lib/components/ui/popover';
 	import { Combobox } from '$lib/components/ui/combobox';
 	import {

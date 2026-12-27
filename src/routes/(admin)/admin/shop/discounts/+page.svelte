@@ -2,23 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { Plus } from '@lucide/svelte';
-	import { Button } from '$lib/components/ui';
-	import {
-		Badge,
-		Banner,
-		Card,
-		CheckboxRow,
-		DataTable,
-		FormField,
-		List,
-		Page,
-		Section,
-		Select,
-		Stack,
-		Textarea,
-		TextInput,
-		type Column
-	} from '$lib/components/admin/kit';
+	import { Badge, Banner, Card, CheckboxRow, DataTable, FormField, List, Page, Section, Select, Stack, Textarea, TextInput, type Column, Button } from '$lib/components/admin/kit';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { discountValueText } from '$lib/shop/discount-value';
 	import * as m from '$lib/paraglide/messages';

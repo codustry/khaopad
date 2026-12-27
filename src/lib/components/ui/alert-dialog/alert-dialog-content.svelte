@@ -34,7 +34,7 @@
 		bind:ref
 		data-slot="alert-dialog-content"
 		class={cn(
-			'fixed inset-x-4 bottom-4 mx-auto flex max-w-md flex-col gap-4 rounded-[var(--admin-radius-card)] border border-border bg-popover p-5 text-popover-foreground shadow-[var(--admin-shadow-overlay)] outline-none transition-[opacity,translate] duration-150 ease-out starting:translate-y-4 starting:opacity-0 motion-reduce:transition-none sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-full sm:-translate-x-1/2 sm:-translate-y-1/2 sm:starting:translate-y-[-48%]',
+			'fixed inset-x-4 bottom-4 mx-auto flex max-w-md flex-col gap-4 rounded-[var(--admin-radius-card)] bg-popover ring-1 ring-foreground/10 p-5 text-popover-foreground shadow-[var(--admin-shadow-overlay)] outline-none transition-[opacity,translate] duration-150 ease-out starting:translate-y-4 starting:opacity-0 motion-reduce:transition-none sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-full sm:-translate-x-1/2 sm:-translate-y-1/2 sm:starting:translate-y-[-48%]',
 			OVERLAY_Z.alertDialog,
 			className
 		)}

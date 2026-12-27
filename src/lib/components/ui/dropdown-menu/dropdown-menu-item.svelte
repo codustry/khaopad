@@ -22,7 +22,7 @@
 	data-slot="dropdown-menu-item"
 	data-variant={variant}
 	class={cn(
-		'relative flex min-h-11 cursor-default select-none items-center gap-2 rounded-sm px-3 text-sm outline-none data-[disabled]:pointer-events-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:opacity-50 sm:min-h-9 sm:px-2 [&_svg]:size-4 [&_svg]:shrink-0',
+		'relative flex min-h-11 cursor-default select-none items-center gap-2 rounded-md px-3 text-sm outline-none data-[disabled]:pointer-events-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:opacity-50 md:pointer-fine:min-h-8 sm:px-2 [&_svg]:size-4 [&_svg]:shrink-0',
 		variant === 'destructive' &&
 			'text-[color:var(--admin-critical-text)] data-[highlighted]:bg-[color:var(--admin-critical-subdued)] data-[highlighted]:text-[color:var(--admin-critical-text)]',
 		inset && 'pl-8',

@@ -1,6 +1,6 @@
 {
   "src/routes/(admin)/admin/+error.svelte": 4,
-  "src/routes/(admin)/admin/+layout.svelte": 2,
+  "src/routes/(admin)/admin/+layout.svelte": 1,
   "src/routes/(admin)/admin/analytics/+page.svelte": 7,
   "src/routes/(admin)/admin/api-keys/+page.svelte": 16,
   "src/routes/(admin)/admin/articles/[id]/+page.svelte": 2,

@@ -8,7 +8,7 @@
 	 * people who copy ids around, but it is no longer the main control.
 	 */
 	import * as m from '$lib/paraglide/messages';
-	import { Button } from '$lib/components/ui';
+	import Button from './kit/Button.svelte';
 	import MediaPicker from '$lib/components/editor/MediaPicker.svelte';
 	import { ImageIcon } from '@lucide/svelte';
 	import type { MediaRecord } from '$lib/server/media/types';

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import * as m from '$lib/paraglide/messages';
-	import { Button, Card, CardContent } from '$lib/components/ui';
+	import { Button } from '$lib/components/admin/kit';
+	import { Card, CardContent } from '$lib/components/ui';
 	import { Page } from '$lib/components/admin';
 
 	let {

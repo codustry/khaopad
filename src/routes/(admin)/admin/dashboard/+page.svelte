@@ -34,19 +34,9 @@
 	import { variantLabel } from '$lib/shop/variant-label';
 	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { getLocale } from '$lib/paraglide/runtime';
-	import { Badge, Button } from '$lib/components/ui';
+	import { Badge } from '$lib/components/ui';
 	import { TrendChart, Sparkline } from '$lib/components/admin';
-	import {
-		Badge as StatusBadge,
-		Card,
-		EmptyState,
-		LinkAction,
-		List,
-		ListRow,
-		Page,
-		Stack,
-		StatCard
-	} from '$lib/components/admin/kit';
+	import { Badge as StatusBadge, Card, EmptyState, LinkAction, List, ListRow, Page, Stack, StatCard, Button } from '$lib/components/admin/kit';
 	import { formatMoney, formatNumber, formatRelativeTime } from '$lib/i18n/format';
 	import { auditEntityLabel, auditVerbLabel } from '$lib/admin/audit-label';
 	import type { PageData } from './$types';

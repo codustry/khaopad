@@ -8,12 +8,13 @@
 	 * working editor with no new code.
 	 */
 	import * as m from '$lib/paraglide/messages';
+	import { Button } from '$lib/components/admin/kit';
 	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { Save, History, Trash2 } from '@lucide/svelte';
-	import { Button, Input, Label } from '$lib/components/ui';
+	import { Input, Label } from '$lib/components/ui';
 	import { Page, StatusBadge } from '$lib/components/admin';
 	import { statusLabel } from '$lib/components/admin/status-map';
 	import RegistryField from '$lib/components/admin/registry/RegistryField.svelte';
