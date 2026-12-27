@@ -16,6 +16,7 @@
 		guardUnsavedChanges,
 	} from '$lib/components/admin';
 	import SettingsHub from '$lib/components/admin/SettingsHub.svelte';
+	import SiteTypeCard from '$lib/components/admin/SiteTypeCard.svelte';
 	import type { PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: { ok?: boolean; error?: string } | null } =
@@ -175,6 +176,10 @@
 	description={m.cms_settings_help()}
 >
 
+	<!-- 5.2: which kind of site this is. Reflects the saved Features card
+	     (shop on = online store); the link jumps to that card below. -->
+	<SiteTypeCard enabledPlugins={data.enabledPlugins} href="#features" class="mb-8" />
+
 	<!-- Users, content model, integrations, audit: the old Administration group. -->
 	<SettingsHub role={data.user?.role ?? ''} enabledPlugins={data.enabledPlugins ?? []} />
 
@@ -319,7 +324,7 @@
 			separate named action would have forced the page's single
 			`default` action to be renamed, breaking every other field.
 		-->
-		<Card title={m.cms_settings_features()}>
+		<Card id="features" class="scroll-mt-20" title={m.cms_settings_features()}>
 				<p class="type-help text-muted-foreground">{m.cms_settings_features_help()}</p>
 				{#if data.optionalPlugins.length === 0}
 					<p class="type-body text-muted-foreground">{m.cms_settings_features_empty()}</p>

@@ -39,10 +39,14 @@
 	import { Badge as StatusBadge, Card, EmptyState, LinkAction, List, ListRow, Page, Stack, StatCard, Button } from '$lib/components/admin/kit';
 	import { formatMoney, formatNumber, formatRelativeTime } from '$lib/i18n/format';
 	import { auditEntityLabel, auditVerbLabel } from '$lib/admin/audit-label';
+	import SiteTypeCard from '$lib/components/admin/SiteTypeCard.svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
 	const money = (satang: number) => formatMoney(satang, getLocale());
+
+	/** Settings → Features changes the site type; admins only (canManageSettings). */
+	const canChangeSiteType = $derived(data.user?.role === 'admin' || data.user?.role === 'super_admin');
 
 	const stats = $derived(data.stats);
 	const drafts = $derived(data.drafts);
@@ -130,6 +134,14 @@
 	<h2 class="type-help type-medium ink-subdued">{title}</h2>
 {/snippet}
 
+{#snippet siteType(cls: string)}
+	<SiteTypeCard
+		enabledPlugins={data.enabledPlugins}
+		href={canChangeSiteType ? `${resolve('/(admin)/admin/settings')}#features` : null}
+		class={cls}
+	/>
+{/snippet}
+
 {#snippet viewAll(href: string)}
 	<LinkAction {href}>{m.cms_dashboard_view_all()}</LinkAction>
 {/snippet}
@@ -151,6 +163,8 @@
 			empty — which reads as a broken deployment rather than a new
 			one. One instruction is more useful and more honest.
 		-->
+		<!-- 5.2: the type the owner just picked at setup, and where to change it. -->
+		{@render siteType('mb-8')}
 		<EmptyState title={m.cms_dashboard_start_title()} description={m.cms_dashboard_start_body()}>
 			{#snippet action()}
 				<Button href={resolve('/(admin)/admin/articles/new')}>
@@ -495,6 +509,9 @@
 						{/if}
 					</Card>
 				{/if}
+
+				<!-- 5.2: website or online store. Reference, so it sits last. -->
+				{@render siteType('')}
 			</Stack>
 		</Stack>
 	{/if}
