@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadState from '$lib/components/admin/LoadState.svelte';
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import * as m from '$lib/paraglide/messages';
@@ -229,7 +230,7 @@
 	<!-- User list -->
 	{#if data.items.length === 1}
 		<Card>
-			<div class="p-6 text-sm text-muted-foreground">{m.cms_users_empty()}</div>
+			<LoadState count={0} emptyTitle={m.cms_users_empty()} />
 		</Card>
 	{:else}
 		<Card class="overflow-hidden p-0">

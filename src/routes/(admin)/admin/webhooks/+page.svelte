@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadState from '$lib/components/admin/LoadState.svelte';
 	import { enhance } from '$app/forms';
 	import { Button } from '$lib/components/admin/kit';
 	import { resolve } from '$app/paths';
@@ -149,9 +150,7 @@
 		{/if}
 
 		{#if data.webhooks.length === 0}
-			<div class="rounded-lg border border-dashed border-border p-8 text-center">
-				<p class="text-sm text-muted-foreground">{m.cms_webhooks_empty()}</p>
-			</div>
+			<LoadState count={0} emptyTitle={m.cms_webhooks_empty()} />
 		{:else}
 			<div class="space-y-2">
 				{#each data.webhooks as wh (wh.id)}

@@ -47,6 +47,7 @@ export {
   type ButtonSize,
 } from "./Button.svelte";
 export { default as EmptyState } from "../EmptyState.svelte";
+export { default as LoadState } from "../LoadState.svelte";
 export { default as Banner } from "../Banner.svelte";
 export { default as LinkAction } from "./LinkAction.svelte";
 export { default as ActionMenu } from "../ActionMenu.svelte";

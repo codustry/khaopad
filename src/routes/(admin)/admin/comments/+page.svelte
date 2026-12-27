@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadState from '$lib/components/admin/LoadState.svelte';
 	import { resolve } from '$app/paths';
 	import { Button } from '$lib/components/admin/kit';
 	import { enhance } from '$app/forms';
@@ -96,9 +97,7 @@
 		</div>
 
 		{#if data.items.length === 0}
-			<div class="rounded-lg border border-dashed border-border p-8 text-center">
-				<p class="text-sm text-muted-foreground">{m.cms_comments_empty()}</p>
-			</div>
+			<LoadState count={0} emptyTitle={m.cms_comments_empty()} />
 		{:else}
 			<div class="space-y-2">
 				{#each data.items as c (c.id)}

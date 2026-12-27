@@ -29,7 +29,9 @@
 	 * - **Empty states** render inside the card. `empty` is for "no records
 	 *   yet"; when a search, filter or non-All tab is active the card shows
 	 *   "no results" with a clear-filters link instead, because "you have
-	 *   no articles" on a filtered view reads like data loss.
+	 *   no articles" on a filtered view reads like data loss. Loading,
+	 *   error (with Retry) and both empty states come from `LoadState`, the
+	 *   same component list screens outside an IndexTable use.
 	 * - **Phones** get a stacked list instead of a sideways-scrolling table:
 	 *   the first column, then the `secondary` columns on a second line,
 	 *   with `end` columns (the row menu) on the right — or the page's own
@@ -41,7 +43,7 @@
 	import { navigating, page as pageState } from '$app/state';
 	import { onDestroy } from 'svelte';
 	import { createDelayedFlag } from './delayed-flag';
-	import SkeletonRows from './SkeletonRows.svelte';
+	import LoadState from './LoadState.svelte';
 	import { toast } from './toast.svelte';
 	import * as Popover from '$lib/components/ui/popover';
 	import * as m from '$lib/paraglide/messages';
@@ -82,7 +84,9 @@
 		toolbarExtra,
 		thumbnail,
 		mobileRow,
-		loading = false
+		loading = false,
+		error = null,
+		onRetry
 	}: {
 		columns: Column<T>[];
 		rows: T[];
@@ -131,6 +135,14 @@
 		 * on their own.
 		 */
 		loading?: boolean;
+		/**
+		 * The rows could not be loaded (truthy; a string or Error names the
+		 * cause). Shows the error with a Retry instead of the table, never
+		 * the "no records yet" state.
+		 */
+		error?: unknown;
+		/** Retry for `error`; defaults to re-running the page's load. */
+		onRetry?: () => void | Promise<void>;
 	} = $props();
 
 	// ── Reload feedback (§3.4 rule 4a) ──────────────────────────────
@@ -480,22 +492,19 @@
 		</div>
 	{/if}
 
-	{#if rows.length === 0 && loading}
-		<SkeletonRows class="border-t border-border" columns={Math.min(columns.length, 4)} />
-	{:else if rows.length === 0}
-		<div class="border-t border-border px-4 py-10 text-center">
-			{#if filtered || !empty}
-				<p class="type-body text-muted-foreground">{m.admin_no_results()}</p>
-				{#if filtered}
-					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- relative query-only href on the current route -->
-					<a href={clearHref} class="type-body type-medium mt-2 inline-flex min-h-11 items-center px-2 underline underline-offset-4 md:min-h-0">
-						{m.admin_clear_filters()}
-					</a>
-				{/if}
-			{:else}
-				{@render empty()}
-			{/if}
-		</div>
+	{#if rows.length === 0 || error}
+		<!-- 5.2: the shared loading / error / no-matches / empty treatment. -->
+		<LoadState
+			inset
+			count={error ? 0 : rows.length}
+			{loading}
+			{error}
+			{onRetry}
+			{filtered}
+			clearHref={filtered ? clearHref : undefined}
+			{empty}
+			skeletonColumns={Math.min(columns.length, 4)}
+		/>
 	{:else}
 		<div
 			class={cn(

@@ -50,7 +50,13 @@ describe("IndexTable reload state", () => {
   });
 
   it("shows skeleton rows only for an explicit first load", () => {
-    expect(table).toMatch(/rows\.length === 0 && loading/);
+    // 5.2: IndexTable hands the empty table to LoadState, which shows
+    // skeletons only while `loading` is set and nothing is on screen.
+    expect(table).toMatch(/rows\.length === 0 \|\| error/);
+    expect(table).toMatch(/\{loading\}/);
+    expect(read("./load-state.ts")).toMatch(
+      /if \(opts\.loading\) return "loading"/,
+    );
   });
 });
 
