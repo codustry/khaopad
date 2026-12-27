@@ -33,6 +33,7 @@
 	import PageShell, { type ShellWidth } from './PageShell.svelte';
 	import PageHeader, { type Crumb } from './PageHeader.svelte';
 	import ActionMenu, { type MenuAction } from './ActionMenu.svelte';
+	import SectionTabs from './SectionTabs.svelte';
 	import type { Snippet } from 'svelte';
 
 	type PrimaryAction = MenuAction & {
@@ -188,6 +189,9 @@
 			{/if}
 		{/snippet}
 	</PageHeader>
+
+	<!-- Sibling screens of the area (Shop, Settings) when this page is one. -->
+	<SectionTabs />
 
 	{#if banner}
 		<div class="mb-[var(--admin-space-section)]">{@render banner()}</div>
