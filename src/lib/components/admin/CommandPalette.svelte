@@ -29,9 +29,26 @@
 	 * nav filter uses gates each content group client-side (mirroring
 	 * the shop nav registration); the endpoint enforces it again
 	 * server-side.
+	 *
+	 * ## Recents (5.2, Tonbab's palette)
+	 *
+	 * What was opened through the palette is remembered in localStorage,
+	 * per site and per user (palette-recents.ts), at most six entries.
+	 * With nothing typed the palette lists them first, under "Recent",
+	 * then the usual pages. Entries the viewer can no longer open (role,
+	 * Shop switched off, a removed screen) are skipped when shown.
 	 */
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { isPluginEnabled } from '$lib/plugins/optional';
+	import {
+		pushRecent,
+		readRecents,
+		recentsKey,
+		type RecentItem,
+		type RecentKind
+	} from './palette-recents';
 	import { listNavGroups, type NavItem } from './sidebar-nav';
 	import { OPEN_PALETTE_EVENT } from './palette-event';
 	import * as m from '$lib/paraglide/messages';
@@ -82,9 +99,99 @@
 		return -1;
 	}
 
+	// ── Recents ─────────────────────────────────────────────
+
+	/** Per user and per site; null (nothing remembered) when signed out. */
+	const storageKey = $derived(
+		recentsKey(
+			typeof location === 'undefined' ? null : location.host,
+			(page.data?.user as { id?: string } | null | undefined)?.id
+		)
+	);
+	let recents = $state<RecentItem[]>([]);
+
+	function loadRecents() {
+		try {
+			recents = storageKey ? readRecents(localStorage.getItem(storageKey)) : [];
+		} catch {
+			// Storage blocked (private mode): no recents, palette still works.
+			recents = [];
+		}
+	}
+
+	function remember(item: RecentItem) {
+		if (!storageKey) return;
+		recents = pushRecent(recents, item);
+		try {
+			localStorage.setItem(storageKey, JSON.stringify(recents));
+		} catch {
+			// Storage full or blocked: recents just won't persist.
+		}
+	}
+
+	function clearRecents() {
+		recents = [];
+		try {
+			if (storageKey) localStorage.removeItem(storageKey);
+		} catch {
+			// ignore
+		}
+		inputEl?.focus();
+	}
+
+	/** Role and plugin gate for a remembered record, as for search hits. */
+	function recordAllowed(kind: RecentKind): boolean {
+		if (kind === 'order') return roleAllows(ORDER_ROLES) && isPluginEnabled('shop', enabledPlugins);
+		if (kind === 'product')
+			return roleAllows(PRODUCT_ROLES) && isPluginEnabled('shop', enabledPlugins);
+		return kind === 'article';
+	}
+
+	const RECORD_ICONS: Record<Exclude<RecentKind, 'nav'>, LucideIcon> = {
+		order: ShoppingCart,
+		product: Package,
+		article: FileText
+	};
+
+	/**
+	 * Recents the viewer can still open. A page is looked up in the live
+	 * registry (so it is gated and labelled like the sidebar, in the
+	 * current admin language); a record keeps its stored label.
+	 */
+	const shownRecents = $derived.by<Row[]>(() => {
+		const byHref = new Map(entries.map((e) => [e.item.href as string, e]));
+		const out: Row[] = [];
+		for (const r of recents) {
+			if (r.kind === 'nav') {
+				const entry = byHref.get(r.href);
+				if (entry) out.push({ kind: 'nav', entry, recent: true });
+			} else if (recordAllowed(r.kind)) {
+				out.push({
+					kind: 'hit',
+					recent: true,
+					hit: {
+						href: r.href,
+						label: r.label,
+						detail: r.detail ?? '',
+						section: m.admin_palette_group_recent(),
+						icon: RECORD_ICONS[r.kind],
+						recordKind: r.kind
+					}
+				});
+			}
+		}
+		return out;
+	});
+
 	const results = $derived.by(() => {
 		const q = query.trim().toLowerCase();
-		if (!q) return entries.slice(0, 12);
+		if (!q) {
+			// Pages already listed under Recent are not repeated below.
+			const recentHrefs = new Set(
+				shownRecents.flatMap((r) => (r.kind === 'nav' ? [r.entry.item.href as string] : []))
+			);
+			return entries.filter((e) => !recentHrefs.has(e.item.href)).slice(0, 12);
+		}
 		return entries
 			.map((entry) => ({ entry, rank: score(entry.item.label(), q) }))
 			.filter((x) => x.rank >= 0)
@@ -111,6 +218,8 @@
 		detail: string;
 		section: string;
 		icon: LucideIcon;
+		/** Which record this is, so opening it can be remembered. */
+		recordKind: Exclude<RecentKind, 'nav'>;
 	};
 
 	type SearchResponse = {
@@ -147,7 +256,8 @@
 							label: o.orderNumber,
 							detail: o.email,
 							section: m.admin_palette_group_orders(),
-							icon: ShoppingCart
+							icon: ShoppingCart,
+							recordKind: 'order'
 						});
 					}
 				}
@@ -158,7 +268,8 @@
 							label: p.title,
 							detail: p.slug,
 							section: m.admin_palette_group_products(),
-							icon: Package
+							icon: Package,
+							recordKind: 'product'
 						});
 					}
 				}
@@ -168,7 +279,8 @@
 						label: a.title,
 						detail: '',
 						section: m.admin_palette_group_articles(),
-						icon: FileText
+						icon: FileText,
+						recordKind: 'article'
 					});
 				}
 				contentHits = hits;
@@ -180,14 +292,27 @@
 	});
 
 	// One flat selectable list: nav matches first, content hits below.
+	// With nothing typed, recents lead.
 	type Row =
-		| { kind: 'nav'; entry: Entry }
-		| { kind: 'hit'; hit: ContentHit };
+		| { kind: 'nav'; entry: Entry; recent?: boolean }
+		| { kind: 'hit'; hit: ContentHit; recent?: boolean };
 
 	const rows = $derived.by<Row[]>(() => [
+		...(query.trim() ? [] : shownRecents),
 		...results.map((entry) => ({ kind: 'nav', entry }) as Row),
 		...contentHits.map((hit) => ({ kind: 'hit', hit }) as Row)
 	]);
+
+	/** Group heading before row `i`, or null. */
+	function headingBefore(i: number): string | null {
+		const row = rows[i];
+		const prev = i > 0 ? rows[i - 1] : null;
+		if (row.recent) return prev?.recent ? null : m.admin_palette_group_recent();
+		if (prev?.recent) return row.kind === 'nav' ? m.admin_palette_group_pages() : row.hit.section;
+		if (row.kind === 'hit' && (!prev || prev.kind === 'nav' || prev.hit.section !== row.hit.section))
+			return row.hit.section;
+		return null;
+	}
 
 	// Clamps the cursor when the result list shrinks under it, which
 	// otherwise leaves Enter pointing at nothing.
@@ -204,6 +329,7 @@
 		query = '';
 		activeIndex = 0;
 		contentHits = [];
+		loadRecents();
 		await tick();
 		inputEl?.focus();
 	}
@@ -221,6 +347,16 @@
 
 	function select(row: Row) {
 		hide(false);
+		if (row.kind === 'nav') {
+			remember({ kind: 'nav', href: row.entry.item.href, label: row.entry.item.label() });
+		} else {
+			remember({
+				kind: row.hit.recordKind,
+				href: row.hit.href,
+				label: row.hit.label,
+				...(row.hit.detail ? { detail: row.hit.detail } : {})
+			});
+		}
 		// Nav `href` comes from the nav registry, where it is already a
 		// typed `Pathname` produced by SvelteKit; content hit hrefs are
 		// built with resolve() above. Resolving again here would
@@ -317,13 +453,23 @@
 				</p>
 			{:else}
 				<ul id="command-results" role="listbox" class="min-h-0 flex-1 overflow-y-auto p-1 sm:max-h-80 sm:flex-none">
-					{#each rows as row, i (row.kind === 'nav' ? `nav:${row.entry.item.href}` : `hit:${row.hit.href}`)}
-						{#if row.kind === 'hit' && (i === 0 || rows[i - 1].kind === 'nav' || (rows[i - 1] as { kind: 'hit'; hit: ContentHit }).hit.section !== row.hit.section)}
+					{#each rows as row, i (`${row.recent ? 'recent' : 'row'}:${row.kind === 'nav' ? `nav:${row.entry.item.href}` : `hit:${row.hit.href}`}`)}
+						{@const heading = headingBefore(i)}
+						{#if heading}
 							<li
 								role="presentation"
-								class="px-3 pb-1 pt-2 text-xs font-medium uppercase tracking-wide text-muted-foreground"
+								class="flex items-center justify-between gap-2 px-3 pb-1 pt-2 text-xs font-medium uppercase tracking-wide text-muted-foreground"
 							>
-								{row.hit.section}
+								<span>{heading}</span>
+								{#if row.recent && i === 0}
+									<button
+										type="button"
+										onclick={clearRecents}
+										class="-my-2 inline-flex min-h-11 items-center rounded-md px-2 normal-case tracking-normal hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8"
+									>
+										{m.admin_palette_recent_clear()}
+									</button>
+								{/if}
 							</li>
 						{/if}
 						{@const Icon = row.kind === 'nav' ? row.entry.item.icon : row.hit.icon}
