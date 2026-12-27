@@ -22,8 +22,14 @@
 	import { theme } from '$lib/components/admin/theme.svelte';
 	import { buttonVariants } from '$lib/components/admin/kit/Button.svelte';
 	import { isNavItemActive, listNavGroups } from '$lib/components/admin/sidebar-nav';
+	import {
+		SECTION_TABS_CONTEXT,
+		listSections,
+		sectionFor,
+		type SectionTabsContext
+	} from '$lib/components/admin/section-tabs';
 	import { cn } from '$lib/utils';
-	import { onMount } from 'svelte';
+	import { onMount, setContext } from 'svelte';
 	import type { Snippet } from 'svelte';
 	import type { LayoutData } from './$types';
 
@@ -74,6 +80,25 @@
 			if (item) return { group: g.id === 'main' ? null : g.title(), item };
 		}
 		return null;
+	});
+
+	/**
+	 * Section tabs (5.2): the sibling screens of Shop or Settings when the
+	 * current page is one of them. `Page` renders the row from context.
+	 */
+	const sectionTabs = $derived(
+		sectionFor(
+			listSections(listNavGroups(data.enabledPlugins ?? []), data.user?.role, {
+				settings: m.cms_settings,
+				settingsGeneral: m.admin_section_tab_general
+			}),
+			page.url.pathname
+		)
+	);
+	setContext<SectionTabsContext>(SECTION_TABS_CONTEXT, {
+		get current() {
+			return sectionTabs;
+		}
 	});
 
 	// The drawer is a modal: close it whenever a link inside it (or
