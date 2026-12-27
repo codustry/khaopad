@@ -19,6 +19,7 @@ function platform(ok: boolean) {
 
 type Body = {
   ok: boolean;
+  version?: string;
   bindings: Record<string, unknown>;
   plugins?: string[];
   features?: { shop: boolean };
@@ -59,6 +60,14 @@ describe("GET /api/health", () => {
       expect.arrayContaining(["ok", "timestamp", "bindings"]),
     );
     expect(Object.keys(r.body.bindings).sort()).toEqual(["d1", "kv", "r2"]);
+  });
+
+  it("reports the running engine version from package.json", async () => {
+    const r = await call("", true, () => ({}));
+    const pkg = (await import("../../../../package.json")).default as {
+      version: string;
+    };
+    expect(r.body.version).toBe(pkg.version);
   });
 
   it("reports the site type: a store", async () => {

@@ -212,7 +212,7 @@
 
 				<!-- Search engine listing (0051), per locale with a preview. -->
 				<Card title={m.shop_seo_section()} description={m.shop_seo_section_help()} flush>
-					<div class="grid lg:grid-cols-2">
+					<div class="grid grid-cols-1 lg:grid-cols-2">
 						<Section title={m.shop_admin_en_section()}>
 							<SeoPanel
 								locale="en"
