@@ -240,14 +240,17 @@
 	}
 
 	const columns: Column<Product>[] = [
-		{ key: 'title', header: m.shop_admin_col_title(), sortable: true, cell: titleCell },
+		// `w-full max-w-0`: the title column takes the spare width and its
+		// text truncates, instead of a long title pushing the table wide.
+		{ key: 'title', header: m.shop_admin_col_title(), sortable: true, cell: titleCell, class: 'w-full max-w-0' },
 		{ key: 'status', header: m.cms_filter_status(), sortable: true, cell: statusCell },
-		{ key: 'inventory', header: m.shop_prod_col_inventory(), sortable: true, cell: inventoryCell },
+		{ key: 'inventory', header: m.shop_prod_col_inventory(), sortable: true, cell: inventoryCell, priority: 3 },
 		{ key: 'price', header: m.shop_admin_price_from(), align: 'right', numeric: true, sortable: true, cell: priceCell },
-		// From 1440 up: at 1280 the wide page's 976px column has no room for it
-		// and the table ran 15px past the window (layout audit).
-		{ key: 'type', header: m.shop_admin_product_type(), cell: typeCell, class: 'hidden min-[90rem]:table-cell' },
-		{ key: 'languages', header: m.shop_prod_col_languages(), cell: languagesCell, class: 'hidden lg:table-cell' },
+		// Priorities (5.2): lower ones give way as the table narrows, so it
+		// fits instead of scrolling. Type needs the 1440 column (at 1280
+		// the 976px column has no room for it), languages from 1280.
+		{ key: 'type', header: m.shop_admin_product_type(), cell: typeCell, priority: 4 },
+		{ key: 'languages', header: m.shop_prod_col_languages(), cell: languagesCell, priority: 3 },
 		{ key: 'actions', header: m.shop_prod_col_actions(), align: 'right', cell: actionsCell, mobile: 'hidden' }
 	];
 </script>

@@ -122,13 +122,13 @@
 
 	const columns: Column<Order>[] = [
 		{ key: 'order', header: m.shop_admin_col_order(), sortable: true, cell: orderCell },
-		{ key: 'placed', header: m.shop_admin_col_placed(), sortable: true, cell: placedCell },
-		{ key: 'customer', header: m.shop_admin_col_customer(), cell: customerCell, mobile: 'hidden' },
+		{ key: 'placed', header: m.shop_admin_col_placed(), sortable: true, cell: placedCell, priority: 2 },
+		{ key: 'customer', header: m.shop_admin_col_customer(), cell: customerCell, priority: 3, mobile: 'hidden' },
 		{ key: 'total', header: m.shop_admin_col_total(), align: 'right', numeric: true, sortable: true, cell: totalCell, mobile: 'end' },
 		{ key: 'payment', header: m.shop_admin_col_payment(), cell: paymentCell },
 		{ key: 'fulfillment', header: m.shop_admin_col_fulfillment(), cell: fulfillmentCell },
-		{ key: 'items', header: m.shop_admin_col_items(), cell: itemsCell, class: 'hidden xl:table-cell', mobile: 'hidden' },
-		{ key: 'channel', header: m.shop_admin_col_channel(), cell: channelCell, class: 'hidden 2xl:table-cell', mobile: 'hidden' }
+		{ key: 'items', header: m.shop_admin_col_items(), cell: itemsCell, priority: 3, mobile: 'hidden' },
+		{ key: 'channel', header: m.shop_admin_col_channel(), cell: channelCell, priority: 4, mobile: 'hidden' }
 	];
 </script>
 

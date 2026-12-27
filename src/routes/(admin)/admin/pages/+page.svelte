@@ -74,7 +74,7 @@
 	const columns: Column<PageRecord>[] = [
 		{ key: 'title', header: m.cms_pages_col_title(), cell: titleCell },
 		{ key: 'status', header: m.col_status(), cell: statusCell },
-		{ key: 'template', header: m.cms_pages_col_template(), cell: templateCell },
+		{ key: 'template', header: m.cms_pages_col_template(), cell: templateCell, priority: 2 },
 		{ key: 'actions', header: m.col_actions(), align: 'right', cell: actionsCell, mobile: 'end' }
 	];
 </script>

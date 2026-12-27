@@ -2,7 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { Plus } from '@lucide/svelte';
-	import { Badge, Banner, Card, CheckboxRow, DataTable, FormField, List, Page, Section, Select, Stack, Textarea, TextInput, type Column, Button } from '$lib/components/admin/kit';
+	import { ActionMenu, Badge, Banner, Card, CheckboxRow, DataTable, FormField, List, Page, Section, Select, Stack, Textarea, TextInput, type Column, Button } from '$lib/components/admin/kit';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { discountValueText } from '$lib/shop/discount-value';
 	import * as m from '$lib/paraglide/messages';
@@ -80,11 +80,11 @@
 
 	const columns: Column<Code>[] = [
 		{ key: 'code', header: m.shop_admin_col_code(), cell: codeCell },
-		{ key: 'kind', header: m.shop_admin_col_type(), cell: kindCell },
+		{ key: 'kind', header: m.shop_admin_col_type(), cell: kindCell, priority: 2 },
 		{ key: 'value', header: m.shop_admin_col_value(), align: 'right', numeric: true, cell: valueCell },
-		{ key: 'used', header: m.shop_admin_col_used(), align: 'right', numeric: true, cell: usedCell },
+		{ key: 'used', header: m.shop_admin_col_used(), align: 'right', numeric: true, cell: usedCell, priority: 3 },
 		{ key: 'status', header: m.cms_filter_status(), cell: statusCell },
-		{ key: 'actions', header: '', align: 'right', cell: actionsCell }
+		{ key: 'actions', header: m.col_actions(), align: 'right', cell: actionsCell }
 	];
 </script>
 
@@ -136,12 +136,30 @@
 {/snippet}
 
 {#snippet actionsCell(c: Code)}
-	<div class="flex items-center justify-end gap-2">
-		{#if c.engineVersion !== 2}
-			{@render toggleForm(c)}
-		{/if}
-		<Button href={detailHref(c)} variant="ghost" size="sm">{m.promo_manage()}</Button>
-	</div>
+	<!-- 5.2: one ⋯ row menu instead of a row of buttons, so the table fits.
+	     The v1 enable / disable form stays here, submitted by the menu item. -->
+	{#if c.engineVersion !== 2}
+		<form id="discount-toggle-{c.id}" method="POST" action="?/toggle" use:enhance class="hidden">
+			<input type="hidden" name="id" value={c.id} />
+		</form>
+	{/if}
+	<ActionMenu
+		items={[
+			{ label: m.promo_manage(), href: detailHref(c) },
+			...(c.engineVersion !== 2
+				? [
+						{
+							label: c.active ? m.shop_admin_disable() : m.shop_admin_enable(),
+							form: `discount-toggle-${c.id}`
+						}
+					]
+				: [])
+		]}
+		label={m.admin_row_actions({ name: nameOf(c) })}
+		iconOnly
+		variant="ghost"
+		size="sm"
+	/>
 {/snippet}
 
 {#snippet targetFields(prefix: string, scope: 'all' | 'variants' | 'collections', setScope: (v: 'all' | 'variants' | 'collections') => void, label: string)}
