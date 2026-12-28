@@ -35,6 +35,7 @@
 	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { Badge } from '$lib/components/ui';
+	import { CircleCheck } from '@lucide/svelte';
 	import { TrendChart, Sparkline } from '$lib/components/admin';
 	import { Badge as StatusBadge, Card, EmptyState, LinkAction, List, ListRow, Page, Stack, StatCard, Button } from '$lib/components/admin/kit';
 	import { formatMoney, formatNumber, formatRelativeTime } from '$lib/i18n/format';
@@ -121,6 +122,18 @@
 	 * congratulation, not information, and a permanently-green bar
 	 * teaches the eye to skip that region of the page.
 	 */
+	// ── Needs you: only the lists with something in them ──────
+	const needsDrafts = $derived(drafts.length > 0);
+	const needsScheduled = $derived(scheduled.length > 0);
+	const needsGaps = $derived(data.noResultTerms.length > 0);
+	const needsCount = $derived(
+		Number(needsDrafts) + Number(needsScheduled) + Number(needsGaps)
+	);
+	/** Literal classes so Tailwind sees them: one column per non-empty list. */
+	const needsCols = $derived(
+		needsCount >= 3 ? 'lg:grid-cols-3' : needsCount === 2 ? 'lg:grid-cols-2' : ''
+	);
+
 	const coverageIncomplete = $derived(
 		coverage.total > 0 && (coverage.en < coverage.total || coverage.th < coverage.total)
 	);
@@ -191,12 +204,82 @@
 		{/if}
 	{:else}
 		<Stack gap="section" class="gap-8">
+			<!-- ─────────────── 1. NEEDS YOU ───────────────
+			     First, above sales and reach: it is the work to do. Only
+			     the lists with something in them show; with nothing to
+			     do, the band is one "all caught up" row. -->
+			<Stack as="section" gap="tight">
+				{@render band(m.cms_dashboard_needs_you())}
+				{#if needsCount === 0}
+					<Card>
+						<p class="type-body flex items-center gap-2">
+							<CircleCheck class="h-5 w-5 shrink-0 text-[color:var(--admin-success-text)]" aria-hidden="true" />
+							<span>
+								<span class="type-medium">{m.cms_dashboard_caught_up()}</span>
+								<span class="ink-subdued"> · {m.cms_dashboard_caught_up_body()}</span>
+							</span>
+						</p>
+					</Card>
+				{:else}
+					<div class="grid gap-[var(--admin-space-section)] [&>*]:min-w-0 {needsCols}">
+						{#if needsDrafts}
+							<Card title={m.cms_dashboard_drafts_title()} flush>
+								{#snippet action()}{@render viewAll(resolve('/(admin)/admin/articles?status=draft'))}{/snippet}
+								<List>
+									{#each drafts as d (d.id)}
+										<ListRow
+											href={resolve('/(admin)/admin/articles/[id]', { id: d.id })}
+											title={d.title}
+											meta={relativeTime(d.updatedAt)}
+										/>
+									{/each}
+								</List>
+							</Card>
+						{/if}
+
+						{#if needsScheduled}
+							<Card title={m.cms_dashboard_scheduled_title()} flush>
+								{#snippet titleMeta()}
+									{#if stats.scheduled > 0}<Badge variant="outline">{stats.scheduled}</Badge>{/if}
+								{/snippet}
+								<List>
+									{#each scheduled as a (a.id)}
+										<ListRow
+											href={resolve('/(admin)/admin/articles/[id]', { id: a.id })}
+											title={a.title}
+											meta="{relativeTime(a.publishedAt)} · {a.slug}"
+										/>
+									{/each}
+								</List>
+							</Card>
+						{/if}
+
+						<!--
+							Content gaps: visitors asked for these in their own words and
+							got nothing. The most directly actionable list on the page.
+						-->
+						{#if needsGaps}
+							<Card title={m.cms_dashboard_gaps_title()} description={m.cms_dashboard_gaps_help()} flush>
+								<List>
+									{#each data.noResultTerms as t (t.term)}
+										<ListRow title={t.term}>
+											{#snippet trailing()}<span class="ink-subdued">{t.hits}</span>{/snippet}
+										</ListRow>
+									{/each}
+								</List>
+							</Card>
+						{/if}
+					</div>
+				{/if}
+			</Stack>
+
 			<!-- Shop (#160 C9): plugin-gated, admin+ — data.shop is null otherwise.
 			     First when present: a shop owner opens the dashboard for today's
 			     orders, so they lead instead of sitting below the article widgets. -->
 			{#if data.shop}
 				<Stack as="section" gap="tight">
 					{@render band(m.shop_dashboard_title())}
+					<Stack gap="section">
 					<div class="grid grid-cols-2 gap-[var(--admin-space-section)] sm:grid-cols-4">
 						<StatCard
 							label={m.shop_dashboard_orders_today()}
@@ -208,14 +291,16 @@
 						<StatCard label={m.shop_dashboard_revenue_7d()} value={money(data.shop.week.revenueSatang)} />
 					</div>
 
-					<div class="grid gap-[var(--admin-space-section)] [&>*]:min-w-0 lg:grid-cols-2">
+					{#if data.shop.recentOrders.length > 0 || data.shop.lowStock.length > 0}
+					<div
+						class="grid gap-[var(--admin-space-section)] [&>*]:min-w-0 {data.shop.recentOrders.length > 0 &&
+						data.shop.lowStock.length > 0
+							? 'lg:grid-cols-2'
+							: ''}"
+					>
+						{#if data.shop.recentOrders.length > 0}
 						<Card title={m.shop_dashboard_recent_orders()} flush>
 							{#snippet action()}{@render viewAll(resolve('/(admin)/admin/shop/orders'))}{/snippet}
-							{#if data.shop.recentOrders.length === 0}
-								<div class="px-[var(--admin-space-card)] pb-[var(--admin-space-card)]">
-									<EmptyState size="sm" title={m.shop_dashboard_orders_empty()} />
-								</div>
-							{:else}
 								<List>
 									{#each data.shop.recentOrders as order (order.id)}
 										<!-- The badge sits under the number, not beside it: the
@@ -235,15 +320,11 @@
 										</ListRow>
 									{/each}
 								</List>
-							{/if}
 						</Card>
+						{/if}
 
+						{#if data.shop.lowStock.length > 0}
 						<Card title={m.shop_dashboard_low_stock()} flush>
-							{#if data.shop.lowStock.length === 0}
-								<div class="px-[var(--admin-space-card)] pb-[var(--admin-space-card)]">
-									<EmptyState size="sm" title={m.shop_dashboard_low_stock_empty()} />
-								</div>
-							{:else}
 								<List>
 									{#each data.shop.lowStock as row (row.variantId)}
 										<ListRow
@@ -259,97 +340,18 @@
 										</ListRow>
 									{/each}
 								</List>
-							{/if}
 						</Card>
+						{/if}
 					</div>
+					{/if}
+					</Stack>
 				</Stack>
 			{/if}
-
-			<!-- ─────────────── 1. NEEDS YOU ─────────────── -->
-			<Stack as="section" gap="tight">
-				{@render band(m.cms_dashboard_needs_you())}
-				<div class="grid gap-[var(--admin-space-section)] [&>*]:min-w-0 lg:grid-cols-3">
-					<Card title={m.cms_dashboard_drafts_title()} flush>
-						{#snippet action()}{@render viewAll(resolve('/(admin)/admin/articles?status=draft'))}{/snippet}
-						{#if drafts.length === 0}
-							<div class="px-[var(--admin-space-card)] pb-[var(--admin-space-card)]">
-								<EmptyState
-									size="sm"
-									title={m.cms_dashboard_drafts_empty_title()}
-									description={m.cms_dashboard_drafts_empty_body()}
-								/>
-							</div>
-						{:else}
-							<List>
-								{#each drafts as d (d.id)}
-									<ListRow
-										href={resolve('/(admin)/admin/articles/[id]', { id: d.id })}
-										title={d.title}
-										meta={relativeTime(d.updatedAt)}
-									/>
-								{/each}
-							</List>
-						{/if}
-					</Card>
-
-					<Card title={m.cms_dashboard_scheduled_title()} flush>
-						{#snippet titleMeta()}
-							{#if stats.scheduled > 0}<Badge variant="outline">{stats.scheduled}</Badge>{/if}
-						{/snippet}
-						{#if scheduled.length === 0}
-							<div class="px-[var(--admin-space-card)] pb-[var(--admin-space-card)]">
-								<EmptyState
-									size="sm"
-									title={m.cms_dashboard_scheduled_empty_title()}
-									description={m.cms_dashboard_scheduled_empty_body()}
-								/>
-							</div>
-						{:else}
-							<List>
-								{#each scheduled as a (a.id)}
-									<ListRow
-										href={resolve('/(admin)/admin/articles/[id]', { id: a.id })}
-										title={a.title}
-										meta="{relativeTime(a.publishedAt)} · {a.slug}"
-									/>
-								{/each}
-							</List>
-						{/if}
-					</Card>
-
-					<!--
-						Content gaps: visitors asked for these in their own words and
-						got nothing. The most directly actionable list on the page.
-					-->
-					<Card
-						title={m.cms_dashboard_gaps_title()}
-						description={data.noResultTerms.length ? m.cms_dashboard_gaps_help() : undefined}
-						flush
-					>
-						{#if data.noResultTerms.length === 0}
-							<div class="px-[var(--admin-space-card)] pb-[var(--admin-space-card)]">
-								<EmptyState
-									size="sm"
-									title={m.cms_dashboard_gaps_empty_title()}
-									description={m.cms_dashboard_gaps_empty_body()}
-								/>
-							</div>
-						{:else}
-							<List>
-								{#each data.noResultTerms as t (t.term)}
-									<ListRow title={t.term}>
-										{#snippet trailing()}<span class="ink-subdued">{t.hits}</span>{/snippet}
-									</ListRow>
-								{/each}
-							</List>
-						{/if}
-					</Card>
-				</div>
-			</Stack>
 
 			<!-- ─────────────── 2. REACH ─────────────── -->
 			<Stack as="section" gap="tight">
 				{@render band(m.cms_dashboard_reach())}
+				<Stack gap="section">
 				<div class="grid gap-[var(--admin-space-section)] [&>*]:min-w-0 lg:grid-cols-3">
 					<!-- Headline number + trend -->
 					<Card class="lg:col-span-2">
@@ -406,17 +408,9 @@
 					</div>
 				</div>
 
-				<!-- Top articles, each with its own 14-day shape. -->
+				<!-- Top articles, each with its own 14-day shape. Hidden while empty. -->
+				{#if data.topArticles.length > 0}
 				<Card title={m.cms_dashboard_top_articles()} flush>
-					{#if data.topArticles.length === 0}
-						<div class="px-[var(--admin-space-card)] pb-[var(--admin-space-card)]">
-							<EmptyState
-								size="sm"
-								title={m.cms_dashboard_top_articles_empty_title()}
-								description={m.cms_dashboard_top_articles_empty_body()}
-							/>
-						</div>
-					{:else}
 						<List>
 							{#each data.topArticles as r, i (r.path)}
 								<ListRow
@@ -440,14 +434,22 @@
 								</ListRow>
 							{/each}
 						</List>
-					{/if}
 				</Card>
+				{/if}
+				</Stack>
 			</Stack>
 
 			<!-- ─────────────── 3. REFERENCE ─────────────── -->
 			<Stack as="section" gap="tight">
 				{@render band(m.cms_dashboard_reference())}
-				<div class="grid gap-[var(--admin-space-section)] [&>*]:min-w-0 lg:grid-cols-2">
+				<Stack gap="section">
+				{#if coverageIncomplete || data.topSearchTerms.length > 0}
+				<div
+					class="grid gap-[var(--admin-space-section)] [&>*]:min-w-0 {coverageIncomplete &&
+					data.topSearchTerms.length > 0
+						? 'lg:grid-cols-2'
+						: ''}"
+				>
 					<!--
 						Coverage only when a locale is behind. A permanently
 						full green bar teaches the eye to skip this region.
@@ -474,16 +476,8 @@
 					{/if}
 
 					<!-- Most-searched terms: interesting, not actionable. Reference. -->
+					{#if data.topSearchTerms.length > 0}
 					<Card title={m.cms_dashboard_top_search_terms()} flush>
-						{#if data.topSearchTerms.length === 0}
-							<div class="px-[var(--admin-space-card)] pb-[var(--admin-space-card)]">
-								<EmptyState
-									size="sm"
-									title={m.cms_dashboard_search_terms_empty_title()}
-									description={m.cms_dashboard_search_terms_empty_body()}
-								/>
-							</div>
-						{:else}
 							<List>
 								{#each data.topSearchTerms as t (t.term)}
 									<ListRow
@@ -494,22 +488,14 @@
 									</ListRow>
 								{/each}
 							</List>
-						{/if}
 					</Card>
+					{/if}
 				</div>
+				{/if}
 
-				{#if data.showActivity}
+				{#if data.showActivity && activity.length > 0}
 					<Card title={m.cms_dashboard_activity_title()} flush>
 						{#snippet action()}{@render viewAll(resolve('/(admin)/admin/audit'))}{/snippet}
-						{#if activity.length === 0}
-							<div class="px-[var(--admin-space-card)] pb-[var(--admin-space-card)]">
-								<EmptyState
-									size="sm"
-									title={m.cms_dashboard_activity_empty_title()}
-									description={m.cms_dashboard_activity_empty_body()}
-								/>
-							</div>
-						{:else}
 							<List>
 								{#each activity as row (row.id)}
 									<ListRow
@@ -523,12 +509,12 @@
 									</ListRow>
 								{/each}
 							</List>
-						{/if}
 					</Card>
 				{/if}
 
 				<!-- 5.2: website or online store. Reference, so it sits last. -->
 				{@render siteType('')}
+				</Stack>
 			</Stack>
 		</Stack>
 	{/if}

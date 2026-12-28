@@ -66,7 +66,6 @@
 		}
 	}
 	let fileInput = $state<HTMLInputElement | null>(null);
-	let altText = $state('');
 
 	let creatingFolder = $state(false);
 	let newFolderName = $state('');
@@ -146,7 +145,6 @@
 		if (files.length === 0 || uploading) return;
 		uploadError = null;
 		uploading = true;
-		const alt = files.length === 1 ? altText.trim() : '';
 		uploads = files.map((f) => ({ id: nextUploadId++, name: f.name, state: 'queued' }));
 		let anyDone = false;
 		for (let i = 0; i < files.length; i++) {
@@ -160,7 +158,6 @@
 			try {
 				const body = new FormData();
 				body.append('file', file);
-				if (alt) body.append('altText', alt);
 				if (activeFolderId) body.append('folderId', activeFolderId);
 				const res = await fetch('/api/media', { method: 'POST', body });
 				if (!res.ok) {
@@ -177,7 +174,6 @@
 		uploading = false;
 		if (fileInput) fileInput.value = '';
 		if (anyDone) {
-			altText = '';
 			await invalidateAll();
 			announce(m.cms_media_uploaded());
 		}
@@ -297,41 +293,47 @@
 	width="wide"
 	title={m.cms_media()}
 	description={m.cms_media_help()}
-	primaryAction={{ label: m.admin_media_upload_files(), onSelect: () => fileInput?.click() }}
+	primaryAction={{
+		label: m.admin_media_upload_files(),
+		icon: Upload,
+		onSelect: () => fileInput?.click(),
+		loading: uploading,
+		loadingLabel: m.cms_media_uploading()
+	}}
 >
 	<div class="space-y-[var(--admin-space-section)]">
-	<Card>
+	<!--
+		The header's Upload is the one entry point (it opens the file
+		picker). The drop zone is a desktop affordance: on phones the card
+		only appears to show upload progress, so the grid starts near the
+		top. Alt text is set per file in its details sheet.
+	-->
+	<input
+		bind:this={fileInput}
+		type="file"
+		multiple
+		accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm,video/quicktime,audio/*,application/pdf"
+		onchange={onFilesChosen}
+		class="sr-only"
+		id="media-file-input"
+		aria-label={m.cms_media_file()}
+	/>
+	<Card class={uploads.length > 0 || uploadError || notice ? '' : 'hidden md:block'}>
 		<div
 			role="group"
 			aria-label={m.admin_media_upload_files()}
 			ondragover={onZoneDragOver}
 			ondragleave={() => (dragActive = false)}
 			ondrop={onZoneDrop}
-			class="rounded-[var(--admin-radius-control)] border-2 border-dashed px-4 py-4 text-center md:py-6 transition-colors {dragActive
+			class="hidden rounded-[var(--admin-radius-control)] border-2 border-dashed px-4 py-4 text-center transition-colors md:block {dragActive
 				? 'border-primary bg-muted'
 				: 'border-border'}"
 		>
 			<Upload class="mx-auto h-6 w-6 text-muted-foreground" aria-hidden="true" />
-			<p class="type-body mt-2 text-muted-foreground">{m.admin_media_drop_hint()}</p>
-			<input
-				bind:this={fileInput}
-				type="file"
-				multiple
-				accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm,video/quicktime,audio/*,application/pdf"
-				onchange={onFilesChosen}
-				class="sr-only"
-				id="media-file-input"
-				aria-label={m.cms_media_file()}
-			/>
-			<Button type="button" variant="outline" class="mt-3" disabled={uploading} onclick={() => fileInput?.click()}>
-				{uploading ? m.cms_media_uploading() : m.admin_media_choose_files()}
-			</Button>
+			<p class="type-body mt-2 text-muted-foreground">
+				{uploading ? m.cms_media_uploading() : m.admin_media_drop_hint()}
+			</p>
 		</div>
-		<FormField label={m.admin_media_alt_single()}>
-			{#snippet control(a)}
-				<TextInput id={a.id} aria-describedby={a.describedBy} bind:value={altText} width="medium" />
-			{/snippet}
-		</FormField>
 		{#if activeFolderId}
 			{@const f = folderById.get(activeFolderId)}
 			{#if f}

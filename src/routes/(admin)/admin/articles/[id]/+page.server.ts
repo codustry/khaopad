@@ -13,6 +13,7 @@ import { dispatchEvent } from "$lib/server/webhooks";
 import { slugify } from "$lib/utils";
 import { SUPPORTED_LOCALES } from "$lib/i18n";
 import type { ArticleUpdateInput } from "$lib/server/content/types";
+import { parseRefs } from "$lib/components/admin/related-products";
 import type { Actions, PageServerLoad } from "./$types";
 import {
   ARTICLE_STATUSES,
@@ -24,6 +25,41 @@ import {
   readPublishedAt,
   keepStoredPublishedAt,
 } from "$lib/server/admin/editor-form";
+
+type ProductRefInput = {
+  productId: string;
+  refKind: "featured" | "mentioned" | "promoted";
+};
+
+/**
+ * Validate that every product id exists in shopProducts. Prevents
+ * ghost-ref writes AND avoids leaking raw D1 constraint errors back to
+ * the admin UI on typo. Returns an error message, or null when valid.
+ */
+async function validateProductRefs(
+  db: D1Database,
+  refs: ProductRefInput[],
+): Promise<string | null> {
+  if (refs.length === 0) return null;
+  try {
+    const { drizzle } = await import("drizzle-orm/d1");
+    const { inArray } = await import("drizzle-orm");
+    const { shopProducts } = await import("$plugins/shop/schema");
+    const uniqueIds = Array.from(new Set(refs.map((r) => r.productId)));
+    const found = await drizzle(db)
+      .select({ id: shopProducts.id })
+      .from(shopProducts)
+      .where(inArray(shopProducts.id, uniqueIds))
+      .all();
+    const foundIds = new Set(found.map((p) => p.id));
+    const missing = uniqueIds.filter((id) => !foundIds.has(id));
+    return missing.length > 0
+      ? `Unknown product id(s): ${missing.join(", ")}`
+      : null;
+  } catch {
+    return "Could not validate products; try again.";
+  }
+}
 
 export const load: PageServerLoad = async ({ locals, params, platform }) => {
   requireAuthor(locals);
@@ -128,49 +164,10 @@ export const actions: Actions = {
 
     const form = await request.formData();
     // refs[]=productId:refKind format. Empty submissions clear all
-    // refs — that's intended (unchecking every box in the editor).
-    const raw = form.getAll("refs").map(String);
-    const validKinds = new Set(["featured", "mentioned", "promoted"]);
-    const refs: Array<{
-      productId: string;
-      refKind: "featured" | "mentioned" | "promoted";
-    }> = [];
-    for (const entry of raw) {
-      const [productId, refKind] = entry.split(":");
-      if (!productId || !validKinds.has(refKind ?? "")) continue;
-      refs.push({
-        productId,
-        refKind: refKind as "featured" | "mentioned" | "promoted",
-      });
-    }
-
-    // Validate every productId exists in shopProducts. Prevents
-    // ghost-ref writes AND avoids leaking raw D1 constraint errors
-    // back to the admin UI on typo.
-    if (refs.length > 0) {
-      try {
-        const { drizzle } = await import("drizzle-orm/d1");
-        const { inArray } = await import("drizzle-orm");
-        const { shopProducts } = await import("$plugins/shop/schema");
-        const uniqueIds = Array.from(new Set(refs.map((r) => r.productId)));
-        const found = await drizzle(env.DB)
-          .select({ id: shopProducts.id })
-          .from(shopProducts)
-          .where(inArray(shopProducts.id, uniqueIds))
-          .all();
-        const foundIds = new Set(found.map((p) => p.id));
-        const missing = uniqueIds.filter((id) => !foundIds.has(id));
-        if (missing.length > 0) {
-          return fail(400, {
-            error: `Unknown product id(s): ${missing.join(", ")}`,
-          });
-        }
-      } catch {
-        return fail(500, {
-          error: "Could not validate products; try again.",
-        });
-      }
-    }
+    // refs — that's intended (removing every product in the editor).
+    const refs = parseRefs(form.getAll("refs").map(String));
+    const invalid = await validateProductRefs(env.DB, refs);
+    if (invalid) return fail(400, { error: invalid });
 
     try {
       const { setRefs } = await import("$plugins/shop/federation");
@@ -293,6 +290,17 @@ export const actions: Actions = {
       return fail(400, { error: INVALID_PUBLISHED_AT_ERROR, values });
     }
 
+    // Related products post with the article (the editor's one SaveBar).
+    // `refs_present` marks that the card was on the page, so an article
+    // saved without it (no shop) never has its links cleared.
+    const productRefs = form.get("refs_present")
+      ? parseRefs(form.getAll("refs").map(String))
+      : null;
+    if (productRefs && platform?.env?.DB) {
+      const invalid = await validateProductRefs(platform.env.DB, productRefs);
+      if (invalid) return fail(400, { error: invalid, values });
+    }
+
     if (
       nextStatus !== existing.status &&
       !canPublish(user) &&
@@ -380,6 +388,23 @@ export const actions: Actions = {
           publishedAtLocal,
         },
       });
+    }
+
+    if (productRefs && platform?.env?.DB) {
+      try {
+        const { setRefs } = await import("$plugins/shop/federation");
+        await setRefs(platform.env.DB, {
+          articleId: params.id,
+          refs: productRefs,
+          createdBy: user.id,
+        });
+      } catch {
+        // The article itself saved; never echo raw D1 errors (see
+        // saveProductRefs above).
+        return fail(500, {
+          error: "Saved, but the related products could not be saved.",
+        });
+      }
     }
 
     // Audit: log a publish/unpublish event when status changed, plus a

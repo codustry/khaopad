@@ -1,5 +1,6 @@
 <script lang="ts">
 	import LoadState from '$lib/components/admin/LoadState.svelte';
+	import EmptyState from '$lib/components/admin/EmptyState.svelte';
 	import { enhance } from '$app/forms';
 	import { Button } from '$lib/components/admin/kit';
 	import * as m from '$lib/paraglide/messages';
@@ -245,7 +246,16 @@
 			</form>
 		{/if}
 
-		<LoadState count={data.keys.length} emptyTitle={m.cms_api_keys_empty()}>
+		<LoadState count={data.keys.length}>
+			{#snippet empty()}
+				<EmptyState title={m.cms_api_keys_empty()} description={m.cms_api_keys_empty_body()}>
+					{#snippet action()}
+						{#if !createOpen}
+							<Button onclick={() => (createOpen = true)}>{m.cms_api_keys_new()}</Button>
+						{/if}
+					{/snippet}
+				</EmptyState>
+			{/snippet}
 			<DataTable columns={columns} rows={data.keys} getKey={(k) => k.id} />
 		</LoadState>
 	</div>
