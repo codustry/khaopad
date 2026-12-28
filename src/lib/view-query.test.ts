@@ -17,4 +17,8 @@ describe("normaliseViewQuery", () => {
   it("is empty for an unfiltered list", () => {
     expect(normaliseViewQuery("page=2")).toBe("");
   });
+
+  it("ignores the metric strip's period, which never changes the rows", () => {
+    expect(normaliseViewQuery("period=today&view=unpaid")).toBe("view=unpaid");
+  });
 });

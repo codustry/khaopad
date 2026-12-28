@@ -16,6 +16,7 @@ import {
   gte,
   inArray,
   lt,
+  ne,
   notInArray,
   or,
   sql,
@@ -359,3 +360,65 @@ export async function countOrdersByEmail(
     .all();
   return Number(row?.n ?? 0);
 }
+
+// ─── Metric strip (#365) ────────────────────────────────────
+
+/** Periods the orders metric strip offers (`?period=`). */
+export const METRIC_PERIODS = ["today", "7d", "30d"] as const;
+export type MetricPeriod = (typeof METRIC_PERIODS)[number];
+export const DEFAULT_METRIC_PERIOD: MetricPeriod = "7d";
+
+export function parseMetricPeriod(raw: string | null): MetricPeriod {
+  return pick(METRIC_PERIODS, raw) ?? DEFAULT_METRIC_PERIOD;
+}
+
+export type OrderMetrics = {
+  period: MetricPeriod;
+  /** Orders placed in the period, cancelled ones excluded. */
+  orders: number;
+  /** Units across those orders. */
+  items: number;
+  /** Of those orders, shipped or delivered. */
+  fulfilled: number;
+  /** Of those orders, payment still pending (the Unpaid tab's rule). */
+  unpaid: number;
+};
+
+/**
+ * The strip above the orders table. Same Bangkok-day presets as the
+ * Date filter, independent of the table's filters: it answers "how is
+ * the shop doing", not "what is in this view".
+ */
+export async function orderMetrics(
+  db: Db,
+  period: MetricPeriod,
+  now: Date = new Date(),
+): Promise<OrderMetrics> {
+  const range = parseDateRange(period, now)!;
+  const [row] = await db
+    .select({
+      orders: sql<number>`count(*)`,
+      items: sql<number>`coalesce(sum((SELECT sum(oi.quantity) FROM shop_order_items oi WHERE oi.order_id = shop_orders.id)), 0)`,
+      fulfilled: sql<number>`coalesce(sum(CASE WHEN ${inArray(shopOrders.fulfillmentStatus, ["fulfilled", "delivered"])} THEN 1 ELSE 0 END), 0)`,
+      unpaid: sql<number>`coalesce(sum(CASE WHEN ${viewCondition("unpaid")} THEN 1 ELSE 0 END), 0)`,
+    })
+    .from(shopOrders)
+    .where(
+      and(
+        gte(shopOrders.createdAt, range.from),
+        lt(shopOrders.createdAt, range.to),
+        ne(shopOrders.status, "cancelled"),
+      ),
+    )
+    .all();
+  return {
+    period,
+    orders: Number(row?.orders ?? 0),
+    items: Number(row?.items ?? 0),
+    fulfilled: Number(row?.fulfilled ?? 0),
+    unpaid: Number(row?.unpaid ?? 0),
+  };
+}
+
+/** Rows for the full-list CSV export: the current filters, capped. */
+export const ORDER_EXPORT_CAP = 5000;

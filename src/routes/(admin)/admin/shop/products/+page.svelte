@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { Button } from '$lib/components/admin/kit';
+	import { Button, StatCard } from '$lib/components/admin/kit';
 	import { page } from '$app/state';
-	import { Package, Plus, FolderPlus, Archive, Trash2, Pencil, ExternalLink, RotateCcw, Download } from '@lucide/svelte';
+	import { Package, Plus, FolderPlus, Archive, Trash2, Pencil, ExternalLink, RotateCcw, Download, FileUp } from '@lucide/svelte';
 	import {
 		Page,
 		IndexTable,
@@ -24,6 +24,7 @@
 	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { formatMoney, formatNumber } from '$lib/i18n/format';
+	import { PRODUCT_COLUMN_PRIORITY as P, marginLabel } from './list-columns';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -117,6 +118,16 @@
 		if (p.lowVariants > 0) return 'text-[color:var(--admin-attention-text)]';
 		return '';
 	}
+
+	const percent = (bp: number) =>
+		new Intl.NumberFormat(locale === 'th' ? 'th-TH' : 'en-US', {
+			style: 'percent',
+			maximumFractionDigits: 0
+		}).format(bp / 10_000);
+	const marginText = (p: Product) => marginLabel(p.marginMinBp, p.marginMaxBp, percent);
+
+	/** Full catalogue as CSV; the import reads the same columns back. */
+	const exportHref = resolve('/(admin)/admin/shop/products/export.csv');
 
 	// ── Actions ─────────────────────────────────────────────────────
 	/**
@@ -244,13 +255,14 @@
 		// text truncates, instead of a long title pushing the table wide.
 		{ key: 'title', header: m.shop_admin_col_title(), sortable: true, cell: titleCell, class: 'w-full max-w-0' },
 		{ key: 'status', header: m.cms_filter_status(), sortable: true, cell: statusCell },
-		{ key: 'inventory', header: m.shop_prod_col_inventory(), sortable: true, cell: inventoryCell, priority: 3 },
+		{ key: 'inventory', header: m.shop_prod_col_inventory(), sortable: true, cell: inventoryCell, priority: P.inventory },
 		{ key: 'price', header: m.shop_admin_price_from(), align: 'right', numeric: true, sortable: true, cell: priceCell },
-		// Priorities (5.2): lower ones give way as the table narrows, so it
-		// fits instead of scrolling. Type needs the 1440 column (at 1280
-		// the 976px column has no room for it), languages from 1280.
-		{ key: 'type', header: m.shop_admin_product_type(), cell: typeCell, priority: 4 },
-		{ key: 'languages', header: m.shop_prod_col_languages(), cell: languagesCell, priority: 3 },
+		// Priorities (5.2, #365): see ./list-columns.ts. Margin, type and
+		// vendor need the wide table and give way first.
+		{ key: 'margin', header: m.shop_prod_col_margin(), align: 'right', numeric: true, sortable: true, cell: marginCell, priority: P.margin },
+		{ key: 'type', header: m.shop_admin_product_type(), cell: typeCell, priority: P.type },
+		{ key: 'vendor', header: m.shop_admin_vendor(), cell: vendorCell, priority: P.vendor },
+		{ key: 'languages', header: m.shop_prod_col_languages(), cell: languagesCell, priority: P.languages },
 		// The header stays for screen readers but takes no width: in Thai
 		// "การดำเนินการ" stacked onto three lines above a ⋯ button.
 		// Font size 0 (not sr-only) keeps the <th> a table cell.
@@ -272,10 +284,12 @@
 {#snippet titleCell(p: Product)}
 	<span class="block max-w-[22rem] truncate">{p.title}</span>
 	{#if p.vendor || p.variantCount > 1}
+		<!-- The vendor has its own column on an 80rem table (#365); this
+		     copy is for narrower tables, where that column gives way. -->
 		<span class="block max-w-[22rem] truncate text-xs font-normal text-muted-foreground">
-			{[p.vendor, p.variantCount > 1 ? m.shop_prod_variant_count({ count: String(p.variantCount) }) : null]
-				.filter(Boolean)
-				.join(' · ')}
+			{#if p.vendor}<span class="@7xl/table:hidden"
+					>{p.vendor}{#if p.variantCount > 1}<span aria-hidden="true" class="mx-1">·</span>{/if}</span
+				>{/if}{#if p.variantCount > 1}{m.shop_prod_variant_count({ count: String(p.variantCount) })}{/if}
 		</span>
 	{/if}
 {/snippet}
@@ -290,6 +304,14 @@
 
 {#snippet priceCell(p: Product)}
 	<span class="whitespace-nowrap">{p.priceFromSatang === null ? '—' : formatMoney(p.priceFromSatang, locale)}</span>
+{/snippet}
+
+{#snippet marginCell(p: Product)}
+	<span class="whitespace-nowrap {marginText(p) ? '' : 'text-muted-foreground'}">{marginText(p) ?? '—'}</span>
+{/snippet}
+
+{#snippet vendorCell(p: Product)}
+	<span class="block max-w-[10rem] truncate text-muted-foreground">{p.vendor ?? '—'}</span>
 {/snippet}
 
 {#snippet typeCell(p: Product)}
@@ -352,10 +374,52 @@
 	title={m.shop_admin_products()}
 	width="wide"
 	primaryAction={{ label: m.shop_admin_new_product(), icon: Plus, href: resolve('/(admin)/admin/shop/products/new') }}
-	secondaryActions={data.tonbabImport
-		? [{ label: m.psync_import_button(), icon: Download, href: resolve('/(admin)/admin/shop/products/import') }]
-		: []}
+	secondaryActions={[
+		{ label: m.shop_prod_import_csv(), icon: FileUp, href: resolve('/(admin)/admin/shop/products/import-csv') },
+		{ label: m.shop_admin_export_csv(), icon: Download, href: exportHref },
+		...(data.tonbabImport
+			? [{ label: m.psync_import_button(), icon: Download, href: resolve('/(admin)/admin/shop/products/import') }]
+			: [])
+	]}
 >
+	<section aria-labelledby="product-metrics-title" class="mb-[var(--admin-space-section)]">
+		<h2 id="product-metrics-title" class="sr-only">{m.shop_metrics_title()}</h2>
+		<!-- Phones: one row to swipe, so the list stays near the top. -->
+		<div
+			class="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:scroll-px-0 sm:px-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:pb-0"
+		>
+			<StatCard
+				class="min-w-[9.5rem] flex-1 snap-start lg:min-w-0"
+				label={m.shop_metrics_active()}
+				value={formatNumber(data.metrics.active, locale)}
+				href="?status=active"
+			/>
+			<StatCard
+				class="min-w-[9.5rem] flex-1 snap-start lg:min-w-0"
+				label={m.shop_prod_stock_out()}
+				value={formatNumber(data.metrics.outOfStock, locale)}
+				tone={data.metrics.outOfStock > 0 ? 'bad' : 'neutral'}
+				href={data.metrics.outOfStock > 0 ? '?status=active&stock=out' : undefined}
+			/>
+			<StatCard
+				class="min-w-[9.5rem] flex-1 snap-start lg:min-w-0"
+				label={m.shop_metrics_low_stock()}
+				hint={m.shop_metrics_low_stock_hint({ count: String(data.lowStockThreshold) })}
+				value={formatNumber(data.metrics.lowStock, locale)}
+				tone={data.metrics.lowStock > 0 ? 'warn' : 'neutral'}
+				href={data.metrics.lowStock > 0 ? '?status=active&stock=low' : undefined}
+			/>
+			<StatCard
+				class="min-w-[9.5rem] flex-1 snap-start lg:min-w-0"
+				label={m.shop_metrics_inventory_value()}
+				value={formatMoney(data.metrics.inventoryValueSatang, locale)}
+				hint={data.metrics.missingCost > 0
+					? m.shop_metrics_missing_cost({ count: String(data.metrics.missingCost) })
+					: m.shop_metrics_at_cost()}
+			/>
+		</div>
+	</section>
+
 	<IndexTable
 		caption={m.shop_admin_products()}
 		{columns}

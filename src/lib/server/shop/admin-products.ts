@@ -69,6 +69,16 @@ export type ProductListRow = {
   lowVariants: number;
   /** Something can be sold: an untracked variant, or a tracked one with stock. */
   inStock: boolean;
+  /** On hand × cost over tracked variants that have a cost (#365). */
+  inventoryValueSatang: number;
+  /** A tracked variant with stock on hand has no cost, so the value is short. */
+  costMissing: boolean;
+  /**
+   * Margin range over variants with a cost, in basis points
+   * ((price − cost) / price × 10 000). Null when no variant has a cost.
+   */
+  marginMinBp: number | null;
+  marginMaxBp: number | null;
   hasThai: boolean;
   collectionIds: string[];
   /** Search haystack: titles in every locale, slug, vendor, SKUs. */
@@ -160,6 +170,7 @@ export async function loadProductIndex(
         id: shopInventoryItems.id,
         variantId: shopInventoryItems.variantId,
         tracked: shopInventoryItems.tracked,
+        costSatang: shopInventoryItems.costSatang,
       })
       .from(shopInventoryItems)
       .all(),
@@ -206,7 +217,12 @@ type SummaryInput = {
     mediaId: string | null;
     position: number;
   }>;
-  items: Array<{ id: string; variantId: string; tracked: boolean }>;
+  items: Array<{
+    id: string;
+    variantId: string;
+    tracked: boolean;
+    costSatang?: number | null;
+  }>;
   levels: Array<{ itemId: string; onHand: number; reserved: number }>;
   links: Array<{ collectionId: string; productId: string }>;
 };
@@ -243,8 +259,17 @@ export function summariseProducts(
     let available = 0;
     let lowVariants = 0;
     let inStock = false;
+    let inventoryValueSatang = 0;
+    let costMissing = false;
+    const margins: number[] = [];
     for (const v of variants) {
       const item = itemByVariant.get(v.id);
+      const cost = item?.costSatang ?? null;
+      if (cost !== null && v.priceSatang > 0) {
+        margins.push(
+          Math.round(((v.priceSatang - cost) * 10_000) / v.priceSatang),
+        );
+      }
       // Bundles have no stock row of their own, and an untracked item
       // never runs out: both read as sellable, like listProducts().
       if (p.isBundle || !item || !item.tracked) {
@@ -255,6 +280,12 @@ export function summariseProducts(
       const level = levelByItem.get(item.id);
       const avail = level ? level.onHand - level.reserved : 0;
       available += Math.max(0, avail);
+      // Value counts what is on the shelf, reserved units included.
+      const onHand = Math.max(0, level?.onHand ?? 0);
+      if (onHand > 0) {
+        if (cost === null) costMissing = true;
+        else inventoryValueSatang += onHand * cost;
+      }
       if (avail > 0) inStock = true;
       if (avail > 0 && avail <= LOW_STOCK_THRESHOLD) lowVariants += 1;
     }
@@ -279,6 +310,10 @@ export function summariseProducts(
       available,
       lowVariants,
       inStock,
+      inventoryValueSatang,
+      costMissing,
+      marginMinBp: margins.length ? Math.min(...margins) : null,
+      marginMaxBp: margins.length ? Math.max(...margins) : null,
       hasThai: Boolean(th?.title.trim()),
       collectionIds: (linksBy.get(p.id) ?? []).map((l) => l.collectionId),
       search: [
@@ -319,6 +354,40 @@ export function filterProductRows(
     (r) =>
       (!query.status || r.status === query.status) && matchesFilters(r, query),
   );
+}
+
+export type ProductMetrics = {
+  /** Products on sale. */
+  active: number;
+  /** Active products nothing of which can be sold. */
+  outOfStock: number;
+  /** Active products with a variant at 1..LOW_STOCK_THRESHOLD. */
+  lowStock: number;
+  /** On hand × cost across every product: drafts and archived hold stock too. */
+  inventoryValueSatang: number;
+  /** Products with stock but no cost on some variant: value is short. */
+  missingCost: number;
+};
+
+/** The strip above the products table (#365). Pure, over all rows. */
+export function productMetrics(rows: ProductListRow[]): ProductMetrics {
+  const out: ProductMetrics = {
+    active: 0,
+    outOfStock: 0,
+    lowStock: 0,
+    inventoryValueSatang: 0,
+    missingCost: 0,
+  };
+  for (const r of rows) {
+    if (r.status === "active") {
+      out.active += 1;
+      if (!r.inStock) out.outOfStock += 1;
+      if (r.lowVariants > 0) out.lowStock += 1;
+    }
+    out.inventoryValueSatang += r.inventoryValueSatang;
+    if (r.costMissing) out.missingCost += 1;
+  }
+  return out;
 }
 
 /** Tab counts. Built-in tabs are bare (no other filter), like Orders. */

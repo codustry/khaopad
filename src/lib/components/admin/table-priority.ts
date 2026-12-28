@@ -11,11 +11,15 @@
  *   2  from a 42rem (672px) wide table
  *   3  from 56rem (896px)
  *   4  from 64rem (1024px)
+ *   5  from 80rem (1280px): extras a merchant can live without, such as
+ *      a vendor already shown under the title (#365). A 1440 screen's
+ *      page column is 1136px, so these need a wider screen or a
+ *      collapsed sidebar.
  *
  * On phones IndexTable shows a stacked list instead, driven by each
  * column's `mobile` setting; priority only affects the table.
  */
-export type ColumnPriority = 1 | 2 | 3 | 4;
+export type ColumnPriority = 1 | 2 | 3 | 4 | 5;
 
 /** Minimum table width (px) at which a column of this priority shows. */
 export const PRIORITY_MIN_WIDTH: Record<ColumnPriority, number> = {
@@ -23,6 +27,7 @@ export const PRIORITY_MIN_WIDTH: Record<ColumnPriority, number> = {
   2: 672,
   3: 896,
   4: 1024,
+  5: 1280,
 };
 
 /**
@@ -37,6 +42,8 @@ export function priorityClass(priority: ColumnPriority | undefined): string {
       return "hidden @4xl/table:table-cell";
     case 4:
       return "hidden @5xl/table:table-cell";
+    case 5:
+      return "hidden @7xl/table:table-cell";
     default:
       return "";
   }

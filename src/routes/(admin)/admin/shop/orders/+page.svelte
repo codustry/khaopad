@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { Button } from '$lib/components/admin/kit';
+	import { Button, StatCard } from '$lib/components/admin/kit';
 	import { page } from '$app/state';
 	import { normaliseViewQuery } from '$lib/view-query';
 	import { ShoppingCart, Download } from '@lucide/svelte';
@@ -17,7 +17,10 @@
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { getLocale } from '$lib/paraglide/runtime';
-	import { formatAdminDate, formatMoney } from '$lib/i18n/format';
+	import { formatAdminDate, formatMoney, formatNumber } from '$lib/i18n/format';
+	import { toCsv } from '$lib/shop/csv';
+	import { ORDER_CSV_HEADER, orderCsvRecord } from '$lib/shop/order-csv';
+	import { ORDER_COLUMN_PRIORITY as P } from './list-columns';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -81,29 +84,41 @@
 	/** Client-side CSV of the selected rows. Writes nothing on the server. */
 	function exportSelected() {
 		const rows = data.orders.filter((o) => selected.includes(o.id));
-		const esc = (v: string | number | null) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-		const header = ['order', 'date', 'customer', 'email', 'total_thb', 'payment', 'fulfillment', 'items'];
-		const lines = rows.map((o) =>
-			[
-				o.orderNumber,
-				o.createdAt,
-				o.customerName,
-				o.email,
-				(o.totalSatang / 100).toFixed(2),
-				o.financialStatus,
-				o.fulfillmentStatus,
-				o.itemCount
-			]
-				.map(esc)
-				.join(',')
-		);
-		const blob = new Blob([[header.join(','), ...lines].join('\n')], { type: 'text/csv' });
+		// Same columns as the full export (/admin/shop/orders/export.csv).
+		const blob = new Blob([toCsv(ORDER_CSV_HEADER, rows.map(orderCsvRecord))], {
+			type: 'text/csv;charset=utf-8'
+		});
 		const a = document.createElement('a');
 		a.href = URL.createObjectURL(blob);
 		a.download = `orders-${new Date().toISOString().slice(0, 10)}.csv`;
 		a.click();
 		URL.revokeObjectURL(a.href);
 	}
+
+	// ── Metric strip (#365) ─────────────────────────────────────────
+	const periods = $derived([
+		{ value: 'today', label: m.shop_admin_date_today() },
+		{ value: '7d', label: m.shop_admin_date_7d() },
+		{ value: '30d', label: m.shop_admin_date_30d() }
+	]);
+	/** The current address with another period; the table's filters stay. */
+	function periodHref(value: string): string {
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- a throwaway copy, never stored
+		const params = new URLSearchParams(page.url.searchParams);
+		params.set('period', value);
+		return `?${params.toString()}`;
+	}
+	const num = (n: number) => formatNumber(n, locale);
+
+	/** Full-list CSV: the table's current filters and search, every page. */
+	const exportHref = $derived.by(() => {
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- a throwaway copy, never stored
+		const params = new URLSearchParams(page.url.searchParams);
+		params.delete('page');
+		params.delete('period');
+		const q = params.toString();
+		return `${resolve('/(admin)/admin/shop/orders/export.csv')}${q ? `?${q}` : ''}`;
+	});
 
 	/**
 	 * Row links carry the list's query as `from`, so the order page's
@@ -121,14 +136,14 @@
 				: c;
 
 	const columns: Column<Order>[] = [
-		{ key: 'order', header: m.shop_admin_col_order(), sortable: true, cell: orderCell },
-		{ key: 'placed', header: m.shop_admin_col_placed(), sortable: true, cell: placedCell, priority: 2 },
-		{ key: 'customer', header: m.shop_admin_col_customer(), cell: customerCell, priority: 3, mobile: 'hidden' },
-		{ key: 'total', header: m.shop_admin_col_total(), align: 'right', numeric: true, sortable: true, cell: totalCell, mobile: 'end' },
-		{ key: 'payment', header: m.shop_admin_col_payment(), cell: paymentCell },
-		{ key: 'fulfillment', header: m.shop_admin_col_fulfillment(), cell: fulfillmentCell },
-		{ key: 'items', header: m.shop_admin_col_items(), cell: itemsCell, priority: 3, mobile: 'hidden' },
-		{ key: 'channel', header: m.shop_admin_col_channel(), cell: channelCell, priority: 4, mobile: 'hidden' }
+		{ key: 'order', priority: P.order, header: m.shop_admin_col_order(), sortable: true, cell: orderCell },
+		{ key: 'placed', priority: P.placed, header: m.shop_admin_col_placed(), sortable: true, cell: placedCell },
+		{ key: 'customer', priority: P.customer, header: m.shop_admin_col_customer(), cell: customerCell, mobile: 'hidden' },
+		{ key: 'total', priority: P.total, header: m.shop_admin_col_total(), align: 'right', numeric: true, sortable: true, cell: totalCell, mobile: 'end' },
+		{ key: 'payment', priority: P.payment, header: m.shop_admin_col_payment(), cell: paymentCell },
+		{ key: 'fulfillment', priority: P.fulfillment, header: m.shop_admin_col_fulfillment(), cell: fulfillmentCell },
+		{ key: 'items', priority: P.items, header: m.shop_admin_col_items(), cell: itemsCell, mobile: 'hidden' },
+		{ key: 'channel', priority: P.channel, header: m.shop_admin_col_channel(), cell: channelCell, mobile: 'hidden' }
 	];
 </script>
 
@@ -219,7 +234,45 @@
 	<title>{m.shop_admin_orders()} — {adminBrand()}</title>
 </svelte:head>
 
-<Page title={m.shop_admin_orders()} width="wide">
+<Page
+	title={m.shop_admin_orders()}
+	width="wide"
+	secondaryActions={[{ label: m.shop_admin_export_csv(), icon: Download, href: exportHref }]}
+>
+	<section aria-labelledby="order-metrics-title" class="mb-[var(--admin-space-section)]">
+		<div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+			<h2 id="order-metrics-title" class="type-label ink-subdued">{m.shop_metrics_title()}</h2>
+			<nav aria-label={m.shop_metrics_period()} class="inline-flex rounded-md border border-border p-0.5">
+				{#each periods as p (p.value)}
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- relative query-only href on the current route -->
+					<a href={periodHref(p.value)}
+						data-sveltekit-noscroll
+						data-sveltekit-replacestate
+						aria-current={data.metrics.period === p.value ? 'true' : undefined}
+						class="type-caption rounded px-2.5 py-1 font-medium text-muted-foreground hover:text-foreground aria-[current]:bg-muted aria-[current]:text-foreground"
+					>
+						{p.label}
+					</a>
+				{/each}
+			</nav>
+		</div>
+		<!-- Phones: one row to swipe, so the list stays near the top. -->
+		<div
+			class="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:scroll-px-0 sm:px-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:pb-0"
+		>
+			<StatCard class="min-w-[9.5rem] flex-1 snap-start lg:min-w-0" label={m.shop_metrics_orders()} value={num(data.metrics.orders)} />
+			<StatCard class="min-w-[9.5rem] flex-1 snap-start lg:min-w-0" label={m.shop_metrics_items()} value={num(data.metrics.items)} />
+			<StatCard class="min-w-[9.5rem] flex-1 snap-start lg:min-w-0" label={m.shop_metrics_fulfilled()} value={num(data.metrics.fulfilled)} />
+			<StatCard
+				class="min-w-[9.5rem] flex-1 snap-start lg:min-w-0"
+				label={m.shop_metrics_unpaid()}
+				value={num(data.metrics.unpaid)}
+				tone={data.metrics.unpaid > 0 ? 'warn' : 'neutral'}
+				href={data.metrics.unpaid > 0 ? `?view=unpaid&date=${data.metrics.period}` : undefined}
+			/>
+		</div>
+	</section>
+
 	<IndexTable
 		caption={m.shop_admin_orders_caption()}
 		{columns}

@@ -23,12 +23,19 @@ describe("table column priority", () => {
     expect(isColumnShown(3, 976)).toBe(true);
     expect(isColumnShown(4, 976)).toBe(false);
     expect(isColumnShown(4, 1136)).toBe(true);
+    expect(isColumnShown(5, 1136)).toBe(false);
+    expect(isColumnShown(5, 1392)).toBe(true);
   });
 
   it("matches each class's container breakpoint to its width", () => {
-    // Tailwind 4 container sizes: @2xl 42rem, @4xl 56rem, @5xl 64rem.
-    const rem: Record<string, number> = { "2xl": 42, "4xl": 56, "5xl": 64 };
-    for (const p of [2, 3, 4] as ColumnPriority[]) {
+    // Tailwind 4 container sizes: @2xl 42rem, @4xl 56rem, @5xl 64rem, @7xl 80rem.
+    const rem: Record<string, number> = {
+      "2xl": 42,
+      "4xl": 56,
+      "5xl": 64,
+      "7xl": 80,
+    };
+    for (const p of [2, 3, 4, 5] as ColumnPriority[]) {
       const cls = priorityClass(p);
       expect(cls.startsWith("hidden ")).toBe(true);
       const size = /@(\w+)\/table:table-cell/.exec(cls)?.[1];
