@@ -1206,6 +1206,8 @@
   "cms_dashboard_coverage_behind": "{count} untranslated",
   "cms_dashboard_start_title": "Publish your first article",
   "cms_dashboard_start_body": "Your site has no published content yet. Once you publish, this dashboard fills with what needs your attention and how your pages are doing.",
+  "cms_dashboard_start_store_title": "Add your first product",
+  "cms_dashboard_start_store_body": "Your store has no products or orders yet. Once you add a product, this page shows today's sales, recent orders and low stock.",
   "cms_dashboard_spark_label": "Daily views over the last 14 days",
   "status_scheduled": "Scheduled",
   "status_active": "Active",

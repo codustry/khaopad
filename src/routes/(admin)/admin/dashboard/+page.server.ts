@@ -12,12 +12,14 @@ import {
 import { AnalyticsService } from "$lib/server/analytics";
 import { isPluginEnabled } from "$lib/plugins/optional";
 import { getEnabledPlugins } from "$lib/server/plugins/enabled";
+import { isFreshSite, siteTypeFromPlugins } from "$lib/plugins/site-type";
 import { shopOrders } from "$plugins/shop/schema-cart";
 import { collectedOrderTotals } from "$plugins/shop/finance-report";
 import {
   shopInventoryItems,
   shopInventoryLevels,
   shopProductLocalizations,
+  shopProducts,
   shopProductVariants,
 } from "$plugins/shop/schema";
 import type { PageServerLoad } from "./$types";
@@ -158,6 +160,32 @@ async function loadShopSection(
     recentOrders,
     lowStock,
   };
+}
+
+/**
+ * How many products and orders the shop holds, any status (#364). Used
+ * only to decide whether the site is brand new, so it runs for every
+ * role, not just admins. `null` when the shop tables can't be read.
+ */
+async function countShop(
+  d1: D1Database,
+): Promise<{ products: number; orders: number } | null> {
+  const db = drizzle(d1);
+  try {
+    const [p, o] = await Promise.all([
+      db
+        .select({ n: sql<number>`count(*)` })
+        .from(shopProducts)
+        .get(),
+      db
+        .select({ n: sql<number>`count(*)` })
+        .from(shopOrders)
+        .get(),
+    ]);
+    return { products: p?.n ?? 0, orders: o?.n ?? 0 };
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -351,9 +379,24 @@ export const load: PageServerLoad = async ({ locals, platform }) => {
   // shop, so the gate never fired and every site got a permanent
   // "THB 0.00" revenue panel. It now reads the operator's opt-in set
   // from site settings, the same one that gates the nav and routes.
-  const shopEnabled = isPluginEnabled(
-    "shop",
-    await getEnabledPlugins(locals.content),
+  const enabledPlugins = await getEnabledPlugins(locals.content);
+  const shopEnabled = isPluginEnabled("shop", enabledPlugins);
+  const siteType = siteTypeFromPlugins(shopEnabled ? ["shop"] : []);
+  const [shopCounts, publishedPages] = await Promise.all([
+    shopEnabled ? countShop(platform.env.DB) : Promise.resolve(null),
+    locals.content
+      .listPages({ status: "published" })
+      .then((rows) => rows.length)
+      .catch(() => 0),
+  ]);
+  const fresh = isFreshSite(
+    {
+      articles: allTotal,
+      pages: publishedPages,
+      products: shopCounts?.products ?? null,
+      orders: shopCounts?.orders ?? null,
+    },
+    siteType,
   );
   const shop =
     shopEnabled && hasRole(locals.user, "admin")
@@ -366,6 +409,8 @@ export const load: PageServerLoad = async ({ locals, platform }) => {
 
   return {
     shop,
+    siteType,
+    fresh,
     stats: {
       total: allTotal,
       published: publishedTotal,
