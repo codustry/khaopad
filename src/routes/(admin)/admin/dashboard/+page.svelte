@@ -54,8 +54,14 @@
 	const coverage = $derived(data.coverage);
 	const activity = $derived(data.activity);
 
-	/** A site with nothing published yet gets a single instruction, not 8 empty panels. */
-	const isFreshInstall = $derived(stats.total === 0);
+	/**
+	 * A brand-new site gets a single instruction, not 8 empty panels. The
+	 * loader decides (#364): no articles and no published pages, and for a
+	 * store no products and no orders, so a shop without a blog still sees
+	 * its sales.
+	 */
+	const isFreshInstall = $derived(data.fresh);
+	const isStore = $derived(data.siteType === 'store');
 
 	// ── Reach ────────────────────────────────────────────────
 	const views = $derived(data.viewsCompared);
@@ -154,7 +160,7 @@
 		? { label: m.shop_dashboard_view_orders(), href: resolve('/(admin)/admin/shop/orders') }
 		: { label: m.cms_quick_new_article(), href: resolve('/(admin)/admin/articles/new') }}
 	secondaryActions={data.shop
-		? [{ label: m.cms_quick_new_article(), href: resolve('/(admin)/admin/articles/new') }]
+		? [{ label: m.shop_admin_new_product(), href: resolve('/(admin)/admin/shop/products/new') }]
 		: []}
 >
 	{#if isFreshInstall}
@@ -165,13 +171,24 @@
 		-->
 		<!-- 5.2: the type the owner just picked at setup, and where to change it. -->
 		{@render siteType('mb-8')}
-		<EmptyState title={m.cms_dashboard_start_title()} description={m.cms_dashboard_start_body()}>
-			{#snippet action()}
-				<Button href={resolve('/(admin)/admin/articles/new')}>
-					{m.cms_quick_new_article()}
-				</Button>
-			{/snippet}
-		</EmptyState>
+		<!-- #364: the call to action follows the site type. -->
+		{#if isStore}
+			<EmptyState title={m.cms_dashboard_start_store_title()} description={m.cms_dashboard_start_store_body()}>
+				{#snippet action()}
+					<Button href={resolve('/(admin)/admin/shop/products/new')}>
+						{m.shop_admin_new_product()}
+					</Button>
+				{/snippet}
+			</EmptyState>
+		{:else}
+			<EmptyState title={m.cms_dashboard_start_title()} description={m.cms_dashboard_start_body()}>
+				{#snippet action()}
+					<Button href={resolve('/(admin)/admin/articles/new')}>
+						{m.cms_quick_new_article()}
+					</Button>
+				{/snippet}
+			</EmptyState>
+		{/if}
 	{:else}
 		<Stack gap="section" class="gap-8">
 			<!-- Shop (#160 C9): plugin-gated, admin+ — data.shop is null otherwise.

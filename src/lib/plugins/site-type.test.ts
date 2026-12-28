@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  isFreshSite,
   isSiteType,
   parseSiteType,
   pluginsForSiteType,
@@ -53,5 +54,40 @@ describe("site type", () => {
       expect(pluginsForSiteType({ shop: true }, "store")).toEqual(["shop"]);
       expect(pluginsForSiteType(["gone", "shop"], "store")).toBeNull();
     });
+  });
+});
+
+describe("isFreshSite (#364)", () => {
+  const empty = { articles: 0, pages: 0, products: 0, orders: 0 };
+
+  it("treats a website with no articles and no published pages as fresh", () => {
+    expect(
+      isFreshSite({ ...empty, products: null, orders: null }, "website"),
+    ).toBe(true);
+  });
+
+  it("is not fresh once anything is written", () => {
+    expect(isFreshSite({ ...empty, articles: 1 }, "website")).toBe(false);
+    expect(isFreshSite({ ...empty, pages: 1 }, "website")).toBe(false);
+    expect(isFreshSite({ ...empty, articles: 1 }, "store")).toBe(false);
+  });
+
+  it("is not fresh for a store with orders or products but no articles", () => {
+    expect(isFreshSite({ ...empty, orders: 15 }, "store")).toBe(false);
+    expect(isFreshSite({ ...empty, products: 22 }, "store")).toBe(false);
+  });
+
+  it("is fresh for an empty store", () => {
+    expect(isFreshSite(empty, "store")).toBe(true);
+  });
+
+  it("does not hide a store behind the start screen when its counts are unknown", () => {
+    expect(
+      isFreshSite({ ...empty, products: null, orders: null }, "store"),
+    ).toBe(false);
+  });
+
+  it("ignores shop counts on a website", () => {
+    expect(isFreshSite({ ...empty, orders: 3 }, "website")).toBe(true);
   });
 });

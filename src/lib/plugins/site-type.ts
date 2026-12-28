@@ -65,3 +65,36 @@ export function pluginsForSiteType(
   }
   return hasShop ? enabled.filter((s) => s !== STORE_PLUGIN_SLUG) : null;
 }
+
+/** What the dashboard counts to decide whether a site is brand new. */
+export interface SiteContentCounts {
+  /** All articles, any status. */
+  articles: number;
+  /** Published pages. Seeded legal templates start as drafts, so they don't count. */
+  pages: number;
+  /** Shop products, any status. `null` when the shop is off or the count failed. */
+  products: number | null;
+  /** Shop orders, any status. `null` when the shop is off or the count failed. */
+  orders: number | null;
+}
+
+/**
+ * Whether the dashboard should show the single "get started" step
+ * instead of its panels (#364).
+ *
+ * Before 5.2 this looked at articles only, so a store with orders but
+ * no blog stayed "fresh" forever and its sales were never shown. A site
+ * is fresh only when it has no articles and no published pages and,
+ * for a store, no products and no orders. When a store's counts are
+ * unknown (the query failed), it is NOT fresh: showing the panels with
+ * gaps is better than hiding real sales behind a start screen.
+ */
+export function isFreshSite(
+  counts: SiteContentCounts,
+  type: SiteType,
+): boolean {
+  if (counts.articles > 0 || counts.pages > 0) return false;
+  if (type !== "store") return true;
+  if (counts.products === null || counts.orders === null) return false;
+  return counts.products === 0 && counts.orders === 0;
+}
