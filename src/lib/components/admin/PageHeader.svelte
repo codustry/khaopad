@@ -117,7 +117,11 @@
 					{/if}
 				</div>
 				{#if description}
-					<p class="type-body ink-subdued mt-1">{description}</p>
+					<!-- From sm, under the title. On a phone it moves below the
+					     title-and-actions row (see the end of this header), so a Thai
+					     description is not squeezed into the ~150px left beside the
+					     primary button. display:none, so it is read once. -->
+					<p class="type-body ink-subdued mt-1 hidden sm:block">{description}</p>
 				{/if}
 			</div>
 		</div>
@@ -130,4 +134,7 @@
 			</div>
 		{/if}
 	</div>
+	{#if description}
+		<p class="type-body ink-subdued mt-2 sm:hidden">{description}</p>
+	{/if}
 </header>
