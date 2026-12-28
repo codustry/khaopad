@@ -76,7 +76,7 @@ describe("listSections", () => {
     expect(editor.map((s) => s.id)).toEqual(["shop"]);
     expect(editor[0].tabs.map((t) => t.href)).toEqual(["/admin/shop/products"]);
     expect(listSections(groups, null, labels)).toEqual([
-      { id: "shop", label: expect.any(Function), tabs: [] },
+      { id: "shop", label: expect.any(Function), tabs: [], phoneOnly: true },
     ]);
   });
 

@@ -60,6 +60,12 @@ export type NavItem = {
    * covers it (Tags → "Categories & tags").
    */
   inSidebar?: false;
+  /**
+   * The sidebar entry this screen sits under (5.2 tree, sidebar-tree.ts),
+   * for screens the built-in layouts do not place, e.g. a plugin's
+   * Reviews under Products. Ignored when that entry is not shown.
+   */
+  parent?: Pathname;
 };
 
 export type NavGroup = {
@@ -382,7 +388,7 @@ export function isSettingsHubGroup(groupId: string): boolean {
 
 /** Settings hub section for an item of the settings-hub group. */
 export type SettingsHubSection =
-  "people" | "content_model" | "integrations" | "security" | "more";
+  "store" | "people" | "content_model" | "integrations" | "security" | "more";
 
 /**
  * Is `item` the current page? Exact match or an alias wins; otherwise
@@ -756,6 +762,7 @@ export const navGroups = new Proxy([] as NavGroup[], {
  * each href in this file. Hoisted, so callable from anywhere.
  */
 export function settingsHubSection(href: string): SettingsHubSection {
+  if (href.startsWith("/admin/shop/")) return "store";
   if (href === "/admin/users") return "people";
   if (href === "/admin/content" || href === "/admin/specs") {
     return "content_model";

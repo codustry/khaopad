@@ -26,6 +26,7 @@
 		$props();
 
 	const SECTIONS: ReadonlyArray<{ key: SettingsHubSection; title: () => string }> = [
+		{ key: 'store', title: m.nav_shop },
 		{ key: 'people', title: m.admin_settings_hub_people },
 		{ key: 'content_model', title: m.admin_settings_hub_content_model },
 		{ key: 'integrations', title: m.admin_settings_hub_integrations },
@@ -34,6 +35,7 @@
 	];
 
 	const DESCRIPTIONS: Record<string, () => string> = {
+		'/admin/shop/payments': m.admin_settings_desc_payments,
 		'/admin/users': m.admin_settings_desc_users,
 		'/admin/content': m.admin_settings_desc_content,
 		'/admin/specs': m.admin_settings_desc_specs,

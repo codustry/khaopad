@@ -43,7 +43,7 @@
 		bind:this={bar}
 		aria-label={match.section.label()}
 		data-section-tabs={match.section.id}
-		class="section-tabs -mx-[var(--admin-page-gutter)] mb-[var(--admin-space-section)] flex gap-1 overflow-x-auto border-b border-border px-[var(--admin-page-gutter)] md:mx-0 md:flex-wrap md:gap-x-1 md:gap-y-0 md:px-0 print:hidden"
+		class="section-tabs -mx-[var(--admin-page-gutter)] mb-[var(--admin-space-section)] flex gap-1 overflow-x-auto border-b border-border px-[var(--admin-page-gutter)] md:mx-0 md:flex-wrap md:gap-x-1 md:gap-y-0 md:px-0 print:hidden {match.section.phoneOnly ? 'lg:hidden' : ''}"
 	>
 		{#each match.section.tabs as tab (tab.href)}
 			{@const current = tab === match.current}

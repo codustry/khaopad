@@ -1383,6 +1383,7 @@
   "admin_section_tab_general": "General",
   "admin_settings_desc_general": "Site name, languages, appearance and more",
   "admin_settings_desc_users": "Invite staff and choose their roles",
+  "admin_settings_desc_payments": "PromptPay, card payments and transfer slips",
   "admin_settings_desc_content": "Custom content types and their fields",
   "admin_settings_desc_specs": "Product attributes and spec families",
   "admin_settings_desc_webhooks": "Tell other systems when something changes",

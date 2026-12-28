@@ -40,6 +40,7 @@ import {
 import { defineKhaopadPlugin } from "$lib/plugins/types";
 import {
   registerNavGroup,
+  registerNavItem,
   shopGroupOrder,
 } from "$lib/components/admin/sidebar-nav";
 import * as m from "$lib/paraglide/messages";
@@ -110,13 +111,6 @@ registerNavGroup({
       roles: ["super_admin", "admin"],
     },
     {
-      // PR 4: direct PromptPay (merchant ID, account name, hold).
-      href: "/admin/shop/payments",
-      label: m.shop_admin_payments,
-      icon: Wallet,
-      roles: ["super_admin", "admin"],
-    },
-    {
       // PR 5: transfer slips waiting for staff review.
       href: "/admin/shop/payments/slips",
       label: m.shop_slips_nav,
@@ -142,6 +136,18 @@ registerNavGroup({
       plugin: "shop",
     },
   ],
+});
+
+// Payments is set up once and rarely touched, so it lives in the
+// Settings hub (Shopify keeps it under Settings too), not in the daily
+// sidebar. `plugin` hides it while the shop is off.
+registerNavItem("admin", {
+  // PR 4: direct PromptPay (merchant ID, account name, hold).
+  href: "/admin/shop/payments",
+  label: m.shop_admin_payments,
+  icon: Wallet,
+  roles: ["super_admin", "admin"],
+  plugin: "shop",
 });
 
 export default defineKhaopadPlugin({

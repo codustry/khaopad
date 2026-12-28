@@ -36,6 +36,8 @@ registerNavItem("shop", {
   icon: Star,
   // Editors moderate reviews, same trust level as comment moderation.
   roles: ["super_admin", "admin", "editor"],
+  // Sidebar: a sub-item of Products (reviews are of products).
+  parent: "/admin/shop/products",
 });
 
 export default defineKhaopadPlugin({

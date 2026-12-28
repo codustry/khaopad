@@ -1383,6 +1383,7 @@
   "admin_section_tab_general": "ทั่วไป",
   "admin_settings_desc_general": "ชื่อเว็บไซต์ ภาษา หน้าตา และอื่น ๆ",
   "admin_settings_desc_users": "เชิญทีมงานและกำหนดบทบาท",
+  "admin_settings_desc_payments": "พร้อมเพย์ บัตร และสลิปโอนเงิน",
   "admin_settings_desc_content": "ประเภทเนื้อหาที่กำหนดเองและฟิลด์",
   "admin_settings_desc_specs": "คุณลักษณะสินค้าและกลุ่มสเปก",
   "admin_settings_desc_webhooks": "แจ้งระบบอื่นเมื่อมีการเปลี่ยนแปลง",
