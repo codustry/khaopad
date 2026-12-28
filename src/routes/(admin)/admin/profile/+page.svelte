@@ -4,9 +4,16 @@
 	import { localeEndonym } from '$lib/i18n/admin-locale';
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from '$lib/components/admin/admin-title';
-	import { Card, CardContent, CardHeader, CardTitle, Input, Label } from '$lib/components/ui';
 	import { Page } from '$lib/components/admin';
-	import { Select, Button } from '$lib/components/admin/kit';
+	import {
+		Banner,
+		Button,
+		Card,
+		FormField,
+		SaveBar,
+		Select,
+		TextInput
+	} from '$lib/components/admin/kit';
 	import type { PageData } from './$types';
 
 	type ActionResult = {
@@ -20,9 +27,17 @@
 	// Seeded once: `data` only changes after our own save invalidates it,
 	// and re-seeding mid-edit would clobber in-progress typing.
 	// svelte-ignore state_referenced_locally
-	let name = $state(data.profile.name);
+	let saved = $state({
+		name: data.profile.name,
+		image: data.profile.image ?? '',
+		adminLocale: data.profile.adminLocale ?? ''
+	});
 	// svelte-ignore state_referenced_locally
-	let image = $state(data.profile.image ?? '');
+	let name = $state(saved.name);
+	// svelte-ignore state_referenced_locally
+	let image = $state(saved.image);
+	// svelte-ignore state_referenced_locally
+	let adminLocale = $state(saved.adminLocale);
 
 	let currentPassword = $state('');
 	let newPassword = $state('');
@@ -30,13 +45,25 @@
 	let savingProfile = $state(false);
 	let savingPassword = $state(false);
 
+	// Details and language are one form with one SaveBar (ADMIN-KIT).
+	// Changing the language redirects to a full page load, so the page
+	// renders in the new language.
+	const profileDirty = $derived(
+		name !== saved.name || image !== saved.image || adminLocale !== saved.adminLocale
+	);
+	function discardProfile() {
+		name = saved.name;
+		image = saved.image;
+		adminLocale = saved.adminLocale;
+	}
+
 	// Convenience only — the action re-checks this. A client-side guard
 	// cannot be a security control, it just saves a round trip.
 	const mismatch = $derived(
 		confirmPassword.length > 0 && newPassword !== confirmPassword
 	);
-	// Set by the updateLanguage action's redirect (a full page load, so
-	// the page renders in the newly chosen language).
+	// Set by the language redirect (a full page load, so the page renders
+	// in the newly chosen language).
 	const languageSaved = $derived(page.url.searchParams.get('saved') === 'language');
 
 	const canSubmitPassword = $derived(
@@ -53,168 +80,135 @@
 	title={m.cms_profile()}
 	description={m.cms_profile_help()}
 >
-
-	{#if form?.error}
-		<div
-			class="mb-6 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm text-destructive"
-			role="alert"
-		>
-			{form.error}
-		</div>
-	{/if}
-	{#if languageSaved && !form}
-		<div
-			class="type-body mb-6 rounded-md border border-primary/30 bg-primary/5 px-3 py-2.5 text-foreground"
-			role="status"
-		>
-			{m.cms_profile_language_saved()}
-		</div>
-	{/if}
-	{#if form?.ok}
-		<div
-			class="mb-6 rounded-md border border-primary/30 bg-primary/5 px-3 py-2.5 text-sm text-foreground"
-			role="status"
-		>
-			{form.changed === 'password' ? m.cms_password_changed() : m.cms_profile_saved()}
-		</div>
-	{/if}
-
 	<div class="space-y-[var(--admin-space-section)]">
-		<!-- Details -->
-		<Card>
-			<CardHeader>
-				<CardTitle>{m.cms_profile_details()}</CardTitle>
-			</CardHeader>
-			<CardContent>
-				<form
-					method="POST"
-					action="?/updateProfile"
-					class="space-y-6"
-					use:enhance={() => {
-						savingProfile = true;
-						return async ({ update }) => {
-							await update();
-							savingProfile = false;
-						};
-					}}
-				>
-					<div class="space-y-1.5">
-						<Label for="name">{m.cms_profile_name()}</Label>
-						<Input id="name" name="name" bind:value={name} required maxlength={120} />
-					</div>
+		{#if form?.error}
+			<Banner tone="critical">{form.error}</Banner>
+		{/if}
+		{#if languageSaved && !form}
+			<Banner tone="success">{m.cms_profile_language_saved()}</Banner>
+		{/if}
+		{#if form?.ok}
+			<Banner tone="success">
+				{form.changed === 'password' ? m.cms_password_changed() : m.cms_profile_saved()}
+			</Banner>
+		{/if}
 
-					<div class="space-y-1.5">
-						<Label for="image">{m.cms_profile_image()}</Label>
-						<Input
-							id="image"
+		<form
+			method="POST"
+			action="?/updateProfile"
+			class="space-y-[var(--admin-space-section)]"
+			use:enhance={() => {
+				savingProfile = true;
+				return async ({ update, result }) => {
+					if (result.type === 'redirect') {
+						// Language changed: a full load re-renders every message.
+						window.location.assign(result.location);
+						return;
+					}
+					await update({ reset: false });
+					savingProfile = false;
+					if (result.type === 'success' && (result.data as ActionResult)?.ok) {
+						saved = { name, image, adminLocale };
+					}
+				};
+			}}
+		>
+			<Card title={m.cms_profile_details()}>
+				<FormField label={m.cms_profile_name()} id="name" required>
+					{#snippet control(a)}
+						<TextInput id={a.id} name="name" bind:value={name} required maxlength={120} />
+					{/snippet}
+				</FormField>
+
+				<FormField label={m.cms_profile_image()} id="image" help={m.cms_profile_image_help()}>
+					{#snippet control(a)}
+						<TextInput
+							id={a.id}
+							aria-describedby={a.describedBy}
 							name="image"
 							bind:value={image}
 							placeholder={m.admin_ph_avatar_url()}
 						/>
-						<p class="text-xs text-muted-foreground">{m.cms_profile_image_help()}</p>
-					</div>
+					{/snippet}
+				</FormField>
 
-					<!--
-						Email is read-only by design: changing it under Better Auth
-						requires the `changeEmail` verification flow, and this
-						deployment treats transactional email as optional.
-					-->
-					<div class="space-y-1.5">
-						<Label for="email">{m.cms_profile_email()}</Label>
-						<Input id="email" value={data.profile.email} readonly disabled />
-						<p class="text-xs text-muted-foreground">{m.cms_profile_email_help()}</p>
-					</div>
+				<!--
+					Email is read-only by design: changing it under Better Auth
+					requires the `changeEmail` verification flow, and this
+					deployment treats transactional email as optional.
+				-->
+				<FormField label={m.cms_profile_email()} id="email" help={m.cms_profile_email_help()}>
+					{#snippet control(a)}
+						<TextInput id="email" value={data.profile.email} readonly disabled aria-describedby={a.describedBy} />
+					{/snippet}
+				</FormField>
 
-					<div class="space-y-1.5">
-						<Label for="role">{m.cms_profile_role()}</Label>
-						<Input
-							id="role"
-							value={data.profile.role.replace('_', ' ')}
-							readonly
-							disabled
-							class="capitalize"
-						/>
-					</div>
+				<FormField label={m.cms_profile_role()} id="role">
+					{#snippet control(a)}
+						<TextInput id={a.id} value={data.profile.role.replace('_', ' ')} readonly disabled class="capitalize" />
+					{/snippet}
+				</FormField>
+			</Card>
 
-					<Button type="submit" disabled={savingProfile}>
-						{m.cms_save()}
-					</Button>
-				</form>
-			</CardContent>
-		</Card>
-
-		<!--
-			Admin language. A plain form POST (no use:enhance): the action
-			redirects, and the full page load renders in the new language.
-			Paraglide messages are not re-evaluated by a soft update.
-		-->
-		<Card>
-			<CardHeader>
-				<CardTitle>{m.cms_profile_language()}</CardTitle>
-			</CardHeader>
-			<CardContent>
-				<form method="POST" action="?/updateLanguage" class="space-y-6">
-					<div class="space-y-1.5">
-						<Label for="adminLocale" class="sr-only">{m.cms_profile_language()}</Label>
-						<Select
-							id="adminLocale"
-							name="adminLocale"
-							value={data.profile.adminLocale ?? ''}
-						>
+			<Card title={m.cms_profile_language()}>
+				<FormField
+					label={m.cms_profile_language()}
+					labelHidden
+					id="adminLocale"
+					help={m.cms_profile_language_help()}
+				>
+					{#snippet control(a)}
+						<Select id={a.id} aria-describedby={a.describedBy} name="adminLocale" bind:value={adminLocale}>
 							<option value="">{m.cms_profile_language_auto()}</option>
 							{#each data.adminLocales as locale (locale)}
 								<option value={locale} lang={locale}>{localeEndonym(locale)}</option>
 							{/each}
 						</Select>
-						<p class="type-help ink-subdued">{m.cms_profile_language_help()}</p>
-					</div>
+					{/snippet}
+				</FormField>
+			</Card>
 
-					<Button type="submit">{m.cms_save()}</Button>
-				</form>
-			</CardContent>
-		</Card>
+			<SaveBar dirty={profileDirty} saving={savingProfile} onDiscard={discardProfile} saveLabel={m.cms_save()} />
+		</form>
 
-		<!-- Password -->
-		<Card>
-			<CardHeader>
-				<CardTitle>{m.cms_password()}</CardTitle>
-			</CardHeader>
-			<CardContent>
-				<form
-					method="POST"
-					action="?/changePassword"
-					class="space-y-6"
-					use:enhance={() => {
-						savingPassword = true;
-						return async ({ update, result }) => {
-							await update({ reset: false });
-							savingPassword = false;
-							if (result.type === 'success') {
-								currentPassword = '';
-								newPassword = '';
-								confirmPassword = '';
-							}
-						};
-					}}
-				>
-					<p class="text-sm text-muted-foreground">{m.cms_password_help()}</p>
-
-					<div class="space-y-1.5">
-						<Label for="currentPassword">{m.cms_password_current()}</Label>
-						<Input
-							id="currentPassword"
+		<!-- Password: a separate action by nature (it needs the current
+		     password), so it keeps its own form and button. -->
+		<Card title={m.cms_password()} description={m.cms_password_help()}>
+			<form
+				method="POST"
+				action="?/changePassword"
+				class="space-y-[var(--admin-space-stack)]"
+				use:enhance={() => {
+					savingPassword = true;
+					return async ({ update, result }) => {
+						await update({ reset: false });
+						savingPassword = false;
+						if (result.type === 'success') {
+							currentPassword = '';
+							newPassword = '';
+							confirmPassword = '';
+						}
+					};
+				}}
+			>
+				<FormField label={m.cms_password_current()} id="currentPassword">
+					{#snippet control(a)}
+						<TextInput
+							id={a.id}
 							name="currentPassword"
 							type="password"
 							autocomplete="current-password"
 							bind:value={currentPassword}
 							required
 						/>
-					</div>
+					{/snippet}
+				</FormField>
 
-					<div class="space-y-1.5">
-						<Label for="newPassword">{m.cms_password_new()}</Label>
-						<Input
-							id="newPassword"
+				<FormField label={m.cms_password_new()} id="newPassword" help={m.cms_password_new_help()}>
+					{#snippet control(a)}
+						<TextInput
+							id={a.id}
+							aria-describedby={a.describedBy}
 							name="newPassword"
 							type="password"
 							autocomplete="new-password"
@@ -222,29 +216,32 @@
 							bind:value={newPassword}
 							required
 						/>
-						<p class="text-xs text-muted-foreground">{m.cms_password_new_help()}</p>
-					</div>
+					{/snippet}
+				</FormField>
 
-					<div class="space-y-1.5">
-						<Label for="confirmPassword">{m.cms_password_confirm()}</Label>
-						<Input
-							id="confirmPassword"
+				<FormField
+					label={m.cms_password_confirm()}
+					id="confirmPassword"
+					error={mismatch ? m.cms_password_mismatch() : null}
+				>
+					{#snippet control(a)}
+						<TextInput
+							id={a.id}
+							aria-describedby={a.describedBy}
+							aria-invalid={a.invalid}
 							name="confirmPassword"
 							type="password"
 							autocomplete="new-password"
 							bind:value={confirmPassword}
 							required
 						/>
-						{#if mismatch}
-							<p class="text-xs text-destructive">{m.cms_password_mismatch()}</p>
-						{/if}
-					</div>
+					{/snippet}
+				</FormField>
 
-					<Button type="submit" disabled={savingPassword || !canSubmitPassword}>
-						{m.cms_password_change_action()}
-					</Button>
-				</form>
-			</CardContent>
+				<Button type="submit" variant="outline" disabled={savingPassword || !canSubmitPassword}>
+					{m.cms_password_change_action()}
+				</Button>
+			</form>
 		</Card>
 	</div>
 </Page>

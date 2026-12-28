@@ -448,7 +448,7 @@
 				<!-- #174 Step 5 — theme tokens. Same idiom as the primary color
 				     above: picker + hex input for colors, plain inputs for the
 				     radius and font. -->
-				<div class="grid gap-4 sm:grid-cols-3">
+				<div class="grid gap-4">
 					<div class="space-y-1.5">
 						<Label for="theme_background_color">{m.cms_settings_theme_background()}</Label>
 						<div class="flex items-center gap-2">
@@ -467,8 +467,12 @@
 								bind:value={themeBackgroundColor}
 								placeholder="#ffffff"
 								class="font-mono"
+								aria-describedby="theme_background_color-help"
 							/>
 						</div>
+						<p id="theme_background_color-help" class="type-help text-muted-foreground">
+							{m.cms_settings_theme_background_help()}
+						</p>
 					</div>
 					<div class="space-y-1.5">
 						<Label for="theme_foreground_color">{m.cms_settings_theme_foreground()}</Label>
@@ -488,8 +492,12 @@
 								bind:value={themeForegroundColor}
 								placeholder="#252525"
 								class="font-mono"
+								aria-describedby="theme_foreground_color-help"
 							/>
 						</div>
+						<p id="theme_foreground_color-help" class="type-help text-muted-foreground">
+							{m.cms_settings_theme_foreground_help()}
+						</p>
 					</div>
 					<div class="space-y-1.5">
 						<Label for="theme_accent_color">{m.cms_settings_theme_accent()}</Label>
@@ -509,15 +517,14 @@
 								bind:value={themeAccentColor}
 								placeholder="#f7f7f7"
 								class="font-mono"
+								aria-describedby="theme_accent_color-help"
 							/>
 						</div>
+						<p id="theme_accent_color-help" class="type-help text-muted-foreground">
+							{m.cms_settings_theme_accent_help()}
+						</p>
 					</div>
 				</div>
-				<p class="type-help text-muted-foreground">
-					{m.cms_settings_theme_background_help()}
-					{m.cms_settings_theme_foreground_help()}
-					{m.cms_settings_theme_accent_help()}
-				</p>
 				<div class="grid gap-4 sm:grid-cols-2">
 					<div class="space-y-1.5">
 						<Label for="theme_radius">{m.cms_settings_theme_radius()}</Label>

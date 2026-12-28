@@ -67,7 +67,7 @@
 		{#if data.connected}
 			<Card title={m.admin_apps_inbox_title()} description={m.admin_apps_inbox_help()}>
 				{#if data.inbox.length === 0}
-					<p class="flex items-center gap-2 text-sm text-muted-foreground">
+					<p class="type-body ink-subdued flex items-center gap-2">
 						<CircleCheck class="size-4" aria-hidden="true" />{m.admin_apps_inbox_empty()}
 					</p>
 				{:else}
@@ -111,7 +111,9 @@
 
 			<Card title={m.admin_apps_jobs_title()} flush>
 				{#if data.jobs.length === 0}
-					<p class="px-4 pb-4 text-sm text-muted-foreground">{m.admin_apps_jobs_empty()}</p>
+					<div class="px-4 pb-4">
+						<EmptyState size="sm" title={m.admin_apps_jobs_empty()} description={m.admin_apps_jobs_empty_hint()} />
+					</div>
 				{:else}
 					<div class="overflow-x-auto">
 						<table class="w-full text-sm">
@@ -151,7 +153,11 @@
 			{/snippet}
 			{#if data.log.length === 0}
 				<div class="px-4 pb-4">
-					<EmptyState size="sm" title={m.admin_apps_log_empty()} />
+					{#if data.errorsOnly}
+						<EmptyState size="sm" title={m.admin_apps_log_errors_empty()} />
+					{:else}
+						<EmptyState size="sm" title={m.admin_apps_log_empty()} description={m.admin_apps_log_empty_hint()} />
+					{/if}
 				</div>
 			{:else}
 				<div class="overflow-x-auto">

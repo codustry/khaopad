@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { Button } from '$lib/components/admin/kit';
+	import { Button, buttonVariants } from '$lib/components/admin/kit';
+	import { FileUp } from '@lucide/svelte';
 	import { enhance } from '$app/forms';
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from '$lib/components/admin/admin-title';
@@ -53,6 +54,9 @@
 	let fromValue = $state('');
 	let toValue = $state('');
 	let statusValue = $state('301');
+	// The native file input reads "Choose File / No file chosen" in the
+	// browser's language, not the admin's; a styled label says it instead.
+	let csvName = $state('');
 	$effect(() => {
 		if (data.prefillFrom) {
 			addOpen = true;
@@ -284,12 +288,41 @@
 					method="POST"
 					action="?/import"
 					enctype="multipart/form-data"
-					use:enhance
+					use:enhance={() =>
+						async ({ update }) => {
+							await update();
+							csvName = '';
+						}}
 					class="flex flex-col gap-3 sm:flex-row sm:items-end"
 				>
 					<div class="min-w-0 flex-1 space-y-2">
-						<Label for="redirect-csv">{m.seo_redirects_import_file()}</Label>
-						<Input id="redirect-csv" name="file" type="file" accept=".csv,text/csv" required />
+						<span id="redirect-csv-label" class="type-label block">{m.seo_redirects_import_file()}</span>
+						<div class="flex min-w-0 items-center gap-3">
+							<label
+								for="redirect-csv"
+								class={[
+									buttonVariants({ variant: 'outline' }),
+									'shrink-0 cursor-pointer has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50'
+								]}
+							>
+								<FileUp aria-hidden="true" />
+								{m.seo_redirects_choose_file()}
+								<input
+									id="redirect-csv"
+									name="file"
+									type="file"
+									accept=".csv,text/csv"
+									required
+									aria-labelledby="redirect-csv-label"
+									aria-describedby="redirect-csv-name"
+									class="sr-only"
+									onchange={(e) => (csvName = e.currentTarget.files?.[0]?.name ?? '')}
+								/>
+							</label>
+							<span id="redirect-csv-name" class="type-body ink-subdued min-w-0 truncate" title={csvName || undefined}>
+								{csvName || m.seo_redirects_no_file()}
+							</span>
+						</div>
 					</div>
 					<Button type="submit" variant="outline">{m.seo_redirects_import_submit()}</Button>
 				</form>

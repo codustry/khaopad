@@ -35,7 +35,8 @@
 		{#if data.cards.length === 0}
 			<EmptyState icon={Plug} title={m.admin_apps_not_connected_help()} />
 		{:else}
-			<ul class="grid gap-4 md:grid-cols-2">
+			<!-- One app fills the column; two or more sit side by side. -->
+			<ul class={['grid gap-4', data.cards.length > 1 && 'md:grid-cols-2']}>
 				{#each data.cards as card (card.kind)}
 					{@const st = statusOf(CONNECTOR_STATUS, card.status)}
 					<li>
@@ -45,19 +46,19 @@
 						>
 							<div class="flex items-start justify-between gap-3">
 								<div class="min-w-0">
-									<h2 class="text-base font-semibold text-foreground">{card.name}</h2>
-									<p class="mt-1 text-sm text-muted-foreground">{card.description}</p>
+									<h2 class="type-heading text-foreground">{card.name}</h2>
+									<p class="type-body ink-subdued mt-1">{card.description}</p>
 								</div>
 								<StatusBadge status={card.status} label={st.label()} tone={st.tone} />
 							</div>
 							<ul class="mt-3 flex flex-wrap gap-1.5" aria-label={m.admin_apps_capabilities()}>
 								{#each card.capabilities as cap (cap)}
-									<li class="rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+									<li class="type-caption rounded-md bg-muted px-2 py-0.5 text-muted-foreground">
 										{CAPABILITY_LABEL[cap]?.() ?? cap}
 									</li>
 								{/each}
 							</ul>
-							<dl class="mt-4 grid grid-cols-1 gap-1 text-xs text-muted-foreground sm:grid-cols-2">
+							<dl class="type-help ink-subdued mt-4 grid grid-cols-1 gap-1 sm:grid-cols-2">
 								<div>
 									<dt class="inline">{m.admin_apps_last_activity()}:</dt>
 									<dd class="inline text-foreground">
@@ -73,7 +74,7 @@
 									</dd>
 								</div>
 							</dl>
-							<span class="mt-3 inline-flex items-center gap-1 text-sm font-medium text-foreground">
+							<span class="type-body mt-3 inline-flex items-center gap-1 font-medium text-foreground">
 								{m.admin_apps_open()}
 								<ChevronRight class="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
 							</span>

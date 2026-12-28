@@ -171,9 +171,18 @@
 			{:else}
 				{#each fields as field, i (i)}
 					<Section>
+						<!-- Header row: the field's name and type on the start side, its
+						     move / delete controls on the end side of the same row. -->
 						<div class="flex items-center justify-between gap-2">
-							<span class="type-subheading">{fieldTypeLabel(field.kind)}</span>
-							<div class="flex items-center gap-1">
+							<span class="min-w-0">
+								<span class="type-subheading block truncate">
+									{(field.label ?? '').trim() || (field.kind ? fieldTypeLabel(field.kind) : fieldName(field, i))}
+								</span>
+								{#if field.kind && (field.label ?? '').trim()}
+									<span class="type-help ink-subdued block">{fieldTypeLabel(field.kind)}</span>
+								{/if}
+							</span>
+							<div class="flex shrink-0 items-center gap-1">
 								<Button
 									type="button"
 									variant="ghost"

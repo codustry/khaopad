@@ -235,9 +235,6 @@ describe("admin surface tokens", () => {
  * ever shrinks: each per-screen PR moves its screens onto `domain=`.
  */
 const RAW_STATUS_ALLOWED = new Set([
-  "/admin/comments/+page.svelte",
-  "/admin/content/[collection]/[id]/+page.svelte",
-  "/admin/content/[collection]/+page.svelte",
   "/admin/settings/connections/+page.svelte",
   "/admin/settings/secrets/+page.svelte",
   "/admin/webhooks/+page.svelte",
@@ -264,9 +261,7 @@ describe("status labels", () => {
  * Route files still calling window.confirm(). Only ever shrinks; the
  * per-screen PRs move each onto confirmAction() / ConfirmDialog.
  */
-const CONFIRM_ALLOWED = new Set([
-  "/admin/articles/[id]/history/[versionId]/+page.svelte",
-]);
+const CONFIRM_ALLOWED = new Set<string>();
 
 describe("confirmations", () => {
   it("routes use confirmAction()/ConfirmDialog, not window.confirm()", () => {

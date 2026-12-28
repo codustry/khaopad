@@ -160,7 +160,7 @@
 {:else}
 	<div class="{inset ? 'mb-3' : 'mb-4'} flex flex-wrap items-center gap-3">
 		{#if showSearch}
-		<div class="relative min-w-48 flex-1 basis-full sm:basis-auto">
+		<div class="relative min-w-40 flex-1 basis-0 sm:min-w-48 sm:basis-auto">
 			<Search
 				class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
 				aria-hidden="true"

@@ -10,7 +10,8 @@
 	import * as m from '$lib/paraglide/messages';
 	import Button from './kit/Button.svelte';
 	import MediaPicker from '$lib/components/editor/MediaPicker.svelte';
-	import { ImageIcon } from '@lucide/svelte';
+	import { ChevronRight, ImageIcon } from '@lucide/svelte';
+	import TextInput from './kit/TextInput.svelte';
 	import type { MediaRecord } from '$lib/server/media/types';
 
 	let {
@@ -63,7 +64,7 @@
 			</div>
 		{/if}
 		<div class="min-w-0 flex-1 space-y-2">
-			<p class="truncate text-sm">
+			<p class="type-body truncate">
 				{#if value}
 					{filename ?? (broken ? m.admin_media_field_unavailable() : m.admin_media_field_selected())}
 				{:else}
@@ -83,23 +84,31 @@
 		</div>
 	</div>
 	{#if help}
-		<p class="text-[13px] leading-[18px] text-muted-foreground">{help}</p>
+		<p class="type-help ink-subdued">{help}</p>
 	{/if}
-	<details class="text-[13px]">
-		<summary class="flex min-h-11 cursor-pointer items-center text-muted-foreground hover:text-foreground md:min-h-0">
+	<!-- Advanced: the raw id, for people who copy ids around. A real
+	     disclosure (chevron, full-width 44px row on touch) rather than a
+	     stray grey line under the picker. -->
+	<details class="group rounded-[var(--admin-radius-control)] border border-border">
+		<summary
+			class="type-help ink-subdued flex min-h-11 cursor-pointer list-none items-center gap-1.5 px-3 hover:text-foreground md:pointer-fine:min-h-8 [&::-webkit-details-marker]:hidden"
+		>
+			<ChevronRight class="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" aria-hidden="true" />
 			{m.admin_media_field_id()}
 		</summary>
-		<input
-			{name}
-			bind:value
-			oninput={() => {
-				filename = null;
-				broken = false;
-			}}
-			placeholder={m.admin_reg_media_id()}
-			aria-label={`${label}: ${m.admin_media_field_id()}`}
-			class="mt-2 w-full rounded-md border border-input bg-card px-3 py-2 font-mono text-base shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
-		/>
+		<div class="border-t border-border p-3">
+			<TextInput
+				{name}
+				bind:value
+				oninput={() => {
+					filename = null;
+					broken = false;
+				}}
+				placeholder={m.admin_reg_media_id()}
+				aria-label={`${label}: ${m.admin_media_field_id()}`}
+				class="font-mono"
+			/>
+		</div>
 	</details>
 </div>
 

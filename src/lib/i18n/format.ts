@@ -204,6 +204,29 @@ export function formatDate(
   }).format(d);
 }
 
+/**
+ * A calendar day key ("2026-12-02", as reports group by) as a short
+ * label: "2 Dec" / "2 ธ.ค.", with the year only when it is not the year
+ * of `now` ("2 Dec 2025"). The key is a day, not an instant, so it is
+ * read and printed in UTC and never shifts across a time zone.
+ */
+export function formatDay(
+  day: string | null | undefined,
+  locale: FormatLocale,
+  now: Date = new Date(),
+): string {
+  if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return day || "—";
+  const d = new Date(`${day}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return day;
+  const sameYear = d.getUTCFullYear() === Number(yearOf(now, ADMIN_TIME_ZONE));
+  return dateFormat(locale, {
+    timeZone: "UTC",
+    day: "numeric",
+    month: "short",
+    ...(sameYear ? {} : { year: "numeric" }),
+  }).format(d);
+}
+
 function formatTime(d: Date, locale: FormatLocale, timeZone: string): string {
   return dateFormat(locale, {
     timeZone,

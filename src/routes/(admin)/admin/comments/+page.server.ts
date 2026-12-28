@@ -62,7 +62,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 
   // Counts for the status tabs so the editor sees the workload at
   // a glance. Pending count also feeds the sidebar badge.
-  const pendingCount = await locals.content.countPendingComments();
+  const counts = await locals.content.countCommentsByStatus();
+  const pendingCount = counts.pending;
 
   return {
     items,
@@ -72,6 +73,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     hasPrev: page > 1,
     hasNext,
     pendingCount,
+    counts,
   };
 };
 

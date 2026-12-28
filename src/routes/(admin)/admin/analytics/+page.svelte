@@ -16,6 +16,7 @@
 	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui';
 	import { Page, DataTable, type Column } from '$lib/components/admin';
+	import LoadState from '$lib/components/admin/LoadState.svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -117,11 +118,11 @@
 >
 
 	{#if !hasData}
-		<Card>
-			<CardContent class="py-10 text-center text-sm text-muted-foreground">
-				{m.cms_analytics_empty()}
-			</CardContent>
-		</Card>
+		<LoadState
+			count={0}
+			emptyTitle={m.cms_analytics_empty_title()}
+			emptyDescription={m.cms_analytics_empty()}
+		/>
 	{:else}
 		<div class="space-y-6">
 			<!-- Time series -->

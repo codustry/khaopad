@@ -247,7 +247,7 @@
 						<th
 							scope="col"
 							class={cn(
-								'type-help type-medium px-4 py-2 text-muted-foreground',
+								'type-help type-medium whitespace-nowrap px-4 py-2 text-muted-foreground',
 								alignClass(col),
 								priorityClass(col.priority),
 								col.class
