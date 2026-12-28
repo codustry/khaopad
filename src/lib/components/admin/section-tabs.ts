@@ -24,6 +24,12 @@ export type Section = {
   /** Names the tab row for screen readers (the area). */
   label: () => string;
   tabs: SectionTab[];
+  /**
+   * Show the row on phones only. The Shop row repeats the sidebar's
+   * sub-items (Orders › Slip review, Products › Collections, …), so from
+   * lg, where the sidebar is on screen, it would say everything twice.
+   */
+  phoneOnly?: boolean;
 };
 
 type Role = NonNullable<NavItem["roles"]>[number];
@@ -68,6 +74,7 @@ export function listSections(
     sections.push({
       id: "shop",
       label: shop.title,
+      phoneOnly: true,
       tabs: shop.items
         .filter((it) => visible(it, role))
         .map((it) => ({ href: it.href, label: it.label })),

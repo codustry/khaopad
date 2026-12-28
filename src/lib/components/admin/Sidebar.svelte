@@ -13,8 +13,13 @@
 	 *   - the clicked item shows a spinner until the next page arrives;
 	 *   - the account at the bottom, with a menu that names who and where.
 	 *
-	 * Kept from Khao Pad: groups follow the operator's tasks (Home,
-	 * Content, Shop, Site, Plugins; sidebar-nav.ts), plugin groups appear
+	 * The list is a short tree (sidebar-tree.ts): a few main entries with
+	 * an icon, and the screens under one of them as sub-items without an
+	 * icon, shown only under the section you are in (Shopify's pattern).
+	 * An online store and a website get different entries. Content on a
+	 * store is a folder that opens and closes and is remembered.
+	 *
+	 * Kept from Khao Pad: plugin entries appear
 	 * only when the plugin is on, items are filtered by role, the
 	 * Administration group lives behind the pinned Settings entry, count
 	 * badges use the attention tone (a dot in the rail), and headings are
@@ -28,6 +33,7 @@
 	import { resolve } from '$app/paths';
 	import { navigating, page } from '$app/state';
 	import { slide } from 'svelte/transition';
+	import { untrack } from 'svelte';
 	import {
 		ChevronRight,
 		ChevronsUpDown,
@@ -47,14 +53,15 @@
 	import {
 		isNavItemActive,
 		isPendingNav,
-		isPinnedNavHref,
 		isSettingsHubGroup,
 		listNavGroups,
 		parseGroupState,
 		quickCreateItems,
 		type NavItem
 	} from './sidebar-nav';
+	import { buildSidebarTree, locateInTree, type SidebarNode } from './sidebar-tree';
 	import { isPluginEnabled } from '$lib/plugins/optional';
+	import { siteTypeFromPlugins } from '$lib/plugins/site-type';
 
 	type User = { name: string; role: string };
 
@@ -102,17 +109,18 @@
 		return !item.roles || (item.roles as readonly string[]).includes(user.role);
 	}
 
-	const visibleGroups = $derived(
+	const tree = $derived(
+		buildSidebarTree(groups, siteTypeFromPlugins(enabledPlugins), user.role)
+	);
+	/** The entry (and sub-item) holding the current page. */
+	const here = $derived(locateInTree(tree, currentPath, allItems));
+
+	/** Settings stays lit on every screen the hub opens (Users, Payments, …). */
+	const settingsActive = $derived(
 		groups
-			.map((g) => ({
-				id: g.id,
-				title: g.title,
-				items: g.items.filter(
-					(it) => canSee(it) && it.inSidebar !== false && !isPinnedNavHref(it.href)
-				)
-			}))
-			.filter((g) => !isSettingsHubGroup(g.id))
-			.filter((g) => g.items.length > 0)
+			.filter((g) => isSettingsHubGroup(g.id))
+			.flatMap((g) => g.items)
+			.some((it) => it.href !== '/admin/profile' && isActive(it))
 	);
 
 	const settingsItem = $derived(
@@ -127,9 +135,11 @@
 			: []
 	);
 
-	// ─── Folding groups ────────────────────────────────────────────────
-	// Saved per browser; a group with no saved value is open. The first
-	// group (Home) has no heading and never folds.
+	// ─── Opening entries ───────────────────────────────────────────────
+	// A page entry shows its sub-items while you are in that section (and
+	// always in the phone drawer, where nothing else shows them). A folder
+	// (Content on a store) opens and closes on tap, is remembered per
+	// browser, starts closed, and opens by itself when it holds the page.
 	const GROUPS_KEY = 'khaopad:cms:sidebar:groups';
 	let groupOpen = $state<Record<string, boolean>>({});
 
@@ -137,20 +147,23 @@
 		try {
 			groupOpen = parseGroupState(localStorage.getItem(GROUPS_KEY));
 		} catch {
-			// Storage blocked: every group open.
+			// Storage blocked: folders closed.
 		}
 	});
 
-	// The group holding the current page opens, so a deep link never
-	// lands inside a folded group.
+	// Arriving on a page inside a closed folder opens it, so a deep link
+	// never lands on a hidden entry. Runs on navigation only, so closing
+	// the folder while inside it sticks.
 	$effect(() => {
-		for (const g of visibleGroups) {
-			if (groupOpen[g.id] === false && g.items.some(isActive)) groupOpen[g.id] = true;
-		}
+		const id = here && !here.node.link ? here.node.id : null;
+		if (!id) return;
+		untrack(() => {
+			if (groupOpen[id] === false) groupOpen[id] = true;
+		});
 	});
 
-	function toggleGroup(id: string) {
-		groupOpen[id] = groupOpen[id] === false;
+	function toggleFolder(id: string) {
+		groupOpen[id] = !isOpen(tree.find((n) => n.id === id)!);
 		try {
 			localStorage.setItem(GROUPS_KEY, JSON.stringify(groupOpen));
 		} catch {
@@ -158,8 +171,19 @@
 		}
 	}
 
-	const isOpen = (id: string, index: number) =>
-		collapsed || index === 0 || groupOpen[id] !== false;
+	function isOpen(node: SidebarNode): boolean {
+		if (collapsed || node.children.length === 0) return false;
+		const holdsPage = here?.node.id === node.id;
+		if (!node.link) return groupOpen[node.id] ?? holdsPage;
+		return holdsPage || variant === 'drawer';
+	}
+
+	/** Badge on an entry: its own count, plus its sub-items' while they are hidden. */
+	function nodeCount(node: SidebarNode, open: boolean): number {
+		const own = node.link ? (counts[node.href] ?? 0) : 0;
+		if (open) return own;
+		return own + node.children.reduce((sum, c) => sum + (counts[c.href] ?? 0), 0);
+	}
 
 	// Folding animates, unless the reader asked for less motion.
 	let reducedMotion = $state(false);
@@ -199,10 +223,26 @@
 	const rowActive = 'bg-sidebar-accent text-sidebar-accent-foreground';
 </script>
 
-{#snippet itemBody(item: NavItem, active: boolean)}
-	{@const Icon = item.icon}
-	{@const count = counts[item.href] ?? 0}
-	{#if !active && isPendingNav(navigating.to?.url, item.href)}
+{#snippet countBadge(count: number)}
+	{#if count > 0}
+		{#if collapsed}
+			<span
+				class="absolute right-2 top-1.5 h-2 w-2 rounded-full bg-[color:var(--admin-attention)]"
+				aria-hidden="true"
+			></span>
+		{:else}
+			<span
+				class="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-[color:var(--admin-attention-subdued)] px-1.5 text-xs font-medium tabular-nums text-[color:var(--admin-attention-text)]"
+				aria-hidden="true">{count > 99 ? '99+' : count}</span
+			>
+		{/if}
+		<span class="sr-only">{m.admin_nav_badge({ count: String(count) })}</span>
+	{/if}
+{/snippet}
+
+{#snippet entryIcon(node: SidebarNode, active: boolean)}
+	{@const Icon = node.icon}
+	{#if node.link && !active && isPendingNav(navigating.to?.url, node.href)}
 		<!-- Clicked; the next page is still loading. -->
 		<LoaderCircle
 			class="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none"
@@ -211,32 +251,93 @@
 	{:else}
 		<Icon class="h-4 w-4 shrink-0" aria-hidden="true" />
 	{/if}
+{/snippet}
+
+<!-- A main entry. In the icon rail: the icon, its name as a tooltip. -->
+{#snippet entry(node: SidebarNode, open: boolean)}
+	{@const active = here?.node.id === node.id && !here.child}
+	{@const inside = here?.node.id === node.id && !!here.child}
+	{@const count = nodeCount(node, open)}
+	{@const cls = cn(
+		row,
+		active ? rowActive : rowIdle,
+		inside && 'font-semibold text-sidebar-foreground'
+	)}
 	{#if collapsed}
-		<span class="sr-only">{item.label()}</span>
-		{#if count > 0}
-			<span
-				class="absolute right-2 top-1.5 h-2 w-2 rounded-full bg-[color:var(--admin-attention)]"
-				aria-hidden="true"
-			></span>
-			<span class="sr-only">{m.admin_nav_badge({ count: String(count) })}</span>
-		{/if}
+		<Tooltip.Root>
+			<Tooltip.Trigger>
+				{#snippet child({ props })}
+					<a
+						{...props}
+						href={resolve(node.href)}
+						class={cn(row, active || inside ? rowActive : rowIdle)}
+						aria-current={active ? 'page' : undefined}
+					>
+						{@render entryIcon(node, active)}
+						<span class="sr-only">{node.label()}</span>
+						{@render countBadge(count)}
+					</a>
+				{/snippet}
+			</Tooltip.Trigger>
+			<Tooltip.Content side="right">{node.label()}</Tooltip.Content>
+		</Tooltip.Root>
+	{:else if node.link}
+		<a href={resolve(node.href)} class={cls} aria-current={active ? 'page' : undefined}>
+			{@render entryIcon(node, active)}
+			<span class="min-w-0 flex-1 truncate">{node.label()}</span>
+			{@render countBadge(count)}
+		</a>
 	{:else}
-		<span class="min-w-0 flex-1 truncate">{item.label()}</span>
-		{#if count > 0}
-			<span
-				class="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-[color:var(--admin-attention-subdued)] px-1.5 text-xs font-medium tabular-nums text-[color:var(--admin-attention-text)]"
-			>
-				<span aria-hidden="true">{count > 99 ? '99+' : count}</span>
-				<span class="sr-only">{m.admin_nav_badge({ count: String(count) })}</span>
-			</span>
-		{/if}
+		<button
+			type="button"
+			onclick={() => toggleFolder(node.id)}
+			aria-expanded={open}
+			aria-controls={`nav-sub-${node.id}`}
+			class={cn(cls, 'w-full text-left')}
+		>
+			{@render entryIcon(node, false)}
+			<span class="min-w-0 flex-1 truncate">{node.label()}</span>
+			{@render countBadge(count)}
+			<ChevronRight
+				class={cn(
+					'h-3.5 w-3.5 shrink-0 text-sidebar-foreground/50 transition-transform duration-150 motion-reduce:transition-none',
+					open && 'rotate-90'
+				)}
+				aria-hidden="true"
+			/>
+		</button>
 	{/if}
 {/snippet}
 
-{#snippet navLink(item: NavItem)}
+<!-- A sub-item: no icon; the text lines up with its entry's name. -->
+{#snippet subLink(item: NavItem)}
 	{@const active = isActive(item)}
+	{@const count = counts[item.href] ?? 0}
+	<a
+		href={resolve(item.href)}
+		class={cn(
+			'relative flex items-center gap-2 rounded-md pl-9 pr-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+			variant === 'drawer' ? 'min-h-11' : 'min-h-8',
+			active ? cn(rowActive, 'font-medium') : rowIdle
+		)}
+		aria-current={active ? 'page' : undefined}
+	>
+		<span class="min-w-0 flex-1 truncate">{item.label()}</span>
+		{#if !active && isPendingNav(navigating.to?.url, item.href)}
+			<LoaderCircle
+				class="h-3.5 w-3.5 shrink-0 animate-spin motion-reduce:animate-none"
+				aria-hidden="true"
+			/>
+		{/if}
+		{@render countBadge(count)}
+	</a>
+{/snippet}
+
+<!-- The pinned Settings entry: lit on Settings and every hub screen. -->
+{#snippet navLink(item: NavItem)}
+	{@const active = settingsActive}
+	{@const Icon = item.icon}
 	{#if collapsed}
-		<!-- The rail shows icons only: the name is sr-only text and a tooltip. -->
 		<Tooltip.Root>
 			<Tooltip.Trigger>
 				{#snippet child({ props })}
@@ -246,7 +347,8 @@
 						class={cn(row, active ? rowActive : rowIdle)}
 						aria-current={active ? 'page' : undefined}
 					>
-						{@render itemBody(item, active)}
+						<Icon class="h-4 w-4 shrink-0" aria-hidden="true" />
+						<span class="sr-only">{item.label()}</span>
 					</a>
 				{/snippet}
 			</Tooltip.Trigger>
@@ -258,7 +360,8 @@
 			class={cn(row, active ? rowActive : rowIdle)}
 			aria-current={active ? 'page' : undefined}
 		>
-			{@render itemBody(item, active)}
+			<Icon class="h-4 w-4 shrink-0" aria-hidden="true" />
+			<span class="min-w-0 flex-1 truncate">{item.label()}</span>
 		</a>
 	{/if}
 {/snippet}
@@ -335,46 +438,25 @@
 					</ul>
 				</div>
 			{/if}
-			{#each visibleGroups as group, i (group.id)}
-				{@const open = isOpen(group.id, i)}
-				<div class="mb-4 last:mb-0">
-					{#if collapsed}
-						{#if i > 0}<div class="mx-1 mb-2 h-px bg-sidebar-border"></div>{/if}
-					{:else if i > 0}
-						<!-- The first group (Home) needs no heading. -->
-						<button
-							type="button"
-							onclick={() => toggleGroup(group.id)}
-							aria-expanded={open}
-							aria-controls={`nav-group-${group.id}`}
-							class={cn(
-								'mb-1 flex w-full items-center gap-1 rounded-md px-2 text-left text-xs font-medium text-sidebar-foreground/60 transition-colors hover:bg-sidebar-accent/40 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
-								variant === 'drawer' ? 'min-h-11' : 'min-h-7'
-							)}
-						>
-							<span class="min-w-0 flex-1 truncate">{group.title()}</span>
-							<ChevronRight
-								class={cn(
-									'h-3.5 w-3.5 shrink-0 text-sidebar-foreground/50 transition-transform duration-150 motion-reduce:transition-none',
-									open && 'rotate-90'
-								)}
-								aria-hidden="true"
-							/>
-						</button>
-					{/if}
-					{#if open}
-						<ul
-							id={`nav-group-${group.id}`}
-							class="space-y-0.5"
-							transition:slide={{ duration: reducedMotion ? 0 : 150 }}
-						>
-							{#each group.items as item (item.href)}
-								<li>{@render navLink(item)}</li>
-							{/each}
-						</ul>
-					{/if}
-				</div>
-			{/each}
+			<ul class="space-y-0.5">
+				{#each tree as node (node.id)}
+					{@const open = isOpen(node)}
+					<li>
+						{@render entry(node, open)}
+						{#if open}
+							<ul
+								id={`nav-sub-${node.id}`}
+								class="mt-0.5 space-y-0.5"
+								transition:slide={{ duration: reducedMotion ? 0 : 150 }}
+							>
+								{#each node.children as item (item.href)}
+									<li>{@render subLink(item)}</li>
+								{/each}
+							</ul>
+						{/if}
+					</li>
+				{/each}
+			</ul>
 		</nav>
 
 		<!-- Pinned footer: Settings + account, outside the scroll area -->

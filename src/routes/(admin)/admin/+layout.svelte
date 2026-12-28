@@ -22,6 +22,8 @@
 	import { theme } from '$lib/components/admin/theme.svelte';
 	import { buttonVariants } from '$lib/components/admin/kit/Button.svelte';
 	import { isNavItemActive, listNavGroups } from '$lib/components/admin/sidebar-nav';
+	import { buildSidebarTree, locateInTree } from '$lib/components/admin/sidebar-tree';
+	import { siteTypeFromPlugins } from '$lib/plugins/site-type';
 	import {
 		SECTION_TABS_CONTEXT,
 		listSections,
@@ -75,6 +77,20 @@
 	const navHere = $derived.by(() => {
 		const groups = listNavGroups(data.enabledPlugins ?? []);
 		const all = groups.flatMap((g) => g.items);
+		// The sidebar's own tree first: "Products / Collections" on a store,
+		// "Articles / Comments" on a website, as the sidebar shows them.
+		const tree = buildSidebarTree(
+			groups,
+			siteTypeFromPlugins(data.enabledPlugins ?? []),
+			data.user?.role
+		);
+		const spot = locateInTree(tree, page.url.pathname, all);
+		if (spot) {
+			return spot.child
+				? { group: spot.node.label(), item: spot.child }
+				: { group: null, item: { href: spot.node.href, label: spot.node.label } };
+		}
+		// Not in the sidebar (Settings and its hub screens): the registry group.
 		for (const g of groups) {
 			const item = g.items.find((it) => isNavItemActive(page.url.pathname, it, all));
 			if (item) return { group: g.id === 'main' ? null : g.title(), item };
