@@ -1,7 +1,7 @@
 {
-  "bytes": 144520,
+  "bytes": 144559,
   "fileCount": 3,
-  "classCount": 1422,
+  "classCount": 1423,
   "varCount": 279,
   "classes": [
     "-bottom-24",
@@ -856,6 +856,7 @@
     "md:px-0",
     "md:px-2",
     "md:py-0",
+    "md:py-1",
     "md:py-1.5",
     "md:py-2",
     "md:right-0.5",

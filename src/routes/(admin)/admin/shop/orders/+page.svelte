@@ -249,7 +249,7 @@
 						data-sveltekit-noscroll
 						data-sveltekit-replacestate
 						aria-current={data.metrics.period === p.value ? 'true' : undefined}
-						class="type-caption rounded px-2.5 py-1 font-medium text-muted-foreground hover:text-foreground aria-[current]:bg-muted aria-[current]:text-foreground"
+						class="type-caption inline-flex min-h-11 min-w-11 items-center justify-center rounded px-2.5 font-medium md:min-h-0 md:min-w-0 md:py-1 text-muted-foreground hover:text-foreground aria-[current]:bg-muted aria-[current]:text-foreground"
 					>
 						{p.label}
 					</a>
