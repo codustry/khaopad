@@ -9,10 +9,12 @@
 	 * Each tab is a plain link to its own route: nothing about the pages
 	 * changes.
 	 *
-	 * Phone friendly: the row scrolls sideways (no wrapping, no scrollbar)
-	 * and bleeds to the screen edge, every tab is at least 44px tall on
-	 * touch, and the current tab is scrolled into view. From md (a mouse
-	 * cannot swipe) the row wraps instead, so no tab is ever cut off.
+	 * One row at every width: it scrolls sideways (no scrollbar), bleeds to
+	 * the screen edge on phones, every tab is at least 44px tall on touch,
+	 * and the current tab is scrolled into view. It never wraps: a second
+	 * line of tabs (Settings in the 672px column) read as two menus. Where
+	 * more tabs lie off an edge, that edge fades, so a cut-off tab reads as
+	 * "scroll for more" rather than as a broken label.
 	 *
 	 * Sits below the header, not above it (Tonbab puts it above), so the
 	 * page title stays at the same height on every admin screen (the
@@ -28,22 +30,42 @@
 	const match = $derived(ctx?.current ?? null);
 
 	let bar = $state<HTMLElement | null>(null);
+	let fadeStart = $state(false);
+	let fadeEnd = $state(false);
+
+	function updateFade() {
+		if (!bar) return;
+		fadeStart = bar.scrollLeft > 2;
+		fadeEnd = bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 2;
+	}
+
 	$effect(() => {
 		void match?.current.href;
-		tick().then(() =>
+		tick().then(() => {
 			bar
 				?.querySelector('[aria-current="page"]')
-				?.scrollIntoView({ inline: 'center', block: 'nearest' })
-		);
+				?.scrollIntoView({ inline: 'center', block: 'nearest' });
+			updateFade();
+		});
+	});
+
+	$effect(() => {
+		if (!bar) return;
+		const ro = new ResizeObserver(updateFade);
+		ro.observe(bar);
+		return () => ro.disconnect();
 	});
 </script>
 
 {#if match}
 	<nav
 		bind:this={bar}
+		onscroll={updateFade}
+		data-fade-start={fadeStart || undefined}
+		data-fade-end={fadeEnd || undefined}
 		aria-label={match.section.label()}
 		data-section-tabs={match.section.id}
-		class="section-tabs -mx-[var(--admin-page-gutter)] mb-[var(--admin-space-section)] flex gap-1 overflow-x-auto border-b border-border px-[var(--admin-page-gutter)] md:mx-0 md:flex-wrap md:gap-x-1 md:gap-y-0 md:px-0 print:hidden {match.section.phoneOnly ? 'lg:hidden' : ''}"
+		class="section-tabs -mx-[var(--admin-page-gutter)] mb-[var(--admin-space-section)] flex gap-1 overflow-x-auto border-b border-border px-[var(--admin-page-gutter)] md:mx-0 md:px-0 print:hidden {match.section.phoneOnly ? 'lg:hidden' : ''}"
 	>
 		{#each match.section.tabs as tab (tab.href)}
 			{@const current = tab === match.current}
@@ -63,6 +85,21 @@
 <style>
 	.section-tabs {
 		scrollbar-width: none;
+		--fade-start: 0px;
+		--fade-end: 0px;
+		mask-image: linear-gradient(
+			to right,
+			transparent 0,
+			#000 var(--fade-start),
+			#000 calc(100% - var(--fade-end)),
+			transparent 100%
+		);
+	}
+	.section-tabs[data-fade-start] {
+		--fade-start: 2rem;
+	}
+	.section-tabs[data-fade-end] {
+		--fade-end: 2rem;
 	}
 	.section-tabs::-webkit-scrollbar {
 		display: none;

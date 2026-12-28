@@ -349,10 +349,13 @@
 			>
 				{m.cms_editor_mode_write()}
 			</button>
+			<!-- Split needs two columns: from md only. On a phone "split" shows
+			     the write pane alone (see the panes below), so the editor is not
+			     doubled in height with an empty preview. -->
 			<button
 				type="button"
 				onclick={() => (mode = 'split')}
-				class="min-h-11 min-w-11 px-2 py-1 md:min-h-9 md:min-w-0 border-x border-border {mode === 'split'
+				class="hidden md:inline-block min-h-11 min-w-11 px-2 py-1 md:min-h-9 md:min-w-0 border-x border-border {mode === 'split'
 					? 'bg-primary text-primary-foreground'
 					: 'hover:bg-muted'}"
 			>
@@ -384,13 +387,13 @@
 				aria-label={label}
 				onkeydown={onKeydown}
 				class="type-control w-full px-3 py-2 bg-background font-mono resize-y focus:outline-none
-					{mode === 'split' ? 'border-r border-border' : ''}"
+					{mode === 'split' ? 'md:border-r md:border-border' : ''}"
 			></textarea>
 		{/if}
 
 		{#if mode !== 'write'}
 			<div
-				class="prose prose-sm max-w-none dark:prose-invert px-3 py-2 overflow-auto bg-muted/10"
+				class="prose prose-sm max-w-none dark:prose-invert px-3 py-2 overflow-auto bg-muted/10 {mode === 'split' ? 'hidden md:block' : ''}"
 				style="min-height: {rows * 1.5}rem;"
 			>
 				{#if (value ?? '').trim().length === 0}

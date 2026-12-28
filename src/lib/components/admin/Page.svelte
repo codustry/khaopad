@@ -119,7 +119,7 @@
 		>
 			{#if Icon}<Icon aria-hidden="true" />{/if}
 			{action.label}
-			{#if action.external}<ExternalLink class="opacity-70" aria-hidden="true" />{/if}
+			{#if action.external && !Icon}<ExternalLink class="opacity-70" aria-hidden="true" />{/if}
 		</Button>
 	{:else}
 		<Button
