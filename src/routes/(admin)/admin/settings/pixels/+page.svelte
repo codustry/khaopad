@@ -1,11 +1,18 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { Button } from '$lib/components/admin/kit';
 	import { enhance } from '$app/forms';
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from '$lib/components/admin/admin-title';
-	import { Badge, Input } from '$lib/components/ui';
-	import { Banner, Card, Field, Page } from '$lib/components/admin';
+	import {
+		Badge,
+		Banner,
+		Card,
+		EmptyState,
+		FormField,
+		Page,
+		SaveBar,
+		TextInput
+	} from '$lib/components/admin/kit';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -41,6 +48,19 @@
 		},
 	] as const;
 
+	type Key = (typeof rows)[number]['key'];
+	const fromData = (): Record<Key, string> => ({
+		ga4: data.ids.ga4 ?? '',
+		meta: data.ids.meta ?? '',
+		tiktok: data.ids.tiktok ?? '',
+		line: data.ids.line ?? ''
+	});
+	// One form, one SaveBar: the bar shows once an ID changed.
+	let saved = $state(fromData());
+	let values = $state(fromData());
+	let saving = $state(false);
+	const dirty = $derived(rows.some((r) => values[r.key] !== saved[r.key]));
+
 	const statusLabel: Record<string, () => string> = {
 		pending: m.admin_pixels_status_pending,
 		sent: m.admin_pixels_status_sent,
@@ -55,66 +75,79 @@
 
 <Page width="narrow" title={m.admin_pixels_title()} description={m.admin_pixels_help()} backHref={resolve('/(admin)/admin/settings')} backLabel={m.cms_settings()}>
 	<div class="space-y-[var(--admin-space-section)]">
-		<Card title={m.admin_pixels_ids()}>
-			<form method="POST" use:enhance={() => async ({ update }) => update({ reset: false })} class="space-y-4">
+		<form
+			method="POST"
+			use:enhance={() => {
+				saving = true;
+				return async ({ update, result }) => {
+					await update({ reset: false });
+					saving = false;
+					if (result.type === 'success') saved = { ...values };
+				};
+			}}
+		>
+			<Card title={m.admin_pixels_ids()} description={m.admin_pixels_consent_note()}>
 				{#if form?.saved}
 					<Banner tone="success">{m.admin_pixels_saved()}</Banner>
 				{/if}
 				{#each rows as row (row.key)}
-					<Field
-						label={row.label}
-						help={row.help}
-						error={form?.invalid === row.key ? m.admin_pixels_invalid() : null}
-					>
-						{#snippet control(a)}
-							<Input
-								id={a.id}
-								aria-describedby={a.describedBy}
-								aria-invalid={a.invalid}
-								name={row.key}
-								value={data.ids[row.key]}
-								placeholder={row.placeholder}
-								autocomplete="off"
-								spellcheck={false}
-							/>
-						{/snippet}
-					</Field>
-					{#if row.secret}
-						<p class="-mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-							<span>{m.admin_pixels_server_side()}</span>
-							<code class="font-mono">{row.secret}</code>
-							{#if data.secrets[row.key]}
-								<Badge variant="default">{m.admin_pixels_secret_set()}</Badge>
-							{:else}
-								<Badge variant="outline">{m.admin_pixels_secret_missing()}</Badge>
-							{/if}
-						</p>
-					{:else}
-						<p class="-mt-2 text-xs text-muted-foreground">{m.admin_pixels_line_browser_only()}</p>
-					{/if}
+					<div class="space-y-2">
+						<FormField
+							label={row.label}
+							help={row.help}
+							error={form?.invalid === row.key ? m.admin_pixels_invalid() : null}
+						>
+							{#snippet control(a)}
+								<TextInput
+									id={a.id}
+									aria-describedby={a.describedBy}
+									aria-invalid={a.invalid}
+									name={row.key}
+									bind:value={values[row.key]}
+									placeholder={row.placeholder}
+									autocomplete="off"
+									spellcheck={false}
+								/>
+							{/snippet}
+						</FormField>
+						{#if row.secret}
+							<p class="type-help ink-subdued flex flex-wrap items-center gap-2">
+								<span>{m.admin_pixels_server_side()}</span>
+								<code class="font-mono">{row.secret}</code>
+								{#if data.secrets[row.key]}
+									<Badge status="set" tone="success" label={m.admin_pixels_secret_set()} />
+								{:else}
+									<Badge status="missing" tone="neutral" label={m.admin_pixels_secret_missing()} />
+								{/if}
+							</p>
+						{:else}
+							<p class="type-help ink-subdued">{m.admin_pixels_line_browser_only()}</p>
+						{/if}
+					</div>
 				{/each}
-				<p class="text-xs text-muted-foreground">{m.admin_pixels_consent_note()}</p>
-				<Button type="submit">{m.admin_pixels_save()}</Button>
-			</form>
-		</Card>
+			</Card>
+			<SaveBar {dirty} {saving} saveLabel={m.admin_pixels_save()} onDiscard={() => (values = { ...saved })} />
+		</form>
 
 		<Card title={m.admin_pixels_recent()} description={m.admin_pixels_recent_help()}>
 			{#if data.recent.length === 0}
-				<p class="text-sm text-muted-foreground">{m.admin_pixels_recent_empty()}</p>
+				<EmptyState size="sm" title={m.admin_pixels_recent_empty()} />
 			{:else}
 				<ul class="divide-y divide-border">
 					{#each data.recent as r (r.id)}
-						<li class="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-							<span class="font-mono text-xs">{r.eventId}</span>
-							<span class="flex flex-wrap items-center gap-2 text-xs">
+						<li class="type-body flex flex-wrap items-center justify-between gap-2 py-2">
+							<span class="type-help font-mono">{r.eventId}</span>
+							<span class="type-help flex flex-wrap items-center gap-2">
 								{#each Object.entries(r.results) as [dest, res] (dest)}
 									<span class={res.ok ? 'text-foreground' : 'text-destructive'}
 										>{dest}{res.status ? ` ${res.status}` : ''}</span
 									>
 								{/each}
-								<Badge variant={r.status === 'sent' ? 'default' : r.status === 'failed' ? 'outline' : 'secondary'}
-									>{statusLabel[r.status]?.() ?? r.status}</Badge
-								>
+								<Badge
+									status={r.status}
+									tone={r.status === 'sent' ? 'success' : r.status === 'failed' ? 'critical' : 'neutral'}
+									label={statusLabel[r.status]?.() ?? r.status}
+								/>
 							</span>
 						</li>
 					{/each}

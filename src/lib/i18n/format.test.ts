@@ -3,6 +3,7 @@ import {
   formatAdminDate,
   formatDate,
   formatDateTime,
+  formatDay,
   formatMoney,
   formatNumber,
   formatPercent,
@@ -109,6 +110,18 @@ describe("formatDateTime / formatDate", () => {
       "24 ธ.ค. 2026 17:07",
     );
     expect(formatDate("2026-12-24T10:07:00Z", "th")).toBe("24 ธ.ค. 2026");
+  });
+});
+
+describe("formatDay", () => {
+  it("labels a report day short, in the Gregorian year", () => {
+    expect(formatDay("2026-12-02", "en", NOW)).toBe("2 Dec");
+    expect(formatDay("2026-12-02", "th", NOW)).toBe("2 ธ.ค.");
+    expect(formatDay("2025-12-31", "th", NOW)).toBe("31 ธ.ค. 2025");
+  });
+  it("passes anything that is not a day key through", () => {
+    expect(formatDay("", "en", NOW)).toBe("—");
+    expect(formatDay("week 12", "en", NOW)).toBe("week 12");
   });
 });
 

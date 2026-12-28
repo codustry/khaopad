@@ -128,6 +128,8 @@
 	width="wide"
 	title={m.admin_nav_content_types()}
 	description={m.admin_content_help()}
+	backHref={resolve('/(admin)/admin/settings')}
+	backLabel={m.cms_settings()}
 	primaryAction={data.canManageTypes
 		? { label: m.admin_content_new(), icon: Plus, onSelect: () => (createOpen = true) }
 		: undefined}

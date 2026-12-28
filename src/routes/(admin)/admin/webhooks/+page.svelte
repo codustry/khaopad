@@ -1,7 +1,9 @@
 <script lang="ts">
-	import LoadState from '$lib/components/admin/LoadState.svelte';
 	import { enhance } from '$app/forms';
-	import { Button } from '$lib/components/admin/kit';
+	import { Plus } from '@lucide/svelte';
+	import { Banner, Button, Card, EmptyState } from '$lib/components/admin/kit';
+	import { getLocale } from '$lib/paraglide/runtime';
+	import { formatDateTime } from '$lib/i18n/format';
 	import { resolve } from '$app/paths';
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from '$lib/components/admin/admin-title';
@@ -53,11 +55,8 @@
 	let createOpen = $state(false);
 	let editingId = $state<string | null>(null);
 
-	function fmt(iso: string): string {
-		const d = new Date(iso);
-		if (Number.isNaN(d.getTime())) return iso;
-		return d.toLocaleString();
-	}
+	// The shared admin formatter: Gregorian year, admin time zone.
+	const fmt = (iso: string): string => formatDateTime(iso, getLocale());
 
 	function startCreate() {
 		createOpen = true;
@@ -77,30 +76,24 @@
 	width="wide"
 	title={m.cms_webhooks()}
 	description={m.cms_webhooks_help()}
+	backHref={resolve('/(admin)/admin/settings')}
+	backLabel={m.cms_settings()}
 	primaryAction={{ label: m.cms_webhooks_new(), onSelect: startCreate }}
 >
 
 	<div class="space-y-[var(--admin-space-section)]">
 		{#if form?.error}
-			<div role="alert" class="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
-				{form.error}
-			</div>
+			<Banner tone="critical">{form.error}</Banner>
 		{/if}
 
 		{#if form?.ok && form.webhookId}
-			<div
-				class="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm dark:border-emerald-900 dark:bg-emerald-950/30"
-			>
-				<p class="font-medium text-emerald-900 dark:text-emerald-100">
-					{m.cms_webhooks_created()}
-				</p>
-				<p class="mt-1 text-xs text-emerald-800 dark:text-emerald-200">
-					{m.cms_webhooks_secret_hint()}
-				</p>
-			</div>
+			<Banner tone="success" title={m.cms_webhooks_created()}>
+				<p class="type-help">{m.cms_webhooks_secret_hint()}</p>
+			</Banner>
 		{/if}
 
 		{#if createOpen}
+			<Card title={m.cms_webhooks_new()}>
 			<form
 				method="POST"
 				action="?/create"
@@ -109,35 +102,34 @@
 						await update();
 						if (result.type === 'success') createOpen = false;
 					}}
-				class="space-y-4 rounded-lg border border-border bg-muted/20 p-4"
+				class="space-y-[var(--admin-space-stack)]"
 			>
-				<h2 class="font-semibold">{m.cms_webhooks_new()}</h2>
 				<div class="grid gap-3 sm:grid-cols-2">
 					<label class="block">
-						<span class="text-xs font-medium">{m.cms_webhooks_label()}</span>
+						<span class="type-label">{m.cms_webhooks_label()}</span>
 						<input
 							name="label"
 							required
-							class="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+							class="type-control mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
 						/>
 					</label>
 					<label class="block">
-						<span class="text-xs font-medium">{m.cms_webhooks_url()}</span>
+						<span class="type-label">{m.cms_webhooks_url()}</span>
 						<input
 							name="url"
 							type="url"
 							required
 							placeholder="https://example.com/hook"
-							class="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-sm"
+							class="type-control mt-1 w-full rounded-md border border-input bg-background px-3 py-2 font-mono"
 						/>
 					</label>
 				</div>
 				<fieldset class="block">
-					<legend class="mb-1 text-xs font-medium">{m.cms_webhooks_events()}</legend>
+					<legend class="type-label mb-1">{m.cms_webhooks_events()}</legend>
 					<div class="flex flex-wrap gap-2">
 						{#each data.knownEvents as event (event)}
 							<label
-								class="inline-flex items-center gap-1.5 rounded-md border border-input px-2 py-1 text-xs"
+								class="type-help inline-flex items-center gap-1.5 rounded-md border border-input px-2 py-1"
 							>
 								<input type="checkbox" name="events" value={event} class="h-3.5 w-3.5" />
 								<code>{event}</code>
@@ -147,10 +139,17 @@
 				</fieldset>
 				<Button type="submit">{m.cms_webhooks_create()}</Button>
 			</form>
+			</Card>
 		{/if}
 
 		{#if data.webhooks.length === 0}
-			<LoadState count={0} emptyTitle={m.cms_webhooks_empty()} />
+			{#if !createOpen}
+				<EmptyState title={m.cms_webhooks_empty()} description={m.cms_webhooks_empty_hint()}>
+					{#snippet action()}
+						<Button onclick={startCreate}><Plus aria-hidden="true" />{m.cms_webhooks_new()}</Button>
+					{/snippet}
+				</EmptyState>
+			{/if}
 		{:else}
 			<div class="space-y-2">
 				{#each data.webhooks as wh (wh.id)}
@@ -161,8 +160,8 @@
 								label={wh.enabled ? m.cms_webhooks_enabled() : m.cms_webhooks_disabled()}
 							/>
 							<div class="min-w-0 flex-1">
-								<div class="truncate text-sm font-medium">{wh.label}</div>
-								<code class="block truncate font-mono text-xs text-muted-foreground">
+								<div class="type-label truncate">{wh.label}</div>
+								<code class="type-help ink-subdued block truncate font-mono">
 									{wh.url}
 								</code>
 							</div>
@@ -188,7 +187,7 @@
 							</div>
 						</div>
 						<div
-							class="flex flex-wrap items-center gap-2 bg-background px-4 py-2.5 text-xs text-muted-foreground"
+							class="type-help ink-subdued flex flex-wrap items-center gap-2 bg-background px-4 py-2.5"
 						>
 							<span>{m.cms_webhooks_subscribed()}:</span>
 							{#each wh.events as event (event)}
@@ -210,31 +209,31 @@
 								<input type="hidden" name="id" value={wh.id} />
 								<div class="grid gap-3 sm:grid-cols-2">
 									<label class="block">
-										<span class="text-xs font-medium">{m.cms_webhooks_label()}</span>
+										<span class="type-label">{m.cms_webhooks_label()}</span>
 										<input
 											name="label"
 											value={wh.label}
 											required
-											class="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+											class="type-control mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
 										/>
 									</label>
 									<label class="block">
-										<span class="text-xs font-medium">{m.cms_webhooks_url()}</span>
+										<span class="type-label">{m.cms_webhooks_url()}</span>
 										<input
 											name="url"
 											type="url"
 											value={wh.url}
 											required
-											class="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-sm"
+											class="type-control mt-1 w-full rounded-md border border-input bg-background px-3 py-2 font-mono"
 										/>
 									</label>
 								</div>
 								<fieldset>
-									<legend class="mb-1 text-xs font-medium">{m.cms_webhooks_events()}</legend>
+									<legend class="type-label mb-1">{m.cms_webhooks_events()}</legend>
 									<div class="flex flex-wrap gap-2">
 										{#each data.knownEvents as event (event)}
 											<label
-												class="inline-flex items-center gap-1.5 rounded-md border border-input px-2 py-1 text-xs"
+												class="type-help inline-flex items-center gap-1.5 rounded-md border border-input px-2 py-1"
 											>
 												<input
 													type="checkbox"
@@ -248,7 +247,7 @@
 										{/each}
 									</div>
 								</fieldset>
-								<label class="inline-flex items-center gap-2 text-xs">
+								<label class="type-body inline-flex items-center gap-2">
 									<input type="checkbox" name="enabled" checked={wh.enabled} class="h-4 w-4" />
 									{m.cms_webhooks_enabled_label()}
 								</label>
@@ -267,7 +266,7 @@
 									{m.cms_webhooks_rotate()}
 								</Button>
 							</form>
-							<details class="px-4 pb-4 text-xs text-muted-foreground">
+							<details class="type-help ink-subdued px-4 pb-4">
 								<summary class="cursor-pointer">{m.cms_webhooks_show_secret()}</summary>
 								<code class="mt-2 block break-all rounded bg-muted px-3 py-2">
 									{wh.secret}
@@ -279,9 +278,8 @@
 			</div>
 		{/if}
 
-		<section class="space-y-3">
-			<div class="flex flex-wrap items-center gap-3">
-				<h2 class="font-semibold">{m.cms_webhooks_deliveries()}</h2>
+		<Card title={m.cms_webhooks_deliveries()} description={m.cms_webhooks_deliveries_help()} flush>
+			<div class="px-[var(--admin-space-card)] pb-[var(--admin-space-card)]">
 				<!-- Segmented filter: 44px tap targets on phones. -->
 				<nav
 					aria-label={m.cms_webhooks_deliveries()}
@@ -309,12 +307,17 @@
 					</a>
 				</nav>
 			</div>
-			<p class="text-xs text-muted-foreground">{m.cms_webhooks_deliveries_help()}</p>
 			{#if data.deliveries.length === 0}
-				<p class="text-sm text-muted-foreground">{m.cms_webhooks_deliveries_empty()}</p>
+				<div class="px-[var(--admin-space-card)] pb-[var(--admin-space-card)]">
+					<EmptyState
+						size="sm"
+						title={data.problemsOnly ? m.cms_webhooks_deliveries_problems_empty() : m.cms_webhooks_deliveries_empty()}
+						description={data.problemsOnly ? undefined : m.cms_webhooks_deliveries_empty_hint()}
+					/>
+				</div>
 			{:else}
-				<div class="overflow-x-auto rounded-md border border-border">
-					<table class="w-full text-left text-xs">
+				<div class="overflow-x-auto border-t border-border">
+					<table class="type-help w-full text-left">
 						<thead class="bg-muted/20 text-muted-foreground">
 							<tr>
 								<th class="px-3 py-2 font-medium">{m.cms_webhooks_col_time()}</th>
@@ -333,7 +336,7 @@
 									<td class="px-3 py-2">{webhookLabel.get(d.webhookId) ?? d.webhookId}</td>
 									<td class="px-3 py-2">
 										<code>{d.event}</code>
-										<code class="block text-xs text-muted-foreground" title="X-Khaopad-Event-Id">
+										<code class="ink-subdued block" title="X-Khaopad-Event-Id">
 											{d.eventId}
 										</code>
 									</td>
@@ -376,6 +379,6 @@
 					</table>
 				</div>
 			{/if}
-		</section>
+		</Card>
 	</div>
 </Page>

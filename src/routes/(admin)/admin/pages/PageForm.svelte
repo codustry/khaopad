@@ -8,6 +8,7 @@
 	import Card from '$lib/components/admin/Card.svelte';
 	import ResourceLayout from '$lib/components/admin/ResourceLayout.svelte';
 	import Select from '$lib/components/admin/Select.svelte';
+	import { Badge, FormField, TextInput, Textarea } from '$lib/components/admin/kit';
 	import LocaleTabs, { type LocaleTabState } from '$lib/components/admin/LocaleTabs.svelte';
 	import { toast } from '$lib/components/admin/toast.svelte';
 	import { DirtyState, guardUnsavedChanges } from '$lib/components/admin/dirty-state.svelte';
@@ -175,36 +176,6 @@
 			</div>
 		</div>
 	{/if}
-	<details class="rounded-[var(--admin-radius-control)] border border-border" open={en}>
-		<summary
-			class="type-label flex min-h-11 cursor-pointer items-center rounded-[var(--admin-radius-control)] px-3 hover:bg-muted md:min-h-9"
-		>
-			{m.cms_seo_section()}
-		</summary>
-		<div class="space-y-3 border-t border-border p-3">
-			{#if en}
-				<label class="block">
-					<span class="text-sm font-medium">{m.cms_seo_title_label()}</span>
-					<input name="seo_title_en" bind:value={seoTitleEn} placeholder={titleEn} class={inputClass} />
-				</label>
-				<label class="block">
-					<span class="text-sm font-medium">{m.cms_seo_description_label()}</span>
-					<textarea name="seo_description_en" bind:value={seoDescriptionEn} rows="2" class={inputClass}
-					></textarea>
-				</label>
-			{:else}
-				<label class="block">
-					<span class="text-sm font-medium">{m.cms_seo_title_label()}</span>
-					<input name="seo_title_th" bind:value={seoTitleTh} placeholder={titleTh} class={inputClass} />
-				</label>
-				<label class="block">
-					<span class="text-sm font-medium">{m.cms_seo_description_label()}</span>
-					<textarea name="seo_description_th" bind:value={seoDescriptionTh} rows="2" class={inputClass}
-					></textarea>
-				</label>
-			{/if}
-		</div>
-	</details>
 {/snippet}
 
 <form
@@ -233,7 +204,7 @@
 	{#if formState?.error}
 		<div
 			role="alert"
-			class="mb-4 rounded-[var(--admin-radius-card)] border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+			class="type-body mb-4 rounded-[var(--admin-radius-card)] border border-destructive/30 bg-destructive/10 p-3 text-destructive"
 		>
 			{formState.error}
 		</div>
@@ -254,6 +225,45 @@
 						{@render localeFields(code === 'th' ? 'th' : 'en')}
 					{/snippet}
 				</LocaleTabs>
+			</Card>
+
+			<!-- SEO is its own card (it used to be a bordered box inside Content).
+			     Both locales stay in the DOM so the POST body is unchanged; the
+			     card shows the language picked in the Content tabs. -->
+			<Card title={m.cms_seo_section()} description={m.admin_page_seo_help()}>
+				{#snippet titleMeta()}
+					<Badge
+						status="locale"
+						tone="neutral"
+						label={activeLocale === 'th' ? m.admin_article_content_th() : m.admin_article_content_en()}
+					/>
+				{/snippet}
+				<div>
+				<div class="space-y-[var(--admin-space-stack)]" hidden={activeLocale === 'th'}>
+					<FormField label={m.cms_seo_title_label()}>
+						{#snippet control(a)}
+							<TextInput id={a.id} name="seo_title_en" bind:value={seoTitleEn} placeholder={titleEn} />
+						{/snippet}
+					</FormField>
+					<FormField label={m.cms_seo_description_label()}>
+						{#snippet control(a)}
+							<Textarea id={a.id} name="seo_description_en" bind:value={seoDescriptionEn} rows={2} />
+						{/snippet}
+					</FormField>
+				</div>
+				<div class="space-y-[var(--admin-space-stack)]" hidden={activeLocale !== 'th'}>
+					<FormField label={m.cms_seo_title_label()}>
+						{#snippet control(a)}
+							<TextInput id={a.id} name="seo_title_th" bind:value={seoTitleTh} placeholder={titleTh} />
+						{/snippet}
+					</FormField>
+					<FormField label={m.cms_seo_description_label()}>
+						{#snippet control(a)}
+							<Textarea id={a.id} name="seo_description_th" bind:value={seoDescriptionTh} rows={2} />
+						{/snippet}
+					</FormField>
+				</div>
+				</div>
 			</Card>
 		{/snippet}
 
@@ -306,5 +316,8 @@
 		{/snippet}
 	</ResourceLayout>
 
-	<SaveBar dirty={dirty.dirty} saving={loading} saveLabel={submitLabel} alwaysVisible={!existing} />
+	<!-- One save path (ADMIN-KIT: one form, one SaveBar): the bar appears
+	     once something changed, on new and existing pages alike. The page
+	     header carries no Save of its own. -->
+	<SaveBar dirty={dirty.dirty} saving={loading} saveLabel={submitLabel} />
 </form>

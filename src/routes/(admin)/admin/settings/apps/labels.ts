@@ -1,4 +1,5 @@
 /** Labels and badge tones shared by the Apps & channels screens. */
+import { formatDateTime } from "$lib/i18n/format";
 import * as m from "$lib/paraglide/messages";
 import type { BadgeTone } from "$lib/components/admin";
 
@@ -38,12 +39,10 @@ export function statusOf(map: typeof CONNECTOR_STATUS, key: string) {
   return map[key] ?? { label: () => key, tone: "neutral" as BadgeTone };
 }
 
+/** The shared admin timestamp: Gregorian year, admin time zone. */
 export function fmtTime(iso: string | null, locale: string): string {
   if (!iso) return "";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString(locale === "th" ? "th-TH" : "en-GB", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+  return formatDateTime(d, locale);
 }

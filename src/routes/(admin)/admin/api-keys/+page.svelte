@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
+	import { formatDateTime } from '$lib/i18n/format';
+	import { getLocale } from '$lib/paraglide/runtime';
 	import LoadState from '$lib/components/admin/LoadState.svelte';
 	import EmptyState from '$lib/components/admin/EmptyState.svelte';
 	import { enhance } from '$app/forms';
@@ -68,12 +71,8 @@
 
 	let createOpen = $state(false);
 
-	function fmt(iso: string | null): string {
-		if (!iso) return '—';
-		const d = new Date(iso);
-		if (Number.isNaN(d.getTime())) return iso;
-		return d.toLocaleString();
-	}
+	// The shared admin formatter: Gregorian year, admin time zone.
+	const fmt = (iso: string | null): string => formatDateTime(iso, getLocale());
 
 	function statusBadge(k: ApiKeyRecord) {
 		if (k.revokedAt) return { label: m.cms_api_keys_revoked(), status: 'cancelled' };
@@ -146,6 +145,8 @@
 	width="wide"
 	title={m.cms_api_keys()}
 	description={m.cms_api_keys_help()}
+	backHref={resolve('/(admin)/admin/settings')}
+	backLabel={m.cms_settings()}
 	primaryAction={{
 		label: createOpen ? m.cms_cancel() : m.cms_api_keys_new(),
 		onSelect: () => (createOpen = !createOpen)

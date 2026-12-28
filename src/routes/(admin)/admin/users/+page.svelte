@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import LoadState from '$lib/components/admin/LoadState.svelte';
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
@@ -6,7 +7,7 @@
 	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { formatDate } from '$lib/i18n/format';
-	import { Avatar, Badge, Card, Input, Label } from '$lib/components/ui';
+	import { Avatar, Badge, Card, Label } from '$lib/components/ui';
 	import { Page, confirmSubmit } from '$lib/components/admin';
 	import { ActionMenu, Select, TextInput, Button } from '$lib/components/admin/kit';
 	import type { UserRole } from '$lib/server/auth/types';
@@ -113,7 +114,7 @@
 	<title>{m.cms_users()} — {adminBrand()}</title>
 </svelte:head>
 
-<Page width="wide" title={m.cms_users()} description={m.cms_users_help()}>
+<Page width="wide" title={m.cms_users()} description={m.cms_users_help()} backHref={resolve('/(admin)/admin/settings')} backLabel={m.cms_settings()}>
 
 	{#if form?.error}
 		<div role="alert"
@@ -136,7 +137,7 @@
 			<form
 				method="POST"
 				action="?/invite"
-				class="grid gap-3 sm:grid-cols-[1fr_180px_auto] sm:items-end"
+				class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end"
 				use:enhance={() => {
 					return async ({ update }) => {
 						await update();
@@ -144,18 +145,19 @@
 					};
 				}}
 			>
-				<div class="space-y-1.5">
+				<div class="space-y-1.5 sm:w-80">
 					<Label for="invite_email">{m.cms_user_email()}</Label>
-					<Input
+					<TextInput
 						id="invite_email"
 						name="email"
 						type="email"
+						width="medium"
 						bind:value={inviteEmail}
 						placeholder={m.admin_ph_teammate_email()}
 						required
 					/>
 				</div>
-				<div class="space-y-1.5">
+				<div class="space-y-1.5 sm:w-48">
 					<Label for="invite_role">{m.cms_invite_role()}</Label>
 					<Select id="invite_role" name="role" bind:value={inviteRole}>
 						{#each INVITE_ROLES as r (r)}
