@@ -4,7 +4,10 @@
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { Avatar, Badge } from '$lib/components/ui';
-	import { Page, DataTable, type Column } from '$lib/components/admin';
+	import { UserX } from '@lucide/svelte';
+	import { Page, Card, DataTable, EmptyState, type Column } from '$lib/components/admin';
+	import { getLocale } from '$lib/paraglide/runtime';
+	import { formatDateTime } from '$lib/i18n/format';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -15,17 +18,18 @@
 	// English localization, falling back to the slug.
 	const articleTitle = $derived(data.article.localizations.en?.title ?? data.article.slug);
 
-	function formatTimestamp(iso: string): string {
-		const d = new Date(iso);
-		if (Number.isNaN(d.getTime())) return iso;
-		return d.toLocaleString();
-	}
+	const versionHref = (v: Version) =>
+		resolve('/(admin)/admin/articles/[id]/history/[versionId]', {
+			id: data.article.id,
+			versionId: v.id,
+		});
 
 	const columns: Column<Version>[] = [
-		{ key: 'version', header: '', cell: versionCell },
-		{ key: 'title', header: m.cms_history_title(), cell: titleCell },
-		{ key: 'actor', header: '', cell: actorCell, class: 'hidden sm:table-cell' },
-		{ key: 'actions', header: '', align: 'right', cell: actionsCell },
+		{ key: 'version', header: m.cms_history_col_version(), cell: versionCell },
+		{ key: 'title', header: m.col_title(), cell: titleCell },
+		{ key: 'date', header: m.cms_history_col_saved(), cell: dateCell, priority: 2 },
+		{ key: 'actor', header: m.cms_history_col_author(), cell: actorCell, priority: 2 },
+		{ key: 'actions', header: m.col_actions(), align: 'right', cell: actionsCell },
 	];
 </script>
 
@@ -37,29 +41,36 @@
 {/snippet}
 
 {#snippet titleCell(v: Version)}
-	<div class="min-w-0">
-		<div class="truncate font-medium text-foreground">{v.title}</div>
-		<div class="text-xs text-muted-foreground">{formatTimestamp(v.createdAt)}</div>
-	</div>
+	<span class="block truncate font-medium text-foreground">{v.title}</span>
+{/snippet}
+
+{#snippet dateCell(v: Version)}
+	<span class="ink-subdued whitespace-nowrap">{formatDateTime(v.createdAt, getLocale())}</span>
 {/snippet}
 
 {#snippet actorCell(v: Version)}
-	<div class="flex items-center gap-2">
-		<Avatar name={v.actor?.name ?? '?'} size="sm" />
-		<span class="truncate text-xs text-muted-foreground">
-			{v.actor?.name ?? m.cms_history_unknown_actor()}
-		</span>
-	</div>
+	<span class="flex items-center gap-2">
+		{#if v.actor?.name}
+			<Avatar name={v.actor.name} size="sm" />
+			<span class="truncate">{v.actor.name}</span>
+		{:else}
+			<!-- A deleted account: a neutral icon, not a "?" avatar. -->
+			<span
+				class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"
+				aria-hidden="true"
+			>
+				<UserX class="h-3.5 w-3.5" />
+			</span>
+			<span class="ink-subdued truncate">{m.cms_history_unknown_actor()}</span>
+		{/if}
+	</span>
 {/snippet}
 
 {#snippet actionsCell(v: Version)}
 	<Button
 		variant="ghost"
 		size="sm"
-		href={resolve('/(admin)/admin/articles/[id]/history/[versionId]', {
-			id: data.article.id,
-			versionId: v.id,
-		})}
+		href={versionHref(v)}
 	>
 		{m.cms_history_view()}
 	</Button>
@@ -70,7 +81,7 @@
 </svelte:head>
 
 <Page
-	width="wide"
+	width="default"
 	title={m.cms_history_title()}
 	description={m.cms_history_help()}
 	breadcrumbs={[
@@ -83,14 +94,18 @@
 	]}
 >
 
-	<DataTable
-		columns={columns}
-		rows={data.versions}
-		getKey={(v) => v.id}
-		caption={m.cms_history_title()}
-	>
-		{#snippet empty()}
-			<p class="text-sm text-muted-foreground">{m.cms_history_empty()}</p>
-		{/snippet}
-	</DataTable>
+	<Card flush>
+		<DataTable
+			bare
+			{columns}
+			rows={data.versions}
+			getKey={(v) => v.id}
+			rowHref={versionHref}
+			caption={m.cms_history_title()}
+		>
+			{#snippet empty()}
+				<EmptyState size="sm" title={m.cms_history_empty_title()} description={m.cms_history_empty()} />
+			{/snippet}
+		</DataTable>
+	</Card>
 </Page>

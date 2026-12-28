@@ -14,6 +14,9 @@
 	import Card from '$lib/components/admin/Card.svelte';
 	import ResourceLayout from '$lib/components/admin/ResourceLayout.svelte';
 	import Select from '$lib/components/admin/Select.svelte';
+	import FormField from '$lib/components/admin/Field.svelte';
+	import TextInput from '$lib/components/admin/kit/TextInput.svelte';
+	import Textarea from '$lib/components/admin/kit/Textarea.svelte';
 	import LocaleTabs, { type LocaleTabState } from '$lib/components/admin/LocaleTabs.svelte';
 	import MediaField from '$lib/components/admin/MediaField.svelte';
 	import { toast } from '$lib/components/admin/toast.svelte';
@@ -52,6 +55,8 @@
 		tags = [],
 		id = 'article-form',
 		asideExtra,
+		mainExtra,
+		extraSnapshot = '',
 		// Written by the $effect below and read by the parent through
 		// bind:saving; the rule cannot see a bindable prop's reader.
 		// eslint-disable-next-line no-useless-assignment
@@ -69,6 +74,13 @@
 		id?: string;
 		/** Extra sidebar cards from the page (e.g. Insights). */
 		asideExtra?: Snippet;
+		/**
+		 * Extra main-column cards from the page that post WITH this form
+		 * (e.g. Related products). Rendered inside the <form>.
+		 */
+		mainExtra?: Snippet;
+		/** Serialised state of `mainExtra`'s fields, for dirty tracking. */
+		extraSnapshot?: string;
 		/** True while a save is in flight; the header button reads it. */
 		saving?: boolean;
 		/** The save label in use, for the page header's button. */
@@ -224,7 +236,7 @@
 			titleEn, excerptEn, bodyEn, seoTitleEn, seoDescriptionEn,
 			titleTh, excerptTh, bodyTh, seoTitleTh, seoDescriptionTh,
 			slugInput, status, coverMediaId, categoryId,
-			[...tagIds].sort(), publishedAtLocal, commentsMode,
+			[...tagIds].sort(), publishedAtLocal, commentsMode, extraSnapshot,
 		]);
 
 	const dirty = new DirtyState(snapshot());
@@ -285,48 +297,68 @@
 			</div>
 		{/if}
 
-		<details class="rounded-[var(--admin-radius-control)] border border-border" open={en}>
-			<summary class="type-label flex min-h-11 cursor-pointer items-center rounded-[var(--admin-radius-control)] px-3 hover:bg-muted md:min-h-9">
-				{m.cms_seo_section()}
-			</summary>
-			<div class="space-y-3 border-t border-border p-3">
-				{#if en}
-					<label class="block">
-						<span class="type-label">{m.cms_seo_title_label()}</span>
-						<input name="seo_title_en" bind:value={seoTitleEn} placeholder={titleEn} class={inputClass} />
-						<span class="mt-1 type-help block {verdictClass(seoTitleEnScore)}">{seoTitleEnScore.message}</span>
-					</label>
-					<label class="block">
-						<span class="type-label">{m.cms_seo_description_label()}</span>
-						<textarea
+{/snippet}
+
+{#snippet seoFields(locale: 'en' | 'th')}
+	{@const en = locale === 'en'}
+	{@const titleScore = en ? seoTitleEnScore : seoTitleThScore}
+	{@const descScore = en ? seoDescEnScore : seoDescThScore}
+	<div class="space-y-[var(--admin-space-stack)]">
+		<div>
+			<FormField label={m.cms_seo_title_label()}>
+				{#snippet control(a)}
+					{#if en}
+						<TextInput
+							id={a.id}
+							aria-describedby="seo-title-{locale}-verdict"
+							name="seo_title_en"
+							bind:value={seoTitleEn}
+							placeholder={titleEn}
+						/>
+					{:else}
+						<TextInput
+							id={a.id}
+							aria-describedby="seo-title-{locale}-verdict"
+							name="seo_title_th"
+							bind:value={seoTitleTh}
+							placeholder={titleTh}
+						/>
+					{/if}
+				{/snippet}
+			</FormField>
+			<p id="seo-title-{locale}-verdict" class="type-help mt-[var(--admin-space-field)] {verdictClass(titleScore)}">
+				{titleScore.message}
+			</p>
+		</div>
+		<div>
+			<FormField label={m.cms_seo_description_label()}>
+				{#snippet control(a)}
+					{#if en}
+						<Textarea
+							id={a.id}
+							aria-describedby="seo-desc-{locale}-verdict"
 							name="seo_description_en"
 							bind:value={seoDescriptionEn}
-							rows="2"
+							rows={2}
 							placeholder={excerptEn}
-							class={inputClass}
-						></textarea>
-						<span class="mt-1 type-help block {verdictClass(seoDescEnScore)}">{seoDescEnScore.message}</span>
-					</label>
-				{:else}
-					<label class="block">
-						<span class="type-label">{m.cms_seo_title_label()}</span>
-						<input name="seo_title_th" bind:value={seoTitleTh} placeholder={titleTh} class={inputClass} />
-						<span class="mt-1 type-help block {verdictClass(seoTitleThScore)}">{seoTitleThScore.message}</span>
-					</label>
-					<label class="block">
-						<span class="type-label">{m.cms_seo_description_label()}</span>
-						<textarea
+						/>
+					{:else}
+						<Textarea
+							id={a.id}
+							aria-describedby="seo-desc-{locale}-verdict"
 							name="seo_description_th"
 							bind:value={seoDescriptionTh}
-							rows="2"
+							rows={2}
 							placeholder={excerptTh}
-							class={inputClass}
-						></textarea>
-						<span class="mt-1 type-help block {verdictClass(seoDescThScore)}">{seoDescThScore.message}</span>
-					</label>
-				{/if}
-			</div>
-		</details>
+						/>
+					{/if}
+				{/snippet}
+			</FormField>
+			<p id="seo-desc-{locale}-verdict" class="type-help mt-[var(--admin-space-field)] {verdictClass(descScore)}">
+				{descScore.message}
+			</p>
+		</div>
+	</div>
 {/snippet}
 
 <form
@@ -390,6 +422,24 @@
 					{/snippet}
 				</LocaleTabs>
 			</Card>
+
+			<!-- SEO: its own card (was a box nested in Content). The tabs
+			     follow the Content card's locale. -->
+			<Card title={m.cms_seo_section()}>
+				<LocaleTabs
+					locales={[
+						{ code: 'en', label: m.admin_article_content_en() },
+						{ code: 'th', label: m.admin_article_content_th() }
+					]}
+					bind:active={activeLocale}
+				>
+					{#snippet panel(code)}
+						{@render seoFields(code === 'th' ? 'th' : 'en')}
+					{/snippet}
+				</LocaleTabs>
+			</Card>
+
+			{#if mainExtra}{@render mainExtra()}{/if}
 		{/snippet}
 
 		{#snippet priority()}

@@ -530,6 +530,8 @@ export interface ContentProvider {
   deleteComment(id: string): Promise<void>;
   /** Count pending comments site-wide for the sidebar badge. */
   countPendingComments(): Promise<number>;
+  /** Comments per status, for the moderation queue's tab counts. */
+  countCommentsByStatus(): Promise<Record<CommentStatus, number>>;
   /**
    * Atomic rate-limited create; same contract as
    * `createFormSubmissionWithinLimit`, keyed on (articleId, ipHash).

@@ -8,6 +8,7 @@
 	import ArticleForm from '../ArticleForm.svelte';
 	import Sparkline from '$lib/components/analytics/Sparkline.svelte';
 	import RelatedProductsEditor from '$lib/components/admin/RelatedProductsEditor.svelte';
+	import { refsSnapshot } from '$lib/components/admin/related-products';
 	import { Page, Card, StatusBadge, confirmAction, toast, type MenuAction } from '$lib/components/admin';
 	import { BarChart3, History, Trash2 } from '@lucide/svelte';
 	import type { ArticleRecord, CategoryRecord, TagRecord } from '$lib/server/content/types';
@@ -53,6 +54,14 @@
 	);
 
 	let saving = $state(false);
+	/**
+	 * Related products' state, folded into the form's dirty tracking.
+	 * Seeded with the saved refs so the form starts clean; the card then
+	 * keeps it current through bind:snapshot.
+	 */
+	// svelte-ignore state_referenced_locally
+	let refsSnap = $state(refsSnapshot(data.productRefs));
+	const showRelated = $derived(data.productChoices.length > 0 || data.productRefs.length > 0);
 	let toggleForm = $state<HTMLFormElement | null>(null);
 	let deleteForm = $state<HTMLFormElement | null>(null);
 
@@ -148,14 +157,34 @@
 		submitLabel={m.admin_save()}
 		categories={data.categories}
 		tags={data.tags}
+		extraSnapshot={refsSnap}
 	>
+		{#snippet mainExtra()}
+			{#if showRelated}
+				<RelatedProductsEditor
+					bind:snapshot={refsSnap}
+					currentRefs={data.productRefs.map((r) => ({
+						productId: r.productId,
+						refKind: r.refKind,
+					}))}
+					productChoices={data.productChoices}
+					knownProducts={data.productRefs
+						.filter((r) => r.productTitle)
+						.map((r) => ({
+							id: r.productId,
+							title: r.productTitle ?? '',
+							slug: r.productSlug ?? '',
+						}))}
+				/>
+			{/if}
+		{/snippet}
 		{#snippet asideExtra()}
 			{#if data.sparkline.length > 0 && data.totalViews > 0}
 				<Card title={m.admin_article_insights()}>
 					<div class="flex items-end justify-between gap-4">
 						<div>
-							<div class="text-[13px] text-muted-foreground">{m.cms_article_views_30d()}</div>
-							<div class="mt-0.5 text-2xl font-semibold tabular-nums">{data.totalViews}</div>
+							<div class="type-help ink-subdued">{m.cms_article_views_30d()}</div>
+							<div class="type-display mt-0.5">{data.totalViews}</div>
 						</div>
 						<div class="text-primary">
 							<Sparkline points={data.sparkline} />
@@ -166,17 +195,4 @@
 		{/snippet}
 	</ArticleForm>
 
-	<!--
-		Related products post to their own action, so they sit below the
-		editor form rather than inside it; the width matches the main column.
-	-->
-	<div class="mt-5 lg:max-w-[calc(100%-23.25rem)]">
-		<RelatedProductsEditor
-			currentRefs={data.productRefs.map((r) => ({
-				productId: r.productId,
-				refKind: r.refKind,
-			}))}
-			productChoices={data.productChoices}
-		/>
-	</div>
 </Page>

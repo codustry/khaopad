@@ -29,7 +29,7 @@
 <Page width="wide" title={m.cms_audit_log()} description={m.cms_audit_help()}>
 
 	{#if data.items.length === 0}
-		<LoadState count={0} emptyTitle={m.cms_audit_empty()} />
+		<LoadState count={0} emptyTitle={m.cms_audit_empty()} emptyDescription={m.cms_audit_empty_body()} />
 	{:else}
 		<Card class="overflow-hidden p-0">
 			<ul class="divide-y divide-border">

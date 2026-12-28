@@ -3,7 +3,7 @@
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { getLocale } from '$lib/paraglide/runtime';
-	import { ArrowDown, ArrowUp, Trash2 } from '@lucide/svelte';
+	import { ArrowDown, ArrowUp, Plus, Trash2 } from '@lucide/svelte';
 	import { confirmAction, confirmSubmit } from '$lib/components/admin';
 	import { Page, Card, Stack, Banner, FormField, TextInput, Select, EmptyState, Button } from '$lib/components/admin/kit';
 	import type {
@@ -226,12 +226,11 @@
 	width="default"
 	title={m.cms_navigation()}
 	description={m.cms_navigation_help()}
-	secondaryActions={[
-		{
-			label: createMenuOpen ? m.cms_cancel() : m.cms_navigation_new_menu(),
-			onSelect: () => (createMenuOpen = !createMenuOpen)
-		}
-	]}
+	primaryAction={{
+		label: m.cms_navigation_new_menu(),
+		icon: Plus,
+		onSelect: () => (createMenuOpen = true)
+	}}
 	moreActions={activeMenu && activeMenu.key !== 'primary' && activeMenu.key !== 'footer'
 		? [
 				{
@@ -284,8 +283,11 @@
 								{/snippet}
 							</FormField>
 						</div>
-						<div>
+						<div class="flex flex-wrap gap-2">
 							<Button type="submit">{m.cms_navigation_create_menu()}</Button>
+							<Button type="button" variant="outline" onclick={() => (createMenuOpen = false)}>
+								{m.cms_cancel()}
+							</Button>
 						</div>
 					</Stack>
 				</form>
