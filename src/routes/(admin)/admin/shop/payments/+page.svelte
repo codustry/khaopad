@@ -53,7 +53,12 @@
 	<title>{m.shop_admin_payments()} — {adminBrand()}</title>
 </svelte:head>
 
-<Page title={m.shop_admin_payments()} width="narrow">
+<Page
+	title={m.shop_admin_payments()}
+	width="narrow"
+	backHref={resolve('/(admin)/admin/settings')}
+	backLabel={m.cms_settings()}
+>
 	<form
 		id="payments-form"
 		method="POST"
@@ -165,15 +170,26 @@
 						{m.shop_slip_queue_link({ count: data.openSlips })}
 					</LinkAction>
 				{/snippet}
-				<p class="type-body" role="status">
-					{#if data.slipProvider}
+				{#if data.slipProvider}
+					<p class="type-body" role="status">
 						{m.shop_slip_provider_status({
 							name: PROVIDER_NAMES[data.slipProvider] ?? data.slipProvider
 						})}
-					{:else}
+					</p>
+				{:else}
+					<Banner tone="attention">
 						{m.shop_slip_provider_missing()}
-					{/if}
-				</p>
+						{#snippet action()}
+							{#if data.canManageSecrets}
+								<LinkAction href={resolve('/(admin)/admin/settings/secrets')}>
+									{m.shop_slip_provider_setup()}
+								</LinkAction>
+							{:else}
+								<span class="type-help ink-subdued">{m.shop_slip_provider_ask_admin()}</span>
+							{/if}
+						{/snippet}
+					</Banner>
+				{/if}
 				{#if !data.slipStorageReady}
 					<Banner tone="critical">{m.shop_slip_storage_missing()}</Banner>
 				{/if}

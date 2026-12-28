@@ -1,14 +1,17 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { toast } from '$lib/components/admin/toast.svelte';
+	import { DirtyState, guardUnsavedChanges } from '$lib/components/admin';
 	import {
 		Banner,
 		Card,
 		FormField,
 		Page,
+		SaveBar,
 		Stack,
 		SwitchRow,
 		TextInput
@@ -17,7 +20,15 @@
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 	const c = $derived(data.code);
-	let saving = $state(false);
+
+	// One SaveBar, shown once the form changes (admin kit rule 2), instead
+	// of a header Save that was always there.
+	let formEl = $state<HTMLFormElement | null>(null);
+	const snapshot = () =>
+		formEl ? JSON.stringify([...new FormData(formEl)].map(([k, v]) => [k, String(v)])) : '';
+	const dirty = new DirtyState('');
+	onMount(() => dirty.reset(snapshot()));
+	guardUnsavedChanges(() => dirty.dirty, m.admin_unsaved_changes());
 
 	const ERRORS: Record<string, () => string> = {
 		value_percent: m.shop_discount_err_value_percent,
@@ -41,26 +52,27 @@
 <Page
 	title={heading}
 	description={m.shop_discount_edit_fixed()}
-	width="narrow"
+	width="default"
 	backHref={resolve('/(admin)/admin/shop/discounts')}
 	backLabel={m.shop_admin_discounts()}
-	primaryAction={{
-		label: m.admin_save(),
-		form: 'discount-edit-form',
-		loading: saving,
-		loadingLabel: m.admin_saving()
-	}}
 >
 	<form
 		id="discount-edit-form"
 		method="POST"
 		action="?/save"
+		bind:this={formEl}
+		oninput={() => dirty.update(snapshot())}
+		onchange={() => dirty.update(snapshot())}
 		use:enhance={() => {
-			saving = true;
+			dirty.beginSave();
 			return async ({ result, update }) => {
 				await update({ reset: false });
-				saving = false;
-				if (result.type === 'success') toast.success(m.shop_discount_saved());
+				if (result.type === 'success') {
+					dirty.commit(snapshot());
+					toast.success(m.shop_discount_saved());
+				} else {
+					dirty.abortSave();
+				}
 			};
 		}}
 	>
@@ -157,6 +169,7 @@
 								name="min_order_baht"
 								inputmode="decimal"
 								width="short"
+								prefix="฿"
 								value={c.minOrderBaht}
 							/>
 						{/snippet}
@@ -169,5 +182,7 @@
 				</Stack>
 			</Card>
 		</Stack>
+
+		<SaveBar dirty={dirty.dirty} saving={dirty.saving} formId="discount-edit-form" />
 	</form>
 </Page>

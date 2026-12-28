@@ -266,7 +266,6 @@ describe("status labels", () => {
  */
 const CONFIRM_ALLOWED = new Set([
   "/admin/articles/[id]/history/[versionId]/+page.svelte",
-  "/admin/shop/collections/[id]/+page.svelte",
 ]);
 
 describe("confirmations", () => {
