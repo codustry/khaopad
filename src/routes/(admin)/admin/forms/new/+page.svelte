@@ -14,7 +14,7 @@
 
 <Page
 	title={m.cms_forms_new()}
-	width="narrow"
+	width="default"
 	backHref={resolve('/(admin)/admin/forms')}
 	backLabel={m.cms_back_to_forms()}
 >

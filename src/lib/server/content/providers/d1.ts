@@ -2285,6 +2285,28 @@ export class D1ContentProvider implements ContentProvider {
     return rows.length;
   }
 
+  async countCommentsByStatus(): Promise<Record<CommentStatus, number>> {
+    const rows = await this.db
+      .select({
+        status: schema.comments.status,
+        count: sql<number>`count(*)`,
+      })
+      .from(schema.comments)
+      .groupBy(schema.comments.status)
+      .all();
+    const counts: Record<CommentStatus, number> = {
+      pending: 0,
+      approved: 0,
+      spam: 0,
+      archived: 0,
+    };
+    for (const r of rows) {
+      if (r.status in counts)
+        counts[r.status as CommentStatus] = Number(r.count);
+    }
+    return counts;
+  }
+
   async countRecentComments(
     articleId: string,
     ipHash: string,

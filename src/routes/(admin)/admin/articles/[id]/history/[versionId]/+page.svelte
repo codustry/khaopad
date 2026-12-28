@@ -3,8 +3,9 @@
 	import { enhance } from '$app/forms';
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from '$lib/components/admin/admin-title';
-	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui';
-	import { Page } from '$lib/components/admin';
+	import { Page, Card, Banner, confirmSubmit } from '$lib/components/admin';
+	import { getLocale } from '$lib/paraglide/runtime';
+	import { formatDateTime } from '$lib/i18n/format';
 	import type { PageData } from './$types';
 
 	let {
@@ -16,11 +17,9 @@
 	// English localization, falling back to the slug.
 	const articleTitle = $derived(data.article.localizations.en?.title ?? data.article.slug);
 
-	function formatTimestamp(iso: string): string {
-		const d = new Date(iso);
-		if (Number.isNaN(d.getTime())) return iso;
-		return d.toLocaleString();
-	}
+	// The title card names the version's own locale: a version is one
+	// locale's snapshot, so "Title (English) / Title (Thai)" was wrong.
+	const titleLabel = $derived(data.version.locale === 'th' ? m.cms_title_th() : m.cms_title_en());
 
 	const titleChanged = $derived(data.diff.title.before !== data.diff.title.after);
 	const excerptChanged = $derived(data.diff.excerpt.before !== data.diff.excerpt.after);
@@ -37,20 +36,18 @@
 	method="POST"
 	action="?/restore"
 	class="hidden"
-	use:enhance={({ cancel }) => {
-		if (!confirm(m.cms_history_restore_confirm())) {
-			cancel();
-			return;
-		}
-		return async ({ update }) => update();
-	}}
+	use:enhance={confirmSubmit({
+		title: m.cms_history_restore(),
+		body: m.cms_history_restore_confirm(),
+		confirmLabel: m.cms_history_restore(),
+	})}
 ></form>
 
 <Page
 	width="default"
 	primaryAction={{ label: m.cms_history_restore(), form: 'restore-version-form' }}
 	title="v{data.version.version} · {data.version.locale.toUpperCase()}"
-	description={formatTimestamp(data.version.createdAt)}
+	description={formatDateTime(data.version.createdAt, getLocale())}
 	breadcrumbs={[
 		{ label: m.cms_articles(), href: resolve('/(admin)/admin/articles') },
 		{
@@ -65,67 +62,52 @@
 	]}
 >
 
-	{#if form?.error}
-		<div role="alert"
-			class="mb-4 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm text-destructive"
-		>
-			{form.error}
-		</div>
-	{/if}
+	<div class="space-y-[var(--admin-space-section)]">
+		{#if form?.error}
+			<div role="alert">
+				<Banner tone="critical">{form.error}</Banner>
+			</div>
+		{/if}
 
-	{#if !hasAnyChange}
-		<Card>
-			<CardContent class="p-6 text-sm text-muted-foreground">
-				{m.cms_history_no_diff()}
-			</CardContent>
-		</Card>
-	{:else}
-		<div class="space-y-4">
+		{#if !hasAnyChange}
+			<Card>
+				<p class="type-body ink-subdued">{m.cms_history_no_diff()}</p>
+			</Card>
+		{:else}
 			{#if titleChanged}
-				<Card>
-					<CardHeader>
-						<CardTitle class="text-sm">{m.cms_title_en()} / {m.cms_title_th()}</CardTitle>
-					</CardHeader>
-					<CardContent class="space-y-2 text-sm">
+				<Card title={titleLabel}>
+					<div class="type-body space-y-2">
 						<div class="rounded bg-red-100 px-3 py-1.5 text-red-800 line-through dark:bg-red-500/15 dark:text-red-300">
 							{data.diff.title.before}
 						</div>
 						<div class="rounded bg-green-100 px-3 py-1.5 text-green-800 dark:bg-green-500/15 dark:text-green-300">
 							{data.diff.title.after}
 						</div>
-					</CardContent>
+					</div>
 				</Card>
 			{/if}
 
 			{#if excerptChanged}
-				<Card>
-					<CardHeader>
-						<CardTitle class="text-sm">{m.cms_excerpt()}</CardTitle>
-					</CardHeader>
-					<CardContent class="space-y-2 text-sm">
+				<Card title={m.cms_excerpt()}>
+					<div class="type-body space-y-2">
 						<div class="rounded bg-red-100 px-3 py-1.5 text-red-800 line-through dark:bg-red-500/15 dark:text-red-300">
 							{data.diff.excerpt.before || '—'}
 						</div>
 						<div class="rounded bg-green-100 px-3 py-1.5 text-green-800 dark:bg-green-500/15 dark:text-green-300">
 							{data.diff.excerpt.after || '—'}
 						</div>
-					</CardContent>
+					</div>
 				</Card>
 			{/if}
 
 			{#if bodyChanged}
-				<Card>
-					<CardHeader>
-						<CardTitle class="text-sm">{m.cms_body()}</CardTitle>
-					</CardHeader>
-					<CardContent class="p-0">
-						<pre class="overflow-x-auto p-4 text-xs leading-snug font-mono"><code>{#each data.diff.body as op, i (i)}{#if op.kind === 'equal'}<span class="text-muted-foreground">  {op.line}</span>
+				<Card title={m.cms_body()} flush>
+					<pre class="type-help overflow-x-auto p-[var(--admin-space-card)] font-mono"><code>{#each data.diff.body as op, i (i)}{#if op.kind === 'equal'}<span class="text-muted-foreground">  {op.line}</span>
 {:else if op.kind === 'del'}<span class="bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300">- {op.line}</span>
 {:else}<span class="bg-green-100 text-green-800 dark:bg-green-500/15 dark:text-green-300">+ {op.line}</span>
 {/if}{/each}</code></pre>
-					</CardContent>
 				</Card>
 			{/if}
-		</div>
-	{/if}
+		{/if}
+	</div>
 </Page>

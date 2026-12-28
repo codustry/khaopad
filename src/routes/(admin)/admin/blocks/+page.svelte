@@ -1,5 +1,6 @@
 <script lang="ts">
 	import LoadState from '$lib/components/admin/LoadState.svelte';
+	import EmptyState from '$lib/components/admin/EmptyState.svelte';
 	import { enhance } from '$app/forms';
 	import { Button } from '$lib/components/admin/kit';
 	import * as m from '$lib/paraglide/messages';
@@ -134,7 +135,17 @@
 		{/if}
 
 		{#if data.blocks.length === 0}
-			<LoadState count={0} emptyTitle={m.cms_blocks_empty()} />
+			<LoadState count={0}>
+				{#snippet empty()}
+					<EmptyState title={m.cms_blocks_empty_title()} description={m.cms_blocks_empty()}>
+						{#snippet action()}
+							{#if !createOpen}
+								<Button onclick={startCreate}>{m.cms_blocks_new()}</Button>
+							{/if}
+						{/snippet}
+					</EmptyState>
+				{/snippet}
+			</LoadState>
 		{:else}
 			<div class="space-y-2">
 				{#each data.blocks as block (block.id)}

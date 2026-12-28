@@ -4,7 +4,9 @@
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { Card, CardContent } from '$lib/components/ui';
-	import { Page } from '$lib/components/admin';
+	import { Page, Card as KitCard, toast } from '$lib/components/admin';
+	import LoadState from '$lib/components/admin/LoadState.svelte';
+	import { Copy } from '@lucide/svelte';
 
 	let {
 		data
@@ -23,6 +25,15 @@
 			showUser: boolean;
 		};
 	} = $props();
+
+	async function copyUrl() {
+		try {
+			await navigator.clipboard.writeText(data.mcpUrl);
+			toast.success(m.admin_copied());
+		} catch {
+			toast.error(m.cms_media_copy_failed());
+		}
+	}
 </script>
 
 <svelte:head>
@@ -30,14 +41,19 @@
 </svelte:head>
 
 <Page width="wide" title={m.mcp_connected_apps()} description={m.mcp_connected_apps_help()}>
-	<div>
-		<p class="text-sm">
-			MCP URL: <code class="rounded bg-muted px-1.5 py-0.5 break-all">{data.mcpUrl}</code>
-		</p>
-	</div>
+	<div class="space-y-[var(--admin-space-section)]">
+	<KitCard title={m.mcp_url_label()} description={m.mcp_url_help()}>
+		<div class="flex items-center gap-2">
+			<code class="type-body min-w-0 flex-1 break-all rounded-[var(--admin-radius-control)] bg-muted px-3 py-2 font-mono">{data.mcpUrl}</code>
+			<Button type="button" variant="outline" onclick={copyUrl}>
+				<Copy aria-hidden="true" />
+				{m.mcp_url_copy()}
+			</Button>
+		</div>
+	</KitCard>
 
 	{#if data.grants.length === 0}
-		<Card><CardContent class="p-6 text-sm text-muted-foreground">{m.mcp_connected_apps_empty()}</CardContent></Card>
+		<LoadState count={0} emptyTitle={m.mcp_connected_apps_empty()} emptyDescription={m.mcp_connected_apps_empty_body()} />
 	{:else}
 		<ul class="space-y-2">
 			{#each data.grants as g (g.id)}
@@ -61,4 +77,5 @@
 			{/each}
 		</ul>
 	{/if}
+	</div>
 </Page>
