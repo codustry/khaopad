@@ -1,15 +1,17 @@
 <script lang="ts">
 	import { Download } from '@lucide/svelte';
-	import { Button } from '$lib/components/admin/kit';
-	import { Input, Label } from '$lib/components/ui';
 	import {
+		Button,
+		FormField,
+		Select,
+		StatCard,
+		TextInput,
 		Page,
 		IndexTable,
-		MetricTile,
 		EmptyState,
-		type Column,
-		type IndexView
-	} from '$lib/components/admin';
+		type Column
+	} from '$lib/components/admin/kit';
+	import type { IndexView } from '$lib/components/admin';
 	import { formatSatang, type Satang } from '$plugins/shop/money';
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from '$lib/components/admin/admin-title';
@@ -89,40 +91,55 @@
 	{:else if report.by === 'channel'}
 		<span class="font-medium">{CHANNEL_LABELS[r.key]?.() ?? r.key}</span>
 	{:else}
-		<span class="font-mono text-xs">{r.key}</span>
+		<span class="font-mono type-help">{r.key}</span>
 	{/if}
 {/snippet}
-{#snippet mediumCell(r: Row)}<span class="font-mono text-xs">{r.medium ?? '—'}</span>{/snippet}
+{#snippet mediumCell(r: Row)}<span class="font-mono type-help">{r.medium ?? '—'}</span>{/snippet}
 {#snippet ordersCell(r: Row)}{r.orders}{/snippet}
 {#snippet revenueCell(r: Row)}{money(r.revenueSatang)}{/snippet}
 {#snippet aovCell(r: Row)}{money(r.aovSatang)}{/snippet}
 {#snippet netCell(r: Row)}{money(r.netSatang)}{/snippet}
 {#snippet shareCell(r: Row)}{share(r)}{/snippet}
 
+<!-- Phones: the stacked row names every figure ("ออเดอร์ 9"), instead
+     of a line of bare numbers. -->
+{#snippet mobileRow(r: Row)}
+	<div class="flex items-baseline justify-between gap-3">
+		<div class="type-body min-w-0">{@render keyCell(r)}</div>
+		<div class="type-body shrink-0 font-medium tabular-nums">{money(r.revenueSatang)}</div>
+	</div>
+	<dl class="type-help ink-subdued mt-1 flex flex-wrap gap-x-3 gap-y-1">
+		{#if report.by === 'source'}
+			<div class="flex gap-1"><dt>{m.shop_mkt_col_medium()}</dt><dd class="text-foreground">{r.medium ?? '—'}</dd></div>
+		{/if}
+		<div class="flex gap-1"><dt>{m.shop_report_col_orders()}</dt><dd class="text-foreground tabular-nums">{r.orders}</dd></div>
+		<div class="flex gap-1"><dt>{m.shop_mkt_col_aov()}</dt><dd class="text-foreground tabular-nums">{money(r.aovSatang)}</dd></div>
+		<div class="flex gap-1"><dt>{m.shop_mkt_col_share()}</dt><dd class="text-foreground tabular-nums">{share(r)}</dd></div>
+	</dl>
+{/snippet}
+
 {#snippet rangeForm()}
-	<form method="GET" class="flex w-full flex-wrap items-end gap-3">
+	<form method="GET" class="grid w-full grid-cols-1 items-end gap-3 sm:flex sm:flex-wrap">
 		{#if report.by !== 'channel'}<input type="hidden" name="by" value={report.by} />{/if}
-		<div class="space-y-1">
-			<Label for="mkt-from" class="text-xs">{m.shop_report_from()}</Label>
-			<Input id="mkt-from" name="from" type="date" value={report.from} class="w-40" />
-		</div>
-		<div class="space-y-1">
-			<Label for="mkt-to" class="text-xs">{m.shop_report_to()}</Label>
-			<Input id="mkt-to" name="to" type="date" value={report.to} class="w-40" />
-		</div>
+		<FormField label={m.shop_report_from()} class="sm:w-44">
+			{#snippet control(a)}
+				<TextInput id={a.id} name="from" type="date" value={report.from} />
+			{/snippet}
+		</FormField>
+		<FormField label={m.shop_report_to()} class="sm:w-44">
+			{#snippet control(a)}
+				<TextInput id={a.id} name="to" type="date" value={report.to} />
+			{/snippet}
+		</FormField>
 		{#if report.by !== 'discount'}
-			<div class="space-y-1">
-				<Label for="mkt-model" class="text-xs">{m.shop_mkt_model()}</Label>
-				<select
-					id="mkt-model"
-					name="model"
-					value={report.model}
-					class="block h-11 rounded-md border border-input bg-background px-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:text-sm"
-				>
-					<option value="last">{m.shop_mkt_model_last()}</option>
-					<option value="first">{m.shop_mkt_model_first()}</option>
-				</select>
-			</div>
+			<FormField label={m.shop_mkt_model()} class="sm:w-48">
+				{#snippet control(a)}
+					<Select id={a.id} name="model" value={report.model}>
+						<option value="last">{m.shop_mkt_model_last()}</option>
+						<option value="first">{m.shop_mkt_model_first()}</option>
+					</Select>
+				{/snippet}
+			</FormField>
 		{:else}
 			<input type="hidden" name="model" value={report.model} />
 		{/if}
@@ -137,11 +154,11 @@
 	secondaryActions={[{ label: m.shop_report_export_csv(), href: csvHref, icon: Download }]}
 >
 	<div class="space-y-[var(--admin-space-section)]">
-		<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-			<MetricTile lead label={m.shop_mkt_col_revenue()} value={money(report.totals.revenueSatang)} />
-			<MetricTile label={m.shop_report_col_orders()} value={report.totals.orders} />
-			<MetricTile label={m.shop_mkt_col_aov()} value={money(report.totals.aovSatang)} />
-			<MetricTile
+		<div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+			<StatCard lead label={m.shop_mkt_col_revenue()} value={money(report.totals.revenueSatang)} />
+			<StatCard label={m.shop_report_col_orders()} value={report.totals.orders} />
+			<StatCard label={m.shop_mkt_col_aov()} value={money(report.totals.aovSatang)} />
+			<StatCard
 				label={m.shop_mkt_tracked()}
 				value={report.totals.orders > 0
 					? `${Math.round((report.totals.attributedOrders / report.totals.orders) * 100)}%`
@@ -162,12 +179,13 @@
 			viewParam="by"
 			search={false}
 			toolbarExtra={rangeForm}
+			{mobileRow}
 		>
 			{#snippet empty()}
 				<EmptyState class="border-0" title={m.shop_mkt_empty()} />
 			{/snippet}
 		</IndexTable>
 
-		<p class="text-xs text-muted-foreground">{m.shop_mkt_note()}</p>
+		<p class="type-help ink-subdued">{m.shop_mkt_note()}</p>
 	</div>
 </Page>

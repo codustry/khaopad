@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { Button } from '$lib/components/admin/kit';
+	import { Button, SaveBar, TextInput } from '$lib/components/admin/kit';
+	import { resolve } from '$app/paths';
+	import { formatDateTime } from '$lib/i18n/format';
 	import { Download, FileJson } from '@lucide/svelte';
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { getLocale } from '$lib/paraglide/runtime';
-	import { Badge, Input } from '$lib/components/ui';
+	import { Badge } from '$lib/components/ui';
 	import {
 		Banner,
 		Card,
@@ -62,11 +64,20 @@
 
 	const csvHref = $derived(`/admin/privacy/consent.csv${page.url.search}`);
 
-	const fmt = $derived(
-		new Intl.DateTimeFormat(getLocale() === 'th' ? 'th-TH' : 'en-GB', {
-			dateStyle: 'medium',
-			timeStyle: 'short',
-		}),
+	// Settings: one form, one SaveBar (shown once a value changed).
+	// svelte-ignore state_referenced_locally
+	let savedSettings = $state({
+		policyVersion: data.settings.policyVersion,
+		retentionDays: String(data.settings.retentionDays),
+	});
+	// svelte-ignore state_referenced_locally
+	let policyVersion = $state(savedSettings.policyVersion);
+	// svelte-ignore state_referenced_locally
+	let retentionDays = $state(savedSettings.retentionDays);
+	let savingSettings = $state(false);
+	const settingsDirty = $derived(
+		policyVersion !== savedSettings.policyVersion ||
+			String(retentionDays) !== savedSettings.retentionDays,
 	);
 
 	function choices(r: Row): Array<{ label: string; on: boolean }> {
@@ -98,17 +109,17 @@
 </script>
 
 {#snippet timeCell(r: Row)}
-	<span class="text-xs tabular-nums">{fmt.format(new Date(r.createdAt))}</span>
+	<span class="tabular-nums">{formatDateTime(r.createdAt, getLocale())}</span>
 {/snippet}
 {#snippet subjectCell(r: Row)}
-	<span class="block text-xs">
+	<span class="block">
 		{r.userId
 			? m.admin_privacy_user()
 			: r.emailHash
 				? m.admin_privacy_customer()
 				: m.admin_privacy_anonymous()}
 	</span>
-	<span class="block font-mono text-xs text-muted-foreground"
+	<span class="type-help ink-subdued block font-mono"
 		>{(r.userId ?? r.emailHash ?? r.anonId ?? '').slice(0, 16)}</span
 	>
 {/snippet}
@@ -119,17 +130,17 @@
 	>
 {/snippet}
 {#snippet choicesCell(r: Row)}
-	<span class="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+	<span class="type-help flex flex-wrap gap-x-3 gap-y-1">
 		{#each choices(r) as c (c.label)}
 			<span class={c.on ? 'text-foreground' : 'text-muted-foreground line-through'}>{c.label}</span>
 		{/each}
 	</span>
 {/snippet}
 {#snippet sourceCell(r: Row)}
-	<span class="text-xs">{sourceLabel[r.source]?.() ?? r.source}</span>
+	<span>{sourceLabel[r.source]?.() ?? r.source}</span>
 {/snippet}
 {#snippet policyCell(r: Row)}
-	<span class="font-mono text-xs">v{r.policyVersion}</span>
+	<span class="type-help font-mono">v{r.policyVersion}</span>
 {/snippet}
 
 <svelte:head>
@@ -140,6 +151,8 @@
 	width="wide"
 	title={m.cms_privacy()}
 	description={m.admin_privacy_help()}
+	backHref={resolve('/(admin)/admin/settings')}
+	backLabel={m.cms_settings()}
 	secondaryActions={[{ label: m.admin_privacy_export_csv(), href: csvHref, icon: Download }]}
 >
 	<div class="space-y-[var(--admin-space-section)]">
@@ -155,13 +168,27 @@
 			total={data.total}
 		>
 			{#snippet empty()}
-				<EmptyState class="border-0" title={m.admin_privacy_empty()} />
+				<EmptyState class="border-0" title={m.admin_privacy_empty()} description={m.admin_privacy_empty_hint()} />
 			{/snippet}
 		</IndexTable>
 
 		<div class="grid gap-[var(--admin-space-section)] lg:grid-cols-2">
 			<Card title={m.admin_privacy_settings()} id="privacy-settings-card">
-				<form method="POST" action="?/settings" use:enhance class="space-y-4">
+				<form
+					method="POST"
+					action="?/settings"
+					use:enhance={() => {
+						savingSettings = true;
+						return async ({ update, result }) => {
+							await update({ reset: false });
+							savingSettings = false;
+							if (result.type === 'success' && result.data?.settingsSaved) {
+								savedSettings = { policyVersion, retentionDays: String(retentionDays) };
+							}
+						};
+					}}
+					class="space-y-[var(--admin-space-stack)]"
+				>
 					{#if form?.settingsSaved}
 						<Banner tone="success">{m.admin_privacy_saved()}</Banner>
 					{/if}
@@ -171,13 +198,14 @@
 						error={form?.settingsError === 'version' ? m.admin_privacy_invalid_version() : null}
 					>
 						{#snippet control(a)}
-							<Input
+							<TextInput
 								id={a.id}
 								aria-describedby={a.describedBy}
 								aria-invalid={a.invalid}
 								name="policy_version"
-								value={data.settings.policyVersion}
+								bind:value={policyVersion}
 								maxlength={32}
+								width="medium"
 								required
 							/>
 						{/snippet}
@@ -188,7 +216,7 @@
 						error={form?.settingsError === 'retention' ? m.admin_privacy_retention_help() : null}
 					>
 						{#snippet control(a)}
-							<Input
+							<TextInput
 								id={a.id}
 								aria-describedby={a.describedBy}
 								aria-invalid={a.invalid}
@@ -196,12 +224,21 @@
 								type="number"
 								min={data.limits.min}
 								max={data.limits.max}
-								value={String(data.settings.retentionDays)}
+								bind:value={retentionDays}
+								width="short"
 								required
 							/>
 						{/snippet}
 					</Field>
-					<Button type="submit">{m.admin_privacy_save()}</Button>
+					<SaveBar
+						dirty={settingsDirty}
+						saving={savingSettings}
+						saveLabel={m.admin_privacy_save()}
+						onDiscard={() => {
+							policyVersion = savedSettings.policyVersion;
+							retentionDays = savedSettings.retentionDays;
+						}}
+					/>
 				</form>
 			</Card>
 
@@ -211,8 +248,8 @@
 						<Banner tone="success">
 							<p>{m.admin_privacy_dsr_erased({ count: String(form.dsrErased.erased) })}</p>
 							{#if form.dsrErased.retained.length > 0}
-								<p class="mt-1 text-xs font-medium">{m.admin_privacy_dsr_retained()}</p>
-								<ul class="list-disc pl-5 text-xs">
+								<p class="type-help mt-1 font-medium">{m.admin_privacy_dsr_retained()}</p>
+								<ul class="type-help list-disc pl-5">
 									{#each form.dsrErased.retained as r (r.id)}
 										<li>{r.note}</li>
 									{/each}
@@ -235,7 +272,7 @@
 							error={form?.dsrError === 'email' ? m.admin_privacy_dsr_invalid() : null}
 						>
 							{#snippet control(a)}
-								<Input
+								<TextInput
 									id={a.id}
 									aria-describedby={a.describedBy}
 									aria-invalid={a.invalid}
@@ -260,7 +297,7 @@
 								<FileJson class="mr-2 h-4 w-4" />
 								{m.admin_privacy_dsr_export()}
 							</Button>
-							<Button type="button" variant="outline" class="text-destructive" onclick={erase}>
+							<Button type="button" variant="destructive" onclick={erase}>
 								{m.admin_privacy_dsr_erase()}
 							</Button>
 						</div>

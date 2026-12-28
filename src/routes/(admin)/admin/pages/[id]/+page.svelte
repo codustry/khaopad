@@ -73,12 +73,6 @@
 	{title}
 	backHref={resolve('/(admin)/admin/pages')}
 	backLabel={m.cms_pages()}
-	primaryAction={{
-		label: m.admin_save(),
-		form: FORM_ID,
-		loading: saving,
-		loadingLabel: m.admin_saving(),
-	}}
 	{secondaryActions}
 	{moreActions}
 >

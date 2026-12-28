@@ -20,12 +20,6 @@
 	title={m.cms_pages_new()}
 	backHref={resolve('/(admin)/admin/pages')}
 	backLabel={m.cms_pages()}
-	primaryAction={{
-		label: m.cms_save(),
-		form: FORM_ID,
-		loading: saving,
-		loadingLabel: m.admin_saving(),
-	}}
 >
 	<PageForm id={FORM_ID} bind:saving formState={form} action="" submitLabel={m.cms_save()} />
 </Page>

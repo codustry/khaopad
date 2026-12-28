@@ -212,7 +212,7 @@ export const actions: Actions = {
    * job is to unblock password changes. Changing an email stays an
    * admin-assisted operation.
    */
-  updateProfile: async ({ request, locals, platform }) => {
+  updateProfile: async ({ request, locals, platform, cookies }) => {
     if (!locals.user) throw error(401, "Not authenticated");
     // The admin layout's 403-below-author guard runs in its `load` — and
     // SvelteKit runs NO load functions for form actions, so a customer
@@ -242,6 +242,19 @@ export const actions: Actions = {
       return { ok: false, error: "Name must be 120 characters or fewer." };
     }
 
+    // The page saves details and admin language from one form (one
+    // SaveBar). The language is optional here so older clients that post
+    // only name and image keep working; updateLanguage stays for them too.
+    const hasLocale = form.has("adminLocale");
+    const rawLocale = String(form.get("adminLocale") ?? "").trim();
+    const locale = rawLocale === "" ? null : rawLocale;
+    if (hasLocale && locale !== null && !isAdminLocale(locale)) {
+      return { ok: false, error: m.cms_profile_language_invalid() };
+    }
+    const currentLocale = isAdminLocale(locals.user.adminLocale)
+      ? locals.user.adminLocale
+      : null;
+
     const db = drizzle(platform.env.DB, { schema });
     await db
       .update(schema.users)
@@ -251,6 +264,15 @@ export const actions: Actions = {
         updatedAt: new Date().toISOString(),
       })
       .where(eq(schema.users.id, locals.user.id));
+
+    if (hasLocale && locale !== currentLocale) {
+      await saveAdminLocalePreference(platform.env.DB, locals.user.id, locale);
+      if (locale) setAdminLocaleCookie(cookies, locale);
+      else clearAdminLocaleCookie(cookies);
+      // Same as updateLanguage: the locale is resolved before an action
+      // runs, so only a fresh page load renders in the new language.
+      throw redirect(303, "/admin/profile?saved=language");
+    }
 
     return { ok: true, changed: "profile" as const };
   },

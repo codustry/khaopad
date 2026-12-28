@@ -1,12 +1,20 @@
 <script lang="ts">
 	import { Download } from '@lucide/svelte';
-	import { Button } from '$lib/components/admin/kit';
-	import { Input, Label } from '$lib/components/ui';
-	import { Page, DataTable, type Column } from '$lib/components/admin';
+	import {
+		Button,
+		Card,
+		FormField,
+		StatCard,
+		TextInput,
+		Page,
+		DataTable,
+		type Column
+	} from '$lib/components/admin/kit';
 	import { getLocale } from '$lib/paraglide/runtime';
-	import { formatMoney } from '$lib/i18n/format';
+	import { formatDay, formatMoney } from '$lib/i18n/format';
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from '$lib/components/admin/admin-title';
+	import { DAY_COLUMN_PRIORITY } from './day-columns';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -14,14 +22,17 @@
 
 	type DayRow = PageData['report']['days'][number];
 
+	// Headers stay on one line (ออเดอร์ used to break mid-word at 375px).
+	const nowrap = 'whitespace-nowrap';
+
 	const columns: Column<DayRow>[] = [
-		{ key: 'date', header: m.shop_report_col_date(), cell: dateCell },
-		{ key: 'orders', header: m.shop_report_col_orders(), align: 'right', numeric: true, cell: ordersCell },
-		{ key: 'gross', header: m.shop_report_gross(), align: 'right', numeric: true, cell: grossCell },
-		{ key: 'discounts', header: m.shop_report_discounts(), align: 'right', numeric: true, cell: discountsCell },
-		{ key: 'net', header: m.shop_report_net(), align: 'right', numeric: true, cell: netCell },
-		{ key: 'vat', header: m.shop_report_vat(), align: 'right', numeric: true, cell: vatCell, priority: 2 },
-		{ key: 'refunds', header: m.shop_report_refunds(), align: 'right', numeric: true, cell: refundsCell }
+		{ key: 'date', header: m.shop_report_col_date(), cell: dateCell, class: nowrap },
+		{ key: 'orders', header: m.shop_report_col_orders(), align: 'right', numeric: true, cell: ordersCell, class: nowrap },
+		{ key: 'gross', header: m.shop_report_gross(), align: 'right', numeric: true, cell: grossCell, class: nowrap, priority: DAY_COLUMN_PRIORITY.gross },
+		{ key: 'discounts', header: m.shop_report_discounts(), align: 'right', numeric: true, cell: discountsCell, class: nowrap, priority: DAY_COLUMN_PRIORITY.discounts },
+		{ key: 'net', header: m.shop_report_net(), align: 'right', numeric: true, cell: netCell, class: nowrap },
+		{ key: 'vat', header: m.shop_report_vat(), align: 'right', numeric: true, cell: vatCell, class: nowrap, priority: DAY_COLUMN_PRIORITY.vat },
+		{ key: 'refunds', header: m.shop_report_refunds(), align: 'right', numeric: true, cell: refundsCell, class: nowrap, priority: DAY_COLUMN_PRIORITY.refunds }
 	];
 
 	const csvHref = $derived(
@@ -30,7 +41,7 @@
 </script>
 
 {#snippet dateCell(r: DayRow)}
-	<span class="font-mono text-xs">{r.date}</span>
+	<time datetime={r.date} title={r.date}>{formatDay(r.date, getLocale())}</time>
 {/snippet}
 {#snippet ordersCell(r: DayRow)}{r.orders}{/snippet}
 {#snippet grossCell(r: DayRow)}{money(r.grossSatang)}{/snippet}
@@ -38,10 +49,10 @@
 {#snippet netCell(r: DayRow)}{money(r.netSatang)}{/snippet}
 {#snippet vatCell(r: DayRow)}
 	{#if r.vatExclusiveSatang > 0}
-		<div>{money(r.vatExclusiveSatang)} <span class="text-xs text-muted-foreground">({m.shop_report_vat_exclusive_short()})</span></div>
+		<div>{money(r.vatExclusiveSatang)} <span class="type-help ink-subdued">({m.shop_report_vat_exclusive_short()})</span></div>
 	{/if}
 	{#if r.vatIncludedSatang > 0}
-		<div>{money(r.vatIncludedSatang)} <span class="text-xs text-muted-foreground">({m.shop_report_vat_included_short()})</span></div>
+		<div>{money(r.vatIncludedSatang)} <span class="type-help ink-subdued">({m.shop_report_vat_included_short()})</span></div>
 	{/if}
 	{#if r.vatExclusiveSatang === 0 && r.vatIncludedSatang === 0}—{/if}
 {/snippet}
@@ -53,71 +64,63 @@
 	<title>{m.shop_report_title()} — {adminBrand()}</title>
 </svelte:head>
 
-<Page width="wide" title={m.shop_report_title()}>
-
+<Page
+	width="wide"
+	title={m.shop_report_title()}
+	secondaryActions={[{ label: m.shop_report_export_csv(), href: csvHref, icon: Download }]}
+>
 	<div class="space-y-[var(--admin-space-section)]">
 		<!-- ใบกำกับภาษี groundwork: merchant identity from site settings.
 		     The full per-order tax-invoice document is deferred. -->
 		{#if data.merchant.legalName || data.merchant.taxId}
-			<div class="rounded-lg border border-border p-4 text-sm">
+			<Card>
 				{#if data.merchant.legalName}
-					<div class="font-medium">{data.merchant.legalName}</div>
+					<p class="type-label">{data.merchant.legalName}</p>
 				{/if}
 				{#if data.merchant.taxId}
-					<div class="text-muted-foreground">
+					<p class="type-help ink-subdued">
 						{m.shop_report_tax_id()}: {data.merchant.taxId}
-					</div>
+					</p>
 				{/if}
-			</div>
+			</Card>
 		{/if}
 
 		<form method="GET" class="flex flex-wrap items-end gap-3">
-			<div class="space-y-1">
-				<Label for="from" class="text-xs">{m.shop_report_from()}</Label>
-				<Input id="from" name="from" type="date" value={data.report.from} />
-			</div>
-			<div class="space-y-1">
-				<Label for="to" class="text-xs">{m.shop_report_to()}</Label>
-				<Input id="to" name="to" type="date" value={data.report.to} />
-			</div>
-			<Button type="submit" variant="secondary">{m.shop_report_apply()}</Button>
-			<Button href={csvHref} variant="outline" data-sveltekit-preload-data="off">
-				<Download class="mr-2 h-4 w-4" />
-				{m.shop_report_export_csv()}
-			</Button>
+			<FormField label={m.shop_report_from()} class="min-w-0 flex-1 sm:flex-none">
+				{#snippet control(a)}
+					<TextInput id={a.id} name="from" type="date" value={data.report.from} class="sm:w-44" />
+				{/snippet}
+			</FormField>
+			<FormField label={m.shop_report_to()} class="min-w-0 flex-1 sm:flex-none">
+				{#snippet control(a)}
+					<TextInput id={a.id} name="to" type="date" value={data.report.to} class="sm:w-44" />
+				{/snippet}
+			</FormField>
+			<Button type="submit" variant="secondary" class="w-full sm:w-auto">{m.shop_report_apply()}</Button>
 		</form>
 
 		<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-			{#snippet stat(label: string, value: string)}
-				<div class="rounded-lg border border-border p-3">
-					<div class="text-xs text-muted-foreground">{label}</div>
-					<div class="mt-1 text-lg font-semibold tabular-nums">{value}</div>
-				</div>
-			{/snippet}
-			{@render stat(m.shop_report_col_orders(), String(data.report.totals.orders))}
-			{@render stat(m.shop_report_gross(), money(data.report.totals.grossSatang))}
-			{@render stat(m.shop_report_discounts(), money(data.report.totals.discountSatang))}
-			{@render stat(m.shop_report_net(), money(data.report.totals.netSatang))}
-			{@render stat(
-				data.report.totals.vatIncludedSatang > 0 && data.report.totals.vatExclusiveSatang === 0
+			<StatCard label={m.shop_report_col_orders()} value={data.report.totals.orders} />
+			<StatCard label={m.shop_report_gross()} value={money(data.report.totals.grossSatang)} />
+			<StatCard label={m.shop_report_discounts()} value={money(data.report.totals.discountSatang)} />
+			<StatCard label={m.shop_report_net()} value={money(data.report.totals.netSatang)} />
+			<StatCard
+				label={data.report.totals.vatIncludedSatang > 0 && data.report.totals.vatExclusiveSatang === 0
 					? m.shop_report_vat_included()
-					: m.shop_report_vat_collected(),
-				money(data.report.totals.vatExclusiveSatang + data.report.totals.vatIncludedSatang)
-			)}
-			{@render stat(m.shop_report_refunds(), money(data.report.totals.refundSatang))}
+					: m.shop_report_vat_collected()}
+				value={money(data.report.totals.vatExclusiveSatang + data.report.totals.vatIncludedSatang)}
+			/>
+			<StatCard label={m.shop_report_refunds()} value={money(data.report.totals.refundSatang)} />
 		</div>
 
-		<p class="text-xs text-muted-foreground">{m.shop_report_vat_note()}</p>
+		<p class="type-help ink-subdued">{m.shop_report_vat_note()}</p>
 
-		<section>
-			<h2 class="mb-3 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-				{m.shop_report_by_day()}
-			</h2>
-			<DataTable {columns} rows={data.report.days} getKey={(r) => r.date} scrollLabel={m.shop_report_by_day()}>
+		<Card title={m.shop_report_by_day()} flush>
+			<DataTable {columns} rows={data.report.days} getKey={(r) => r.date} scrollLabel={m.shop_report_by_day()} bare>
 				{#snippet empty()}
-					<p class="text-sm text-muted-foreground">{m.shop_report_empty()}</p>
+					<p class="type-body ink-subdued">{m.shop_report_empty()}</p>
 				{/snippet}
 			</DataTable>
-		</section>
+		</Card>
 	</div>
 </Page>

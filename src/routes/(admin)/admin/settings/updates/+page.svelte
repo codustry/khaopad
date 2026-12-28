@@ -6,6 +6,9 @@
   import * as m from "$lib/paraglide/messages";
   import { adminBrand } from "$lib/components/admin/admin-title";
   import { getLocale } from "$lib/paraglide/runtime";
+  // The shared admin formatter: Gregorian year in Thai too, like Reports
+  // and Users (Thai Intl defaults to the Buddhist year, 2569).
+  import { formatDateTime } from "$lib/i18n/format";
   import { Page, StatusBadge } from "$lib/components/admin";
   import { Button } from "$lib/components/admin/kit";
   import type { StatusTone } from "$lib/components/admin/StatusBadge.svelte";
@@ -18,12 +21,6 @@
   let confirmed = $state(false);
   let busy = $state(false);
 
-  const dateFmt = $derived(
-    new Intl.DateTimeFormat(getLocale() === "th" ? "th-TH" : "en-US", {
-      dateStyle: "medium",
-      timeStyle: "short",
-    }),
-  );
 
   const active = $derived(
     !!data.status &&
@@ -162,7 +159,7 @@
       <p class="mt-1 text-sm text-amber-700 dark:text-amber-300">{m.admin_updates_feed_error()}</p>
     {:else}
       <p class="mt-1 text-xs text-muted-foreground">
-        {m.admin_updates_checked_at({ time: dateFmt.format(new Date(data.checkedAt)) })}
+        {m.admin_updates_checked_at({ time: formatDateTime(data.checkedAt, getLocale()) })}
       </p>
     {/if}
   </section>
