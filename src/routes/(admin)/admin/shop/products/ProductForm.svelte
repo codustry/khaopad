@@ -29,7 +29,9 @@
 <script lang="ts">
 	/**
 	 * The product editor, for both a new product and an existing one
-	 * (benchmark §4.5): one form, one SaveBar, one header Save.
+	 * (benchmark §4.5): one form and one SaveBar (admin kit rule 2). Editing
+	 * shows the bar once something changes; a new product keeps it on
+	 * screen as its only Create button.
 	 *
 	 * - Main column: title and description per locale (EN | TH tabs with a
 	 *   "missing Thai" dot), media, pricing / inventory for a single-variant
@@ -63,7 +65,6 @@
 		ArrowLeft,
 		ArrowRight,
 		BarChart3,
-		ExternalLink,
 		GripVertical,
 		ImagePlus,
 		Plus,
@@ -75,6 +76,7 @@
 	import { variantLabel } from '$lib/shop/variant-label';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { Input } from '$lib/components/ui';
+	import { FormField, TextInput } from '$lib/components/admin/kit';
 	import * as Popover from '$lib/components/ui/popover';
 	import { Combobox } from '$lib/components/ui/combobox';
 	import {
@@ -690,7 +692,7 @@
 			? [
 					{
 						label: m.shop_prod_view_storefront(),
-						icon: ExternalLink,
+						// No icon: Page adds the external-link mark itself.
 						href: `/${locale}/products/${product.slug}`,
 						external: true
 					}
@@ -788,18 +790,22 @@
 	</div>
 {/snippet}
 
+<!-- Profit and margin as one compact line ("กำไร ฿90.00 · อัตรากำไร 30%"),
+     not two more field-height rows with dashes. -->
 {#snippet marginFigures(key: string)}
 	{@const mg = marginFor(key)}
-	<div class="block">
-		<span class="text-sm font-medium">{m.shop_prod_profit()}</span>
-		<p class="mt-1 flex h-11 items-center text-sm tabular-nums sm:h-9">{mg ? money(mg.profitSatang) : '–'}</p>
-	</div>
-	<div class="block">
-		<span class="text-sm font-medium">{m.shop_prod_margin()}</span>
-		<p class="mt-1 flex h-11 items-center text-sm tabular-nums sm:h-9 {mg && mg.marginPercent < 0 ? 'text-[color:var(--admin-critical-text)]' : ''}">
-			{mg ? `${formatNumber(mg.marginPercent, locale)}%` : '–'}
-		</p>
-	</div>
+	<dl class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+		<div class="flex items-baseline gap-1.5">
+			<dt class="type-help ink-subdued">{m.shop_prod_profit()}</dt>
+			<dd class="type-body tabular-nums">{mg ? money(mg.profitSatang) : '–'}</dd>
+		</div>
+		<div class="flex items-baseline gap-1.5">
+			<dt class="type-help ink-subdued">{m.shop_prod_margin()}</dt>
+			<dd class="type-body tabular-nums {mg && mg.marginPercent < 0 ? 'ink-critical' : ''}">
+				{mg ? `${formatNumber(mg.marginPercent, locale)}%` : '–'}
+			</dd>
+		</div>
+	</dl>
 {/snippet}
 
 {#snippet continueSellingField(row: Row)}
@@ -822,17 +828,18 @@
 {#snippet weightField(row: Row, named: boolean)}
 	{@const f = fields[row.key]}
 	<div class="flex items-end gap-2">
-		<label class="block min-w-0 flex-1 sm:max-w-[10rem]">
+		<label class="block min-w-0 w-40">
 			<span class="text-sm font-medium">{m.shop_prod_weight()}</span>
-			<Input
+			<TextInput
 				name={named ? `${row.prefix}_weight` : undefined}
 				inputmode="decimal"
 				pattern={'[0-9]+(\\.[0-9]{1,3})?'}
 				bind:value={f.weight}
 				placeholder="0"
+				width="short"
 				readonly={locked('weight', row.key)}
 				aria-describedby={locked('weight', row.key) ? 'tonbab-lock-note' : undefined}
-				class="mt-1 {cellInput} {locked('weight', row.key) ? lockedClass : ''}"
+				class="mt-1 tabular-nums {locked('weight', row.key) ? lockedClass : ''}"
 			/>
 		</label>
 		<label class="block w-24">
@@ -858,7 +865,9 @@
 		<Popover.Trigger
 			class="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-[var(--admin-radius-control)] px-1 text-left text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-7"
 		>
-			<span class="truncate">
+			<!-- Wraps instead of truncating: on a phone the margin % sat past
+			     the cut ("ต้นทุน ฿210.00 · อัตรากำไร …"). -->
+			<span class="min-w-0 break-words">
 				{f.cost.trim()
 					? m.shop_prod_cost_summary({ cost: f.cost.trim(), margin: mg ? `${formatNumber(mg.marginPercent, locale)}%` : '–' })
 					: m.shop_prod_add_cost_weight()}
@@ -869,9 +878,9 @@
 			<p class="text-sm font-medium">{row.title}</p>
 			<label class="block">
 				<span class="text-sm font-medium">{m.shop_prod_cost_per_item()} (฿)</span>
-				<Input bind:value={f.cost} inputmode="decimal" placeholder="0.00" class="mt-1 {cellInput}" />
+				<TextInput bind:value={f.cost} inputmode="decimal" placeholder="0.00" width="short" prefix="฿" class="mt-1 tabular-nums" />
 			</label>
-			<div class="grid grid-cols-2 gap-3">{@render marginFigures(row.key)}</div>
+			{@render marginFigures(row.key)}
 			{@render weightField(row, false)}
 			<label class="flex items-start gap-2 text-sm">
 				<input type="checkbox" bind:checked={f.continueSelling} class="mt-0.5 h-5 w-5 shrink-0 rounded border-input accent-primary sm:h-4 sm:w-4" />
@@ -993,15 +1002,6 @@
 	title={pageTitle}
 	backHref={resolve('/(admin)/admin/shop/products')}
 	backLabel={m.shop_admin_products()}
-	primaryAction={isNew
-		? undefined
-		: {
-				label: m.admin_save(),
-				form: FORM_ID,
-				loading: saving,
-				loadingLabel: m.admin_saving(),
-				disabled: !dirty.dirty
-			}}
 	{secondaryActions}
 	{moreActions}
 >
@@ -1196,50 +1196,68 @@
 					{#if f}
 						{#if isNew}<input type="hidden" name="variant_key" value={row.key} />{/if}
 						<input type="hidden" name={`${row.prefix}_media`} value={f.mediaId} />
+						<!-- Kit rule 4: every money and quantity field is `short`
+						     with its unit, so they line up down the page. -->
 						<Card title={m.shop_prod_pricing()}>
-							<div class="grid gap-4 sm:grid-cols-2">
-								<label class="block">
-									<span class="text-sm font-medium">{m.shop_admin_col_price()} (฿)<span class="text-destructive" aria-hidden="true">*</span></span>
-									<Input
-										name={`${row.prefix}_price`}
-										inputmode="decimal"
-										pattern={'[0-9]+(\\.[0-9]{1,2})?'}
-										required
-										bind:value={f.price}
-										placeholder="0.00"
-										readonly={locked('price', row.key)}
-										aria-describedby={locked('price', row.key) ? 'tonbab-lock-note' : undefined}
-										class="mt-1 {cellInput} {locked('price', row.key) ? lockedClass : ''}"
-									/>
-								</label>
-								<label class="block">
-									<span class="text-sm font-medium">{m.shop_admin_col_compare_at()} (฿)</span>
-									<Input
-										name={`${row.prefix}_compare_at`}
-										inputmode="decimal"
-										pattern={'[0-9]+(\\.[0-9]{1,2})?'}
-										bind:value={f.compareAt}
-										placeholder="0.00"
-										class="mt-1 {cellInput}"
-									/>
-								</label>
+							<div class="flex flex-wrap gap-[var(--admin-space-stack)]">
+								<FormField label="{m.shop_admin_col_price()} (฿)" required class="w-40">
+									{#snippet control(a)}
+										<TextInput
+											id={a.id}
+											name={`${row.prefix}_price`}
+											inputmode="decimal"
+											pattern={'[0-9]+(\\.[0-9]{1,2})?'}
+											required
+											bind:value={f.price}
+											placeholder="0.00"
+											width="short"
+											prefix="฿"
+											readonly={locked('price', row.key)}
+											aria-describedby={locked('price', row.key) ? 'tonbab-lock-note' : undefined}
+											class="tabular-nums {locked('price', row.key) ? lockedClass : ''}"
+										/>
+									{/snippet}
+								</FormField>
+								<FormField label="{m.shop_admin_col_compare_at()} (฿)" class="w-40">
+									{#snippet control(a)}
+										<TextInput
+											id={a.id}
+											name={`${row.prefix}_compare_at`}
+											inputmode="decimal"
+											pattern={'[0-9]+(\\.[0-9]{1,2})?'}
+											bind:value={f.compareAt}
+											placeholder="0.00"
+											width="short"
+											prefix="฿"
+											class="tabular-nums"
+										/>
+									{/snippet}
+								</FormField>
 							</div>
-							<div class="grid gap-4 border-t border-border pt-4 sm:grid-cols-3">
-								<label class="block">
-									<span class="text-sm font-medium">{m.shop_prod_cost_per_item()} (฿)</span>
-									<Input
-										name={`${row.prefix}_cost`}
-										inputmode="decimal"
-										pattern={'[0-9]+(\\.[0-9]{1,2})?'}
-										bind:value={f.cost}
-										placeholder="0.00"
-										readonly={locked('cost', row.key)}
-										aria-describedby={locked('cost', row.key) ? 'cost-help tonbab-lock-note' : 'cost-help'}
-										class="mt-1 {cellInput} {locked('cost', row.key) ? lockedClass : ''}"
-									/>
-								</label>
-								{@render marginFigures(row.key)}
-								<p id="cost-help" class="text-[13px] leading-[18px] text-muted-foreground sm:col-span-3">{m.shop_prod_cost_help()}</p>
+							<div class="space-y-2 border-t border-border pt-4">
+								<div class="flex flex-wrap items-end gap-x-[var(--admin-space-stack)] gap-y-2">
+									<FormField label="{m.shop_prod_cost_per_item()} (฿)" class="w-40">
+										{#snippet control(a)}
+											<TextInput
+												id={a.id}
+												name={`${row.prefix}_cost`}
+												inputmode="decimal"
+												pattern={'[0-9]+(\\.[0-9]{1,2})?'}
+												bind:value={f.cost}
+												placeholder="0.00"
+												width="short"
+												prefix="฿"
+												readonly={locked('cost', row.key)}
+												aria-describedby={locked('cost', row.key) ? 'cost-help tonbab-lock-note' : 'cost-help'}
+												class="tabular-nums {locked('cost', row.key) ? lockedClass : ''}"
+											/>
+										{/snippet}
+									</FormField>
+									<div class="flex min-h-[var(--admin-control-h)] items-center">
+										{@render marginFigures(row.key)}
+									</div>
+								</div>
+								<p id="cost-help" class="type-help ink-subdued">{m.shop_prod_cost_help()}</p>
 							</div>
 						</Card>
 						<Card title={m.shop_prod_inventory()}>
@@ -1254,19 +1272,22 @@
 								</label>
 							</div>
 							{#if isNew}
-								<label class="block sm:max-w-[12rem]">
-									<span class="text-sm font-medium">{m.shop_prod_opening_stock()}</span>
-									<Input
-										type="number"
-										min="0"
-										step="1"
-										inputmode="numeric"
-										name={`${row.prefix}_stock`}
-										bind:value={f.stock}
-										placeholder="0"
-										class="mt-1 {cellInput}"
-									/>
-								</label>
+								<FormField label={m.shop_prod_opening_stock()}>
+									{#snippet control(a)}
+										<TextInput
+											id={a.id}
+											type="number"
+											min="0"
+											step="1"
+											inputmode="numeric"
+											name={`${row.prefix}_stock`}
+											bind:value={f.stock}
+											placeholder="0"
+											width="short"
+											class="tabular-nums"
+										/>
+									{/snippet}
+								</FormField>
 							{:else}
 								<div class="flex flex-wrap items-center justify-between gap-3">
 									<span class="text-sm font-medium">{m.shop_admin_col_stock()}</span>
@@ -1526,7 +1547,7 @@
 												{isNew ? m.shop_prod_variant_and_opening_stock() : m.shop_prod_variant_and_stock()}
 											</span>
 										</th>
-										<th scope="col" class="px-2 py-2">{m.shop_prod_price_compare_at()}</th>
+										<th scope="col" class="whitespace-nowrap px-2 py-2">{m.shop_prod_price_compare_at()}</th>
 										<th scope="col" class="py-2 pl-2 pr-4 sm:pr-5">{m.shop_prod_sku_barcode()}</th>
 									</tr>
 								</thead>

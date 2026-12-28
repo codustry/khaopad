@@ -12,7 +12,7 @@
  * written, so a bad COD fee never leaves PromptPay half-saved.
  */
 import { error, fail, redirect } from "@sveltejs/kit";
-import { canManageSettings } from "$lib/server/auth/permissions";
+import { canManageSettings, hasRole } from "$lib/server/auth/permissions";
 import { logAudit } from "$lib/server/audit";
 import {
   MAX_HOLD_HOURS,
@@ -94,6 +94,9 @@ export const load: PageServerLoad = async ({ locals, platform }) => {
     // Only the provider's name: the key never leaves the server.
     slipProvider: verifier?.name ?? null,
     slipStorageReady: slipBucket(env) !== null,
+    // The verifier key lives on the Credentials screen (super admin only),
+    // so only they get the link from the "not set up" banner.
+    canManageSecrets: hasRole(locals.user!, "super_admin"),
     openSlips: openRow?.n ?? 0,
     slipLimits: {
       minRetention: MIN_SLIP_RETENTION_DAYS,

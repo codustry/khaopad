@@ -261,7 +261,7 @@ describe("status labels", () => {
  * Route files still calling window.confirm(). Only ever shrinks; the
  * per-screen PRs move each onto confirmAction() / ConfirmDialog.
  */
-const CONFIRM_ALLOWED = new Set(["/admin/shop/collections/[id]/+page.svelte"]);
+const CONFIRM_ALLOWED = new Set<string>();
 
 describe("confirmations", () => {
   it("routes use confirmAction()/ConfirmDialog, not window.confirm()", () => {

@@ -127,20 +127,17 @@
 	{/if}
 {/snippet}
 
-{#snippet toggleForm(c: Code)}
-	<form method="POST" action="?/toggle" use:enhance>
-		<input type="hidden" name="id" value={c.id} />
-		<Button type="submit" variant="outline" size="sm">
-			{c.active ? m.shop_admin_disable() : m.shop_admin_enable()}
-		</Button>
-	</form>
+{#snippet actionsCell(c: Code)}
+	{@render rowMenu(c, 'discount-toggle')}
 {/snippet}
 
-{#snippet actionsCell(c: Code)}
+{#snippet rowMenu(c: Code, formPrefix: string)}
 	<!-- 5.2: one ⋯ row menu instead of a row of buttons, so the table fits.
-	     The v1 enable / disable form stays here, submitted by the menu item. -->
+	     The v1 enable / disable form stays here, submitted by the menu item.
+	     `formPrefix` keeps the form id unique: the phone list and the
+	     desktop table are both in the DOM. -->
 	{#if c.engineVersion !== 2}
-		<form id="discount-toggle-{c.id}" method="POST" action="?/toggle" use:enhance class="hidden">
+		<form id="{formPrefix}-{c.id}" method="POST" action="?/toggle" use:enhance class="hidden">
 			<input type="hidden" name="id" value={c.id} />
 		</form>
 	{/if}
@@ -151,7 +148,7 @@
 				? [
 						{
 							label: c.active ? m.shop_admin_disable() : m.shop_admin_enable(),
-							form: `discount-toggle-${c.id}`
+							form: `${formPrefix}-${c.id}`
 						}
 					]
 				: [])
@@ -521,9 +518,9 @@
 				<div class="hidden md:block">
 					<DataTable {columns} rows={data.codes} getKey={(c) => c.id} bare />
 				</div>
-				<!-- Phones: one stacked row per discount, value and status on
-				     the first line and the on/off action under it, all inside
-				     the screen instead of past the edge of a wide table. -->
+				<!-- Phones: one stacked row per discount, value and status at
+				     the end and the row's ⋯ menu beside them, all inside the
+				     screen instead of past the edge of a wide table. -->
 				<div class="md:hidden">
 					<List label={m.shop_admin_discounts()}>
 						{#each data.codes as c (c.id)}
@@ -535,19 +532,20 @@
 									>
 										<span class="type-label break-words {c.engineVersion !== 2 && c.method === 'code' ? 'font-mono' : ''}">{nameOf(c)}</span>
 										<span class="type-help ink-subdued">
-											{typeLabel(c)} · {methodLabel(c)} · {m.shop_admin_col_used()} {usedText(c)}
+											{typeLabel(c)} · {methodLabel(c)} ·
+											<span class="whitespace-nowrap">{m.shop_admin_col_used()} {usedText(c)}</span>
 										</span>
 									</a>
 									<div class="flex shrink-0 flex-col items-end gap-1 pt-2.5">
 										<span class="type-label tabular-nums">{valueText(c)}</span>
 										{@render statusCell(c)}
 									</div>
-								</div>
-								{#if c.engineVersion !== 2}
-									<div class="mt-1 flex justify-end gap-2">
-										{@render toggleForm(c)}
+									<!-- Same ⋯ menu as the desktop table, so every row is the
+									     same height (the old outline Disable button doubled it). -->
+									<div class="shrink-0">
+										{@render rowMenu(c, 'discount-toggle-m')}
 									</div>
-								{/if}
+								</div>
 							</li>
 						{/each}
 					</List>

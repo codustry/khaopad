@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { Button } from '$lib/components/admin/kit';
+	import { Button, LinkAction } from '$lib/components/admin/kit';
 	import { invalidateAll } from '$app/navigation';
 	import { Download, PackageCheck, RefreshCw } from '@lucide/svelte';
 	import {
@@ -147,7 +147,14 @@
 >
 	<div class="space-y-[var(--admin-space-section)]">
 		{#if !data.enabled}
-			<Banner tone="attention">{m.psync_sync_off()}</Banner>
+			<Banner tone="attention">
+				{m.psync_sync_off_short()}
+				{#snippet action()}
+					<LinkAction href={resolve('/(admin)/admin/settings/apps')}>
+						{m.psync_sync_off_action()}
+					</LinkAction>
+				{/snippet}
+			</Banner>
 		{:else}
 			<p class="max-w-3xl text-sm text-muted-foreground">{m.psync_import_intro()}</p>
 

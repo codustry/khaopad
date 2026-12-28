@@ -28,10 +28,9 @@
   "src/routes/(admin)/admin/shop/orders/+page.svelte": 3,
   "src/routes/(admin)/admin/shop/payments/slips/+page.svelte": 14,
   "src/routes/(admin)/admin/shop/products/[id]/+page.svelte": 7,
-  "src/routes/(admin)/admin/shop/products/[id]/analytics/+page.svelte": 9,
   "src/routes/(admin)/admin/shop/products/+page.svelte": 5,
   "src/routes/(admin)/admin/shop/products/import/+page.svelte": 15,
-  "src/routes/(admin)/admin/shop/products/ProductForm.svelte": 108,
+  "src/routes/(admin)/admin/shop/products/ProductForm.svelte": 98,
   "src/routes/(admin)/admin/shop/products/ProductSyncCard.svelte": 12,
   "src/routes/(admin)/admin/signup/+page.svelte": 12,
   "src/routes/(admin)/admin/users/+page.svelte": 3

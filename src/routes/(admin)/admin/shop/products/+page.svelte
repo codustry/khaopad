@@ -251,7 +251,17 @@
 		// the 976px column has no room for it), languages from 1280.
 		{ key: 'type', header: m.shop_admin_product_type(), cell: typeCell, priority: 4 },
 		{ key: 'languages', header: m.shop_prod_col_languages(), cell: languagesCell, priority: 3 },
-		{ key: 'actions', header: m.shop_prod_col_actions(), align: 'right', cell: actionsCell, mobile: 'hidden' }
+		// The header stays for screen readers but takes no width: in Thai
+		// "การดำเนินการ" stacked onto three lines above a ⋯ button.
+		// Font size 0 (not sr-only) keeps the <th> a table cell.
+		{
+			key: 'actions',
+			header: m.shop_prod_col_actions(),
+			align: 'right',
+			cell: actionsCell,
+			mobile: 'hidden',
+			class: '[&:is(th)]:[font-size:0]'
+		}
 	];
 </script>
 
