@@ -36,6 +36,7 @@ import {
   ReceiptText,
   BarChart3,
   Megaphone,
+  Users,
 } from "@lucide/svelte";
 import { defineKhaopadPlugin } from "$lib/plugins/types";
 import {
@@ -103,6 +104,13 @@ registerNavGroup({
       label: m.shop_admin_collections,
       icon: Boxes,
       roles: ["super_admin", "admin", "editor"],
+    },
+    {
+      // #366: who buys — orders, amount spent, subscription per email.
+      href: "/admin/shop/customers",
+      label: m.shop_customers_title,
+      icon: Users,
+      roles: ["super_admin", "admin"],
     },
     {
       href: "/admin/shop/discounts",

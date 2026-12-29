@@ -134,6 +134,7 @@ export class DiscountUnavailableError extends ShopValidationError {
 }
 import { carrierLabel } from "./carriers";
 import { formatSatang, type Satang } from "./money";
+import { actorEmailFor } from "./order-timeline";
 
 // ─── Types ──────────────────────────────────────────────────
 
@@ -1750,10 +1751,21 @@ export class OrderService {
     // Winner-only emission — the CAS guard above means retries never
     // re-fire order.paid.
     this.emit("order.paid", this.eventPayload(paidOrder));
+    // #366: name the provider that took the money (the webhook's or the
+    // staff ledger's, not the one checkout started with) and, for a
+    // staff-recorded payment, who recorded it.
+    const paidVia =
+      input.manual?.provider ??
+      input.provider ??
+      order.providerName ??
+      "provider";
     await this.logEvent({
       orderId: order.id,
       kind: "paid",
-      message: `Payment confirmed (${formatSatang(order.totalSatang as Satang)} via ${order.providerName ?? "provider"})`,
+      message: `Payment confirmed (${formatSatang(order.totalSatang as Satang)} via ${paidVia})`,
+      actorEmail: input.manual
+        ? await actorEmailFor(this.d1, input.manual.createdBy)
+        : null,
       at: nowIso,
     });
 
@@ -1944,6 +1956,8 @@ export class OrderService {
     reason?: string;
     /** 0071: why a reserved discount use is released (event `reason`). */
     cause?: "cancelled" | "expired";
+    /** #366: the staff member who cancelled, for the timeline. */
+    actorEmail?: string | null;
   }): Promise<boolean> {
     const order = await this.db
       .select()
@@ -2087,6 +2101,7 @@ export class OrderService {
       orderId: order.id,
       kind: "cancelled",
       message: input.reason ?? "Order cancelled (payment failed or abandoned)",
+      actorEmail: input.actorEmail ?? null,
       at: nowIso,
     });
     return true;

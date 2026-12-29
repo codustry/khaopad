@@ -30,6 +30,11 @@ function money(text: string, locale: Locale): string {
   return s === null ? text : formatMoney(s, locale);
 }
 
+/** "Heading — staff note", keeping the note as typed. */
+function withNote(base: string, note: string | undefined): string {
+  return note ? `${base} — ${note}` : base;
+}
+
 export function orderEventText(
   message: string | null | undefined,
   locale: Locale,
@@ -61,6 +66,25 @@ export function orderEventText(
     );
   if (message === "Order cancelled (payment failed or abandoned)")
     return m.shop_event_text_cancelled_unpaid({}, o);
+  // #366: staff cancel (older rows carry the email in brackets; the
+  // actor now has its own column).
+  if (/^Cancelled by staff( \(.+\))?$/.test(message))
+    return m.shop_event_text_cancelled_staff({}, o);
+  if ((r = message.match(/^Cash on delivery not collected: ([\s\S]+)$/)))
+    return m.shop_event_text_cod_not_collected({ reason: r[1] }, o);
+  if ((r = message.match(/^Slip approved by (.+)$/)))
+    return m.shop_event_text_slip_approved_by(
+      { provider: providerLabel(r[1], locale) },
+      o,
+    );
+  if (
+    (r = message.match(/^Slip approved as unapplied money(?: — ([\s\S]*))?$/))
+  )
+    return withNote(m.shop_event_text_slip_unapplied({}, o), r[1]);
+  if ((r = message.match(/^Slip approved(?: — ([\s\S]*))?$/)))
+    return withNote(m.shop_event_text_slip_approved({}, o), r[1]);
+  if ((r = message.match(/^Slip rejected(?: — ([\s\S]*))?$/)))
+    return withNote(m.shop_event_text_slip_rejected({}, o), r[1]);
   if ((r = message.match(/^Customer requested a return(?: — ([\s\S]*))?$/)))
     return r[1]
       ? `${m.shop_event_text_return_requested({}, o)} — ${r[1]}`

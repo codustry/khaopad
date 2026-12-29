@@ -45,6 +45,7 @@ describe("buildSidebarTree on the real registry", async () => {
       "/admin/dashboard",
       "/admin/shop/orders > /admin/shop/payments/slips",
       "/admin/shop/products > /admin/shop/collections, /admin/reviews",
+      "/admin/shop/customers",
       "/admin/shop/discounts",
       "group:content > /admin/articles, /admin/pages, /admin/media, /admin/categories, /admin/comments, /admin/forms, /admin/subscribers, /admin/navigation, /admin/blocks, /admin/redirects",
       "/admin/reports > /admin/reports/marketing, /admin/analytics",
@@ -66,7 +67,8 @@ describe("buildSidebarTree on the real registry", async () => {
   });
 
   it("keeps the main list short (the point of the change)", () => {
-    expect(buildSidebarTree(store, "store", "super_admin")).toHaveLength(6);
+    // #366 added Customers (Shopify's order: orders, products, customers).
+    expect(buildSidebarTree(store, "store", "super_admin")).toHaveLength(7);
     expect(buildSidebarTree(website, "website", "super_admin")).toHaveLength(7);
   });
 

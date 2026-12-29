@@ -8,6 +8,8 @@
 	import { discountValueText } from '$lib/shop/discount-value';
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from '$lib/components/admin/admin-title';
+	import { formatAdminDate } from '$lib/i18n/format';
+	import { DISCOUNT_COLUMN_PRIORITY as P, hasEnded } from './list-columns';
 	import type { PageData, ActionData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -79,13 +81,32 @@
 			: null
 	);
 
+	const CLASS_LABELS: Record<string, () => string> = {
+		product: m.shop_discount_combines_product,
+		order: m.shop_discount_combines_order,
+		shipping: m.shop_discount_combines_shipping
+	};
+	/** #366: "Product, Shipping" or "Doesn't combine". */
+	const combinesText = (c: Code) =>
+		c.combinesWith.length === 0
+			? m.shop_discount_combines_none()
+			: c.combinesWith.map((k) => CLASS_LABELS[k]()).join(', ');
+	/** #366: the end of the window; past ends say so. */
+	const endsText = (c: Code) => {
+		if (!c.endsAt) return m.shop_discount_no_end();
+		const date = formatAdminDate(c.endsAt, locale, { withTime: true });
+		return hasEnded(c.endsAt) ? m.shop_discount_ended({ date }) : date;
+	};
+
 	const columns: Column<Code>[] = [
-		{ key: 'code', header: m.shop_admin_col_code(), cell: codeCell },
-		{ key: 'kind', header: m.shop_admin_col_type(), cell: kindCell, priority: 2 },
-		{ key: 'value', header: m.shop_admin_col_value(), align: 'right', numeric: true, cell: valueCell },
-		{ key: 'used', header: m.shop_admin_col_used(), align: 'right', numeric: true, cell: usedCell, priority: 3 },
-		{ key: 'status', header: m.cms_filter_status(), cell: statusCell },
-		{ key: 'actions', header: m.col_actions(), align: 'right', cell: actionsCell }
+		{ key: 'code', header: m.shop_admin_col_code(), cell: codeCell, priority: P.code },
+		{ key: 'kind', header: m.shop_admin_col_type(), cell: kindCell, priority: P.kind },
+		{ key: 'value', header: m.shop_admin_col_value(), align: 'right', numeric: true, cell: valueCell, priority: P.value },
+		{ key: 'used', header: m.shop_admin_col_used(), align: 'right', numeric: true, cell: usedCell, priority: P.used },
+		{ key: 'ends', header: m.shop_admin_col_ends(), cell: endsCell, priority: P.ends },
+		{ key: 'combines', header: m.shop_admin_col_combines(), cell: combinesCell, priority: P.combines },
+		{ key: 'status', header: m.cms_filter_status(), cell: statusCell, priority: P.status },
+		{ key: 'actions', header: m.col_actions(), align: 'right', cell: actionsCell, priority: P.actions }
 	];
 </script>
 
@@ -116,7 +137,15 @@
 {/snippet}
 
 {#snippet usedCell(c: Code)}
-	{usedText(c)}
+	<span class="whitespace-nowrap">{usedText(c)}</span>
+{/snippet}
+
+{#snippet endsCell(c: Code)}
+	<span class="whitespace-nowrap {hasEnded(c.endsAt) ? 'text-destructive' : 'ink-subdued'}">{endsText(c)}</span>
+{/snippet}
+
+{#snippet combinesCell(c: Code)}
+	<span class="whitespace-nowrap ink-subdued">{combinesText(c)}</span>
 {/snippet}
 
 {#snippet statusCell(c: Code)}
@@ -534,6 +563,11 @@
 										<span class="type-help ink-subdued">
 											{typeLabel(c)} · {methodLabel(c)} ·
 											<span class="whitespace-nowrap">{m.shop_admin_col_used()} {usedText(c)}</span>
+										</span>
+										<span class="type-help {hasEnded(c.endsAt) ? 'text-destructive' : 'ink-subdued'}">
+											<!-- "Ended …" and "No end date" name themselves; only a future end gets the label. -->
+											{c.endsAt && !hasEnded(c.endsAt) ? `${m.shop_admin_col_ends()} ${endsText(c)}` : endsText(c)}{#if c.combinesWith.length > 0}
+												· {m.shop_admin_col_combines()} {combinesText(c)}{/if}
 										</span>
 									</a>
 									<div class="flex shrink-0 flex-col items-end gap-1 pt-2.5">

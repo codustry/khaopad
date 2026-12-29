@@ -594,6 +594,20 @@ describe("reuse and duplicate uploads", () => {
   });
 });
 
+/** #366: the order's timeline rows, oldest first. */
+function timeline(orderId: string) {
+  return sqlite
+    .prepare(
+      `SELECT kind, message, actor_email FROM shop_order_events
+        WHERE order_id = ? ORDER BY created_at ASC, rowid ASC`,
+    )
+    .all(orderId) as Array<{
+    kind: string;
+    message: string | null;
+    actor_email: string | null;
+  }>;
+}
+
 describe("staff decisions", () => {
   async function queued(
     id: string,
@@ -636,6 +650,20 @@ describe("staff decisions", () => {
       approved_via: "staff",
       decided_by: "admin-1",
     });
+    // #366: one slip decision and one payment on the timeline, each
+    // naming the staff member, however many times approve ran.
+    expect(timeline("s1")).toEqual([
+      {
+        kind: "paid",
+        message: expect.stringMatching(/via manual\)$/),
+        actor_email: "admin-1@example.com",
+      },
+      {
+        kind: "slip_approved",
+        message: "Slip approved",
+        actor_email: "admin-1@example.com",
+      },
+    ]);
   });
 
   it("concurrent approves → one payment", async () => {
@@ -652,6 +680,9 @@ describe("staff decisions", () => {
     );
     expect(results.every((r) => r.ok)).toBe(true);
     expect(moneyRows("s2")).toHaveLength(1);
+    expect(
+      timeline("s2").filter((e) => e.kind === "slip_approved"),
+    ).toHaveLength(1);
     expect(orderRow("s2").financial_status).toBe("paid");
   });
 
@@ -747,6 +778,11 @@ describe("staff decisions", () => {
       customer_note: "Amount is short",
     });
     expect(orderRow("s5").financial_status).toBe("pending");
+    expect(timeline("s5").at(-1)).toEqual({
+      kind: "slip_rejected",
+      message: "Slip rejected — Amount is short",
+      actor_email: "admin-1@example.com",
+    });
     expect(
       await approveSlip(ctx(), {
         checkId,

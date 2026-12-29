@@ -606,3 +606,92 @@ describe("C4 — operator notification", () => {
     expect(sends).toHaveLength(1);
   });
 });
+
+// ─── #366 — timeline actors, providers and older orders ─────
+
+describe("#366 — the timeline names who did it and backfills older orders", () => {
+  it("a staff-recorded payment names the ledger provider and the staff email", async () => {
+    seedOrder(sqlite, "m1", { financial: "pending" });
+    sqlite
+      .prepare(
+        `INSERT INTO users (id, name, email, email_verified, role, created_at, updated_at)
+         VALUES ('u-staff', 'Staff', 'staff@shop.test', 1, 'admin', ?, ?)`,
+      )
+      .run(NOW, NOW);
+    const paid = await svc.markPaid({
+      orderId: "m1",
+      providerChargeId: "manual:tx1",
+      provider: "manual",
+      method: "bank_transfer",
+      manual: {
+        txId: "ptx_manual_1",
+        amountSatang: 25000,
+        reference: null,
+        note: null,
+        createdBy: "u-staff",
+      },
+    });
+    expect(paid.justPaid).toBe(true);
+    const ev = events(sqlite, "m1").find((e) => e.kind === "paid")!;
+    expect(ev.message?.replace(/\s/g, " ")).toBe(
+      "Payment confirmed (THB 250.00 via manual)",
+    );
+    expect(ev.actor_email).toBe("staff@shop.test");
+  });
+
+  it("a webhook payment names the provider that settled it and no actor", async () => {
+    seedOrder(sqlite, "w1", { financial: "pending" });
+    await svc.markPaid({
+      orderId: "w1",
+      providerChargeId: "pi_1",
+      provider: "stripe",
+    });
+    const ev = events(sqlite, "w1").find((e) => e.kind === "paid")!;
+    expect(ev.message).toContain("via stripe");
+    expect(ev.actor_email).toBeNull();
+  });
+
+  it("a staff cancel records the actor in its own column", async () => {
+    seedOrder(sqlite, "c1", { financial: "pending" });
+    expect(
+      await svc.markCancelled({
+        orderId: "c1",
+        reason: "Cancelled by staff",
+        actorEmail: "staff@shop.test",
+      }),
+    ).toBe(true);
+    expect(events(sqlite, "c1").at(-1)).toEqual({
+      kind: "cancelled",
+      message: "Cancelled by staff",
+      actor_email: "staff@shop.test",
+    });
+  });
+
+  it("an order with no timeline rows shows its own timestamps, newest first", async () => {
+    const { withDerivedEvents } = await import("./order-timeline");
+    const order = {
+      id: "o1",
+      createdAt: "2026-01-01T10:00:00.000Z",
+      paidAt: "2026-01-01T10:00:00.000Z",
+      fulfilledAt: "2026-01-02T09:00:00.000Z",
+      deliveredAt: null,
+      refundedAt: null,
+      cancelledAt: null,
+    };
+    const list = withDerivedEvents(order, []);
+    expect(list.map((e) => e.kind)).toEqual(["fulfilled", "paid", "created"]);
+    expect(list.every((e) => e.derived)).toBe(true);
+
+    // A stored row of a kind wins: no derived duplicate next to it.
+    seedOrder(sqlite, "o2", { financial: "pending" });
+    await svc.markPaid({ orderId: "o2", providerChargeId: "ch_o2" });
+    const stored = await svc.listOrderEvents("o2");
+    const merged = withDerivedEvents(
+      { id: "o2", createdAt: NOW, paidAt: NOW },
+      stored,
+    );
+    expect(merged.filter((e) => e.kind === "paid")).toHaveLength(1);
+    expect(merged.find((e) => e.kind === "paid")!.derived).toBeUndefined();
+    expect(merged.find((e) => e.kind === "created")!.derived).toBe(true);
+  });
+});

@@ -323,8 +323,14 @@
 		return_approved: m.shop_order_event_return_approved,
 		return_received: m.shop_order_event_return_received,
 		return_refunded: m.shop_order_event_return_refunded,
-		return_rejected: m.shop_order_event_return_rejected
+		return_rejected: m.shop_order_event_return_rejected,
+		slip_approved: m.shop_order_event_slip_approved,
+		slip_rejected: m.shop_order_event_slip_rejected,
+		sync: m.shop_order_event_sync
 	};
+	/** Who acted: staff email, "System" for webhooks and jobs, or the order record itself (#366). */
+	const eventActor = (e: { actorEmail: string | null; derived?: boolean }) =>
+		e.derived ? m.shop_order_event_derived() : (e.actorEmail ?? m.shop_order_event_system());
 	const eventLabel = (kind: string) => EVENT_LABELS[kind]?.() ?? kind;
 
 	const ADJUSTMENT_LABELS: Record<string, () => string> = {
@@ -723,7 +729,7 @@
 				{:else}
 					<ol class="relative space-y-4 border-l border-border pl-5">
 						{#each data.events as event (event.id)}
-							<li class="type-body relative">
+							<li class="type-body relative" data-event-kind={event.kind}>
 								<span
 									class="absolute -left-[1.6rem] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-card {event.kind === 'note' ? 'bg-foreground' : 'bg-muted-foreground'}"
 									aria-hidden="true"
@@ -731,7 +737,8 @@
 								<div class="flex flex-wrap items-baseline gap-x-2">
 									<span class="font-medium">{eventLabel(event.kind)}</span>
 									<span class="type-help text-muted-foreground">
-										{formatAdminDate(event.createdAt, locale)}{event.actorEmail ? ` · ${event.actorEmail}` : ''}
+										<time datetime={event.createdAt}>{formatAdminDate(event.createdAt, locale, { withTime: true })}</time>
+										· <span class="break-all" data-event-actor>{eventActor(event)}</span>
 									</span>
 								</div>
 								{#if event.message}

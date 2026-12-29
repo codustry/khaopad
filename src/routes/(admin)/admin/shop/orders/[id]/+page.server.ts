@@ -29,6 +29,7 @@ import { payLinkOffered, payLinkUrl } from "$lib/server/shop/order-access";
 import { DEFAULT_LOCALE } from "$lib/i18n";
 import { logAudit } from "$lib/server/audit";
 import { OrderService, orderHasBeenPaid } from "$plugins/shop/order-service";
+import { withDerivedEvents } from "$plugins/shop/order-timeline";
 import { ShopValidationError } from "$plugins/shop/service";
 import { resolveProviderForRequest } from "$plugins/shop/beam-config.server";
 import { parseBahtToSatang } from "$plugins/shop/money";
@@ -144,7 +145,9 @@ export const load: PageServerLoad = async ({
   // refunding twice.
   return {
     order,
-    events,
+    // #366: orders from before the timeline (or seeded) show their
+    // recorded timestamps instead of an empty card.
+    events: withDerivedEvents(order, events),
     returns,
     fulfillment,
     refundableSatang,
@@ -597,6 +600,7 @@ export const actions: Actions = {
     const cancelled = await svc.markCancelled({
       orderId: order.id,
       reason: `Cash on delivery not collected: ${reason}`,
+      actorEmail: locals.user.email,
     });
     if (!cancelled) {
       return fail(409, { codError: m.shop_cod_cancel_not_open() });
@@ -690,7 +694,8 @@ export const actions: Actions = {
     }
     const cancelled = await svc.markCancelled({
       orderId: params.id,
-      reason: `Cancelled by staff (${locals.user.email})`,
+      reason: "Cancelled by staff",
+      actorEmail: locals.user.email,
     });
     if (!cancelled) {
       return fail(409, {

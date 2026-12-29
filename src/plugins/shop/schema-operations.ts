@@ -75,6 +75,9 @@ export type OrderEventKind =
   | "return_received"
   | "return_refunded"
   | "return_rejected"
+  // #366 — transfer-slip review (slip-service.server.ts).
+  | "slip_approved"
+  | "slip_rejected"
   // #160 Phase E — order created/updated by an external sync push
   // (Tonbab POS). Free-text in SQL, so no migration needed.
   | "sync";
