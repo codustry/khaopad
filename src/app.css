@@ -372,6 +372,22 @@
     --admin-tabbar-h: 0px;
   }
 }
+/* Phone search button (#367, the admin layout's [data-admin-search-fab]):
+ * bottom-left, in thumb reach, above the tab bar and clear of the home
+ * indicator and the notch. Lifted above a page's sticky primary bar
+ * (order "Fulfil items": 44px button + 24px padding + 1px border), and
+ * gone while a SaveBar is on screen, which owns the bottom edge. */
+[data-admin-search-fab] {
+  left: calc(1rem + env(safe-area-inset-left));
+  bottom: calc(var(--admin-tabbar-h) + 0.75rem);
+}
+[data-surface="admin"]:has([data-admin-sticky-primary])
+  [data-admin-search-fab] {
+  bottom: calc(var(--admin-tabbar-h) + 69px + 0.75rem);
+}
+[data-surface="admin"]:has([data-admin-savebar]) [data-admin-search-fab] {
+  display: none;
+}
 /* Keep the shell clear of the notch in landscape (admin sets
  * viewport-fit=cover). */
 .admin-safe-x {

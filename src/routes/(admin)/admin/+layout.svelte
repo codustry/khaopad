@@ -380,8 +380,8 @@
 					{@render children()}
 				</main>
 
-				<!-- Keeps the end of the page clear of the phone tab bar. -->
-				<div class="h-[var(--admin-tabbar-h)] shrink-0 lg:hidden" aria-hidden="true"></div>
+				<!-- Keeps the end of the page clear of the phone tab bar and the search button. -->
+				<div class="h-[calc(var(--admin-tabbar-h)+4rem)] shrink-0 lg:hidden" aria-hidden="true"></div>
 
 				<!-- Phones: four destinations + More (opens the drawer). -->
 				<div inert={mobileOpen}>
@@ -392,6 +392,24 @@
 						moreOpen={mobileOpen}
 						onMore={() => (mobileOpen = !mobileOpen)}
 					/>
+					<!--
+						Phones: search in thumb reach (#367, Shopify mobile's round
+						search button), bottom-left above the tab bar. Opens the same
+						⌘K palette as the top-bar search. app.css places it clear of
+						the safe areas, lifts it over a sticky primary bar and hides
+						it while a SaveBar is on screen.
+					-->
+					<button
+						type="button"
+						onclick={openCommandPalette}
+						data-admin-search-fab
+						class="fixed z-20 grid h-12 w-12 place-items-center rounded-full border border-border bg-card text-foreground shadow-[var(--admin-shadow-overlay)] transition-transform hover:bg-accent focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:translate-y-px motion-reduce:transition-none print:hidden lg:hidden"
+						aria-label={m.admin_search_trigger()}
+						title={m.admin_search_trigger()}
+						aria-haspopup="dialog"
+					>
+						<Search class="h-5 w-5" aria-hidden="true" />
+					</button>
 				</div>
 
 				<!-- ⌘K. Reads the same nav registry the sidebar does. -->

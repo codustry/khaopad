@@ -35,7 +35,7 @@
 	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { Badge } from '$lib/components/ui';
-	import { CircleCheck } from '@lucide/svelte';
+	import { CircleCheck, ShoppingCart } from '@lucide/svelte';
 	import { TrendChart, Sparkline } from '$lib/components/admin';
 	import { Badge as StatusBadge, Banner, Card, EmptyState, LinkAction, List, ListRow, Page, Stack, StatCard, Button } from '$lib/components/admin/kit';
 	import { formatMoney, formatNumber, formatRelativeTime } from '$lib/i18n/format';
@@ -170,7 +170,7 @@
 	title={m.cms_dashboard()}
 	description={m.cms_dashboard_welcome()}
 	primaryAction={data.shop
-		? { label: m.shop_dashboard_view_orders(), href: resolve('/(admin)/admin/shop/orders') }
+		? { label: m.shop_dashboard_view_orders(), phoneIcon: ShoppingCart, href: resolve('/(admin)/admin/shop/orders') }
 		: { label: m.cms_quick_new_article(), href: resolve('/(admin)/admin/articles/new') }}
 	secondaryActions={data.shop
 		? [{ label: m.shop_admin_new_product(), href: resolve('/(admin)/admin/shop/products/new') }]
