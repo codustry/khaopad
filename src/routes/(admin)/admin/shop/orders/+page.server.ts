@@ -16,6 +16,8 @@ import {
   ORDER_SORT_CAP,
   countOrderViews,
   countOrders,
+  orderMetrics,
+  parseMetricPeriod,
   listOrderRows,
   parseOrderListQuery,
   type OrderListRow,
@@ -56,10 +58,11 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
   const page = parsePage(url.searchParams.get("page"));
   const { sort, dir } = parseSort(url, SORTABLE);
 
-  const [total, counts, savedViews] = await Promise.all([
+  const [total, counts, savedViews, metrics] = await Promise.all([
     countOrders(db, query),
     countOrderViews(db),
     listSavedViews(env.DB, locals.user.id, "orders"),
+    orderMetrics(db, parseMetricPeriod(url.searchParams.get("period"))),
   ]);
 
   let orders: OrderListRow[];
@@ -87,6 +90,7 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
     page,
     pageSize: ORDER_PAGE_SIZE,
     counts,
+    metrics,
     savedViews,
     sort,
     dir,

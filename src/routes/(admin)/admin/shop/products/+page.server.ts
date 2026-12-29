@@ -27,6 +27,7 @@ import { parsePage } from "$lib/pagination";
 import { listSavedViews } from "$lib/server/admin/saved-views";
 import { BULK_MAX_IDS, chunk, parseBulkIds } from "$lib/server/admin/bulk";
 import {
+  LOW_STOCK_THRESHOLD,
   PRODUCT_PAGE_SIZE,
   addProductsToCollection,
   distinctValues,
@@ -34,13 +35,21 @@ import {
   listCollectionOptions,
   loadProductIndex,
   parseProductListQuery,
+  productMetrics,
   productViewCounts,
   type ProductListRow,
 } from "$lib/server/shop/admin-products";
 import type { Actions, PageServerLoad } from "./$types";
 
 /** Sortable columns. `sort` never reaches SQL — comparator map only. */
-const SORTABLE = ["title", "status", "price", "inventory", "updated"] as const;
+const SORTABLE = [
+  "title",
+  "status",
+  "price",
+  "inventory",
+  "margin",
+  "updated",
+] as const;
 
 const COMPARATORS = {
   title: byString<ProductListRow>((p) => p.title),
@@ -48,6 +57,8 @@ const COMPARATORS = {
   price: byNumber<ProductListRow>((p) => p.priceFromSatang),
   // Untracked products sort after every tracked count.
   inventory: byNumber<ProductListRow>((p) => (p.tracked ? p.available : null)),
+  // No cost yet sorts after every known margin.
+  margin: byNumber<ProductListRow>((p) => p.marginMinBp),
   updated: byString<ProductListRow>((p) => p.updatedAt),
 };
 
@@ -105,6 +116,8 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
     page,
     pageSize: PRODUCT_PAGE_SIZE,
     counts: productViewCounts(all),
+    metrics: productMetrics(all),
+    lowStockThreshold: LOW_STOCK_THRESHOLD,
     collections,
     vendors: distinctValues(all, "vendor"),
     productTypes: distinctValues(all, "productType"),

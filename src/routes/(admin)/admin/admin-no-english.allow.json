@@ -104,7 +104,9 @@
     "admin_secret_stripe_secret_key_help": "Menu path inside Stripe's own (English) dashboard.",
     "admin_secret_stripe_webhook_secret_help": "Menu path inside Stripe's own (English) dashboard.",
     "admin_ph_font_display": "CSS font-family example.",
-    "admin_ph_sender": "Email address example."
+    "admin_ph_sender": "Email address example.",
+    "shop_csv_help_columns": "Names the CSV column headers the import reads; they must be typed as-is.",
+    "shop_csv_stock_owned_banner": "Names the \"stock\" CSV column header, which must be typed as-is."
   },
   "files": {
     "src/routes/(admin)/admin/hello/+page.svelte": "Reference plugin page, available only in development."
