@@ -40,6 +40,7 @@ const ENTITIES: Record<string, () => string> = {
   article: m.audit_entity_article,
   page: m.audit_entity_page,
   discount: m.audit_entity_discount,
+  shipping: m.audit_entity_shipping,
   order: m.audit_entity_order,
   product: m.audit_entity_product,
   collection: m.audit_entity_collection,

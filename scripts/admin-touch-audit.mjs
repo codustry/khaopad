@@ -68,6 +68,11 @@ const ROUTES = [
   { name: "products", path: "/admin/shop/products" },
   { name: "payments", path: "/admin/shop/payments" },
   { name: "discounts", path: "/admin/shop/discounts" },
+  { name: "shipping", path: "/admin/shop/shipping" },
+  {
+    name: "shipping-method",
+    path: "/admin/shop/shipping/layout_audit_zone/methods/layout_audit_method",
+  },
   { name: "media", path: "/admin/media" },
   { name: "articles", path: "/admin/articles" },
   { name: "reviews", path: "/admin/reviews" },

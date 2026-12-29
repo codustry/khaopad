@@ -33,6 +33,7 @@ import {
   Boxes,
   Ticket,
   Wallet,
+  Truck,
   ReceiptText,
   BarChart3,
   Megaphone,
@@ -154,6 +155,18 @@ registerNavItem("admin", {
   href: "/admin/shop/payments",
   label: m.shop_admin_payments,
   icon: Wallet,
+  roles: ["super_admin", "admin"],
+  plugin: "shop",
+});
+
+// #172: shipping zones, methods and rates. Set up once and changed now
+// and then (courier prices, a free-shipping threshold), so it sits with
+// Payments in the Settings hub, as Shopify keeps Shipping and delivery
+// under Settings. Same roles as Discounts.
+registerNavItem("admin", {
+  href: "/admin/shop/shipping",
+  label: m.shop_shipadm_title,
+  icon: Truck,
   roles: ["super_admin", "admin"],
   plugin: "shop",
 });

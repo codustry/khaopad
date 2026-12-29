@@ -93,6 +93,12 @@ const PARAMS = {
   "shop/orders/[id]": { id: "seed_order_13" },
   "shop/products/[id]": { id: "seed_prod_tote" },
   "shop/products/[id]/analytics": { id: "seed_prod_tote" },
+  "shop/shipping/[zoneId]": { zoneId: "layout_audit_zone" },
+  "shop/shipping/[zoneId]/methods/new": { zoneId: "layout_audit_zone" },
+  "shop/shipping/[zoneId]/methods/[methodId]": {
+    zoneId: "layout_audit_zone",
+    methodId: "layout_audit_method",
+  },
 };
 
 const ROUTES_DIR = join(process.cwd(), "src", "routes", "(admin)", "admin");

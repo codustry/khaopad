@@ -34,6 +34,15 @@ pnpm exec wrangler d1 execute "$DB_NAME" --local \
 # (title link, value, "Manage" link) and the audit measures those too.
 pnpm exec wrangler d1 execute "$DB_NAME" --local --command "INSERT OR REPLACE INTO shop_discount_codes (id, code, kind, value_percent, active, description, created_at, updated_at, method, engine_version, title, title_localizations_json, type, discount_class, value_json, source, status) VALUES ('dsc_touch_audit_v2', 'AUTO-TOUCHAUDITV2', 'percent', 10, 1, 'Touch audit promotion', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 'automatic', 2, 'Touch audit 10% off', '{\"en\":\"Touch audit 10% off\",\"th\":\"ลด 10% (ตรวจปุ่ม)\"}', 'amount_off_order', 'order', '{\"kind\":\"percent\",\"percent\":10,\"max_discount_satang\":null}', 'admin', 'active');"
 
+# One shipping zone with a weight-tier method (#172), so the audits open
+# the zone and method editors. Laos, not Thailand: an e2e run may still
+# create a Thailand zone on the same fixture.
+pnpm exec wrangler d1 execute "$DB_NAME" --local --command "
+INSERT OR REPLACE INTO shop_shipping_zones (id, name, priority, country_codes, created_at, updated_at) VALUES ('layout_audit_zone', 'Laos', 50, '[\"LA\"]', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z');
+INSERT OR REPLACE INTO shop_shipping_methods (id, zone_id, name, rate_type, active, position) VALUES ('layout_audit_method', 'layout_audit_zone', 'Standard', 'weight_bracket', 1, 1);
+INSERT OR REPLACE INTO shop_shipping_rates (id, method_id, upper_bound_grams, upper_bound_satang, amount_satang) VALUES ('layout_audit_rate_1', 'layout_audit_method', 1000, NULL, 15000), ('layout_audit_rate_2', 'layout_audit_method', NULL, NULL, 30000);
+"
+
 # One page, form, content type + entry and article version, so the
 # layout audit (scripts/admin-layout-audit.mjs) can open every detail
 # screen under /admin, not only the shop ones.
