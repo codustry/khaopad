@@ -273,8 +273,11 @@ describe("buildDrawerTree: every screen two taps from More (#367)", async () => 
     const settings = tree.at(-1)!;
     expect(settings.href).toBe("/admin/settings");
     const kids = settings.children.map((c) => c.href);
-    expect(kids[0]).toBe("/admin/shop/payments");
-    expect(kids[1]).toBe("/admin/users");
+    expect(kids.slice(0, 3)).toEqual([
+      "/admin/shop/payments",
+      "/admin/shop/shipping",
+      "/admin/users",
+    ]);
     expect(kids).toContain("/admin/settings/seo");
     expect(kids).not.toContain("/admin/profile");
   });
