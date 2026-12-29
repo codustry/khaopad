@@ -37,7 +37,7 @@
 	import { Badge } from '$lib/components/ui';
 	import { CircleCheck } from '@lucide/svelte';
 	import { TrendChart, Sparkline } from '$lib/components/admin';
-	import { Badge as StatusBadge, Card, EmptyState, LinkAction, List, ListRow, Page, Stack, StatCard, Button } from '$lib/components/admin/kit';
+	import { Badge as StatusBadge, Banner, Card, EmptyState, LinkAction, List, ListRow, Page, Stack, StatCard, Button } from '$lib/components/admin/kit';
 	import { formatMoney, formatNumber, formatRelativeTime } from '$lib/i18n/format';
 	import { auditEntityLabel, auditVerbLabel } from '$lib/admin/audit-label';
 	import SiteTypeCard from '$lib/components/admin/SiteTypeCard.svelte';
@@ -176,6 +176,15 @@
 		? [{ label: m.shop_admin_new_product(), href: resolve('/(admin)/admin/shop/products/new') }]
 		: []}
 >
+	<!-- #172: no shipping set up means checkout charges ฿0 for delivery. -->
+	{#if data.shippingUnset}
+		<Banner tone="critical" title={m.shop_shipadm_none_title()} class="mb-[var(--admin-space-section)]">
+			{m.shop_shipadm_none_body()}
+			{#snippet action()}
+				<LinkAction href={resolve('/(admin)/admin/shop/shipping')}>{m.shop_shipadm_set_up()}</LinkAction>
+			{/snippet}
+		</Banner>
+	{/if}
 	{#if isFreshInstall}
 		<!--
 			A brand-new install used to render eight panels, six of them

@@ -15,6 +15,8 @@ import { getEnabledPlugins } from "$lib/server/plugins/enabled";
 import { isFreshSite, siteTypeFromPlugins } from "$lib/plugins/site-type";
 import { shopOrders } from "$plugins/shop/schema-cart";
 import { collectedOrderTotals } from "$plugins/shop/finance-report";
+import { loadShippingConfig } from "$plugins/shop/shipping";
+import { shippingHealth } from "$plugins/shop/shipping-admin";
 import {
   shopInventoryItems,
   shopInventoryLevels,
@@ -407,8 +409,18 @@ export const load: PageServerLoad = async ({ locals, platform }) => {
         ).catch(() => null)
       : null;
 
+  // #172: with no zone/method, checkout charges ฿0 shipping. Said here
+  // too, not only on the Shipping screen, because nobody opens a screen
+  // they do not know they need. A failed read never nags.
+  const shippingUnset = shop
+    ? await loadShippingConfig(platform.env.DB)
+        .then((c) => !shippingHealth(c).configured)
+        .catch(() => false)
+    : false;
+
   return {
     shop,
+    shippingUnset,
     siteType,
     fresh,
     stats: {
