@@ -57,6 +57,14 @@ describe("successMessageFor", () => {
 
   it("has a built-in line per language when neither is set", () => {
     expect(successMessageFor({}, "th")).toMatch(/ขอบคุณ/);
+    // #202: any supported locale can carry its own message; one without
+    // falls back to English.
+    expect(successMessageFor({ en: "Thanks", de: "Danke" }, "de")).toBe(
+      "Danke",
+    );
+    expect(successMessageFor({ en: "Thanks", th: "ขอบคุณ" }, "ru")).toBe(
+      "Thanks",
+    );
     expect(successMessageFor({}, "en")).toMatch(/Thanks/);
   });
 });

@@ -23,6 +23,9 @@ function addItemEvent(fields: Record<string, string>) {
       user: { id: "u1", role: "editor" },
       content: {
         listMenus: async () => [{ id: "m1", items: [] }],
+        getSettings: async () => ({
+          supportedLocales: ["en", "th", "zh", "de", "ru"],
+        }),
         createNavigationItem: async (input: unknown) => {
           created.push(input);
           return { id: "n1" };
@@ -127,5 +130,23 @@ describe("navItemHref on render", () => {
     expect(navItemHref(item({ kind: "bogus" as never }), "en", lookup)).toBe(
       "#",
     );
+  });
+
+  it("stores a label for every supported locale (#202)", async () => {
+    const { event, created } = addItemEvent({
+      menu_id: "m1",
+      label_en: "About",
+      label_th: "เกี่ยวกับ",
+      label_de: "Über uns",
+      label_xx: "forged",
+      kind: "custom",
+      custom_url: "/about",
+    });
+    expect(statusOf(await actions.addItem(event))).toBe(200);
+    expect((created[0] as { labels: unknown }).labels).toEqual({
+      en: "About",
+      th: "เกี่ยวกับ",
+      de: "Über uns",
+    });
   });
 });

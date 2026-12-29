@@ -4,6 +4,11 @@ import { logAudit } from "$lib/server/audit";
 import { fieldListProblem } from "$lib/server/forms";
 import { fieldListError } from "../field-list-error";
 import { slugify } from "$lib/utils";
+import {
+  orderLocales,
+  parseLocaleList,
+  readLocaleMap,
+} from "$lib/i18n/locale-fields";
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -11,7 +16,14 @@ export const load: PageServerLoad = async ({ locals }) => {
   if (!canManageTaxonomy(locals.user)) {
     throw error(403, "Editors and above can manage forms.");
   }
-  return {};
+  const settings = await locals.content.getSettings();
+  // #202 — one thank-you message field per supported locale.
+  return {
+    locales: orderLocales(
+      settings.supportedLocales ?? ["en", "th"],
+      settings.defaultLocale,
+    ),
+  };
 };
 
 export const actions: Actions = {
@@ -25,8 +37,18 @@ export const actions: Actions = {
     const keyRaw = String(fd.get("key") ?? "").trim();
     const enabled = fd.get("enabled") === "on";
     const fieldsRaw = String(fd.get("fields") ?? "");
-    const successEn = String(fd.get("success_en") ?? "").trim();
-    const successTh = String(fd.get("success_th") ?? "").trim();
+    // #202 — one thank-you message per supported locale. A locale the
+    // form did not post (e.g. removed from Supported locales) keeps its
+    // stored message.
+    const settings = await locals.content.getSettings();
+    const successMessages =
+      readLocaleMap(
+        fd,
+        "success",
+        parseLocaleList([...(settings.supportedLocales ?? []), "en", "th"]),
+        undefined,
+        { maxLength: 500 },
+      ) ?? {};
 
     const key = slugify(keyRaw || label);
     if (!key || !label) {
@@ -60,10 +82,7 @@ export const actions: Actions = {
       label,
       fields,
       enabled,
-      successMessages: {
-        ...(successEn ? { en: successEn } : {}),
-        ...(successTh ? { th: successTh } : {}),
-      },
+      successMessages,
       createdBy: locals.user.id,
     });
     if (platform?.env?.DB) {

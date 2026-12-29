@@ -4,6 +4,11 @@ import { logAudit } from "$lib/server/audit";
 import { slugify } from "$lib/utils";
 import { safeNavUrl } from "$lib/safe-url";
 import type { NavigationItemKind } from "$lib/server/content/types";
+import {
+  orderLocales,
+  parseLocaleList,
+  readLocaleMap,
+} from "$lib/i18n/locale-fields";
 import type { Actions, PageServerLoad } from "./$types";
 
 const NAV_ITEM_KINDS = [
@@ -39,15 +44,22 @@ export const load: PageServerLoad = async ({ locals }) => {
 
   // Pages, articles, categories, tags — surfaced for the picker so
   // editors can wire any of them as menu items without typing IDs.
-  const [pages, articles, categories, tags] = await Promise.all([
+  const [pages, articles, categories, tags, settings] = await Promise.all([
     locals.content.listPages({ status: "published" }),
     locals.content.listArticles({ status: "published", limit: 50 }),
     locals.content.listCategories(),
     locals.content.listTags(),
+    locals.content.getSettings(),
   ]);
 
   return {
     menus,
+    // #202 — one label field per supported locale, Thai first. English
+    // is always offered: it is the required fallback label.
+    locales: orderLocales(
+      [...(settings.supportedLocales ?? ["en", "th"]), "en"],
+      settings.defaultLocale,
+    ),
     targets: {
       pages: pages.map((p) => ({
         id: p.id,
@@ -121,8 +133,19 @@ export const actions: Actions = {
       return fail(403, { error: "Forbidden" });
     const form = await request.formData();
     const menuId = String(form.get("menu_id") ?? "").trim();
-    const labelEn = String(form.get("label_en") ?? "").trim();
-    const labelTh = String(form.get("label_th") ?? "").trim();
+    // #202 — labels for every supported locale, not just en/th. English
+    // stays required: the public menu falls back to it for any locale
+    // without its own label.
+    const settings = await locals.content.getSettings();
+    const labels =
+      readLocaleMap(
+        form,
+        "label",
+        parseLocaleList(["en", ...(settings.supportedLocales ?? ["th"])]),
+        undefined,
+        { maxLength: 200 },
+      ) ?? {};
+    const labelEn = labels.en ?? "";
     const kindRaw = String(form.get("kind") ?? "custom");
     const targetId = String(form.get("target_id") ?? "").trim() || null;
     const customUrlRaw = String(form.get("custom_url") ?? "").trim() || null;
@@ -153,7 +176,7 @@ export const actions: Actions = {
     const position = topLevel.length;
     const item = await locals.content.createNavigationItem({
       menuId,
-      labels: { en: labelEn, ...(labelTh ? { th: labelTh } : {}) },
+      labels: { ...labels, en: labelEn },
       kind,
       targetId: kind === "custom" ? null : targetId,
       customUrl: kind === "custom" ? customUrl : null,

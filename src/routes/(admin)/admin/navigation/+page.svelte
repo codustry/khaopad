@@ -6,6 +6,7 @@
 	import { ArrowDown, ArrowUp, Plus, Trash2 } from '@lucide/svelte';
 	import { confirmAction, confirmSubmit } from '$lib/components/admin';
 	import { Page, Card, Stack, Banner, FormField, TextInput, Select, EmptyState, Button } from '$lib/components/admin/kit';
+	import LocaleFields from '$lib/components/admin/LocaleFields.svelte';
 	import type {
 		NavigationMenuRecord,
 		NavigationItemKind,
@@ -17,6 +18,7 @@
 	}: {
 		data: {
 			menus: NavigationMenuRecord[];
+			locales: string[];
 			targets: {
 				pages: Array<{ id: string; slug: string; title: string }>;
 				articles: Array<{ id: string; slug: string; title: string }>;
@@ -35,8 +37,8 @@
 	let activeMenuId = $state<string | null>(data.menus[0]?.id ?? null);
 
 	// Add-item form state, scoped to the active menu.
-	let addLabelEn = $state('');
-	let addLabelTh = $state('');
+	// #202 — one label per supported locale (`label_<code>`).
+	let addLabels = $state<Record<string, Record<string, string>>>({ label: {} });
 	let addKind = $state<NavigationItemKind>('page');
 	let addTargetId = $state('');
 	let addCustomUrl = $state('');
@@ -97,8 +99,7 @@
 	}
 
 	function resetAdd() {
-		addLabelEn = '';
-		addLabelTh = '';
+		addLabels = { label: {} };
 		addKind = 'page';
 		addTargetId = '';
 		addCustomUrl = '';
@@ -340,18 +341,12 @@
 				>
 					<input type="hidden" name="menu_id" value={activeMenu.id} />
 					<Stack>
-						<div class="grid gap-[var(--admin-space-stack)] md:grid-cols-2 [&>*]:min-w-0">
-							<FormField label={`${m.cms_navigation_label()} (${m.admin_article_content_th()})`}>
-								{#snippet control(a)}
-									<TextInput id={a.id} name="label_th" bind:value={addLabelTh} />
-								{/snippet}
-							</FormField>
-							<FormField label={`${m.cms_navigation_label()} (${m.admin_article_content_en()})`} required>
-								{#snippet control(a)}
-									<TextInput id={a.id} name="label_en" bind:value={addLabelEn} required />
-								{/snippet}
-							</FormField>
-						</div>
+						<LocaleFields
+							locales={data.locales}
+							fields={[{ prefix: 'label', label: m.cms_navigation_label(), maxlength: 200 }]}
+							requiredLocales={['en']}
+							bind:values={addLabels}
+						/>
 						<div class="grid gap-[var(--admin-space-stack)] md:grid-cols-2 [&>*]:min-w-0">
 							<FormField label={m.cms_navigation_kind()}>
 								{#snippet control(a)}

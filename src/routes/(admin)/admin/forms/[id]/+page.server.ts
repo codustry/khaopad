@@ -5,6 +5,11 @@ import { fieldListProblem } from "$lib/server/forms";
 import { fieldListError } from "../field-list-error";
 import { slugify } from "$lib/utils";
 import type { FormSubmissionStatus } from "$lib/server/content/types";
+import {
+  orderLocales,
+  parseLocaleList,
+  readLocaleMap,
+} from "$lib/i18n/locale-fields";
 import type { Actions, PageServerLoad } from "./$types";
 
 const SUBMISSION_LIMIT = 100;
@@ -19,7 +24,16 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   const submissions = await locals.content.listFormSubmissions(form.id, {
     limit: SUBMISSION_LIMIT,
   });
-  return { form, submissions };
+  const settings = await locals.content.getSettings();
+  return {
+    form,
+    submissions,
+    // #202 — one thank-you message field per supported locale.
+    locales: orderLocales(
+      settings.supportedLocales ?? ["en", "th"],
+      settings.defaultLocale,
+    ),
+  };
 };
 
 export const actions: Actions = {
@@ -36,8 +50,18 @@ export const actions: Actions = {
     const keyRaw = String(fd.get("key") ?? "").trim();
     const enabled = fd.get("enabled") === "on";
     const fieldsRaw = String(fd.get("fields") ?? "");
-    const successEn = String(fd.get("success_en") ?? "").trim();
-    const successTh = String(fd.get("success_th") ?? "").trim();
+    // #202 — one thank-you message per supported locale. A locale the
+    // form did not post (e.g. removed from Supported locales) keeps its
+    // stored message.
+    const settings = await locals.content.getSettings();
+    const successMessages =
+      readLocaleMap(
+        fd,
+        "success",
+        parseLocaleList([...(settings.supportedLocales ?? []), "en", "th"]),
+        existing.successMessages,
+        { maxLength: 500 },
+      ) ?? {};
     const key = slugify(keyRaw || label);
 
     if (!key || !label) {
@@ -73,10 +97,7 @@ export const actions: Actions = {
       label,
       fields,
       enabled,
-      successMessages: {
-        ...(successEn ? { en: successEn } : {}),
-        ...(successTh ? { th: successTh } : {}),
-      },
+      successMessages,
     });
     if (platform?.env?.DB) {
       await logAudit(

@@ -16,7 +16,7 @@
 		data,
 		form
 	}: {
-		data: { form: FormRecord; submissions: FormSubmissionRecord[] };
+		data: { form: FormRecord; submissions: FormSubmissionRecord[]; locales: string[] };
 		form: { ok?: boolean; error?: string } | null;
 	} = $props();
 
@@ -79,6 +79,7 @@
 		formState={form}
 		action="?/save"
 		saveLabel={m.cms_save()}
+		locales={data.locales}
 	/>
 
 	<Card
