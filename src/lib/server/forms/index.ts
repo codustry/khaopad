@@ -200,16 +200,22 @@ const DEFAULT_SUCCESS: Record<"en" | "th", string> = {
 
 /**
  * The thank-you message for a submission, in the visitor's language.
- * Falls back to the other language's message when only one is set, and
- * to a built-in line when neither is.
+ * Any supported locale can have its own message (#202). A locale without
+ * one falls back to English, then Thai, and to a built-in line when no
+ * message is set at all.
  */
 export function successMessageFor(
-  messages: { en?: string; th?: string },
+  messages: Partial<Record<string, string>>,
   locale: string | null | undefined,
 ): string {
-  const lang: "en" | "th" = locale === "th" ? "th" : "en";
-  const other = lang === "th" ? "en" : "th";
-  return messages[lang] || messages[other] || DEFAULT_SUCCESS[lang];
+  const builtIn: "en" | "th" = locale === "th" ? "th" : "en";
+  const other = builtIn === "th" ? "en" : "th";
+  return (
+    (locale ? messages[locale] : undefined) ||
+    messages[builtIn] ||
+    messages[other] ||
+    DEFAULT_SUCCESS[builtIn]
+  );
 }
 
 /**

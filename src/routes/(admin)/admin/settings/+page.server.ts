@@ -9,6 +9,7 @@ import {
   OPTIONAL_PLUGIN_SLUGS,
   normalizeEnabledPlugins,
 } from "$lib/plugins/optional";
+import { parseLocaleList, readLocaleMap } from "$lib/i18n/locale-fields";
 import type { Actions, PageServerLoad } from "./$types";
 
 /**
@@ -54,14 +55,6 @@ function requireSettingsManager(locals: App.Locals) {
   if (!canManageSettings(locals.user)) {
     throw error(403, "Only admins and super admins can manage site settings.");
   }
-}
-
-/** Coerce a comma-separated locale string (e.g. "en,th") into a clean array. */
-function parseLocales(input: string): string[] {
-  return input
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
 }
 
 /** Loose locale shape — narrowed to the project's Locale union by the time
@@ -147,10 +140,6 @@ export const actions: Actions = {
     const themeFontDisplay = String(
       form.get("theme_font_display") ?? "",
     ).trim();
-    const heroTitleEn = String(form.get("hero_title_en") ?? "").trim();
-    const heroTitleTh = String(form.get("hero_title_th") ?? "").trim();
-    const heroSubtitleEn = String(form.get("hero_subtitle_en") ?? "").trim();
-    const heroSubtitleTh = String(form.get("hero_subtitle_th") ?? "").trim();
 
     // #193 — Features card. One checkbox per installed optional plugin,
     // named `feature_<slug>`. Reading them by iterating the KNOWN slug
@@ -220,7 +209,10 @@ export const actions: Actions = {
           "Display font must be a plain font-family list (letters, digits, spaces, commas, hyphens — no quotes), e.g. Playfair Display, serif.",
       });
     }
-    const supported = parseLocales(supportedLocalesRaw);
+    // Shared parser: trimmed, lower-cased, de-duplicated locale codes. The
+    // same list drives the per-locale fields, so a code that would make an
+    // unusable field name never gets stored.
+    const supported = parseLocaleList(supportedLocalesRaw);
     if (supported.length === 0) {
       return fail(400, { error: "At least one supported locale is required." });
     }
@@ -229,6 +221,31 @@ export const actions: Actions = {
         error: `Default locale "${defaultLocale}" must be one of the supported locales (${supported.join(", ")}).`,
       });
     }
+
+    // #202 — hero copy is a locale map with one field per supported
+    // locale. Read every locale the form could have rendered (the list as
+    // just submitted plus the one it was loaded with) and keep stored
+    // values for locales the form did not post, so dropping a language
+    // from Supported locales does not erase its copy.
+    const current = await locals.content.getSettings();
+    const heroLocales = parseLocaleList([
+      ...supported,
+      ...(current.supportedLocales ?? []),
+    ]);
+    const homepageHeroTitle = readLocaleMap(
+      form,
+      "hero_title",
+      heroLocales,
+      current.homepageHeroTitle,
+      { maxLength: 200 },
+    );
+    const homepageHeroSubtitle = readLocaleMap(
+      form,
+      "hero_subtitle",
+      heroLocales,
+      current.homepageHeroSubtitle,
+      { maxLength: 500 },
+    );
 
     try {
       await locals.content.updateSettings({
@@ -262,7 +279,7 @@ export const actions: Actions = {
         // Merchant tax identity (v3.17 D5) — finance report header.
         merchantLegalName: merchantLegalName || undefined,
         merchantTaxId: merchantTaxId || undefined,
-        // Design (v3.17 D6). Hero objects collapse to undefined when
+        // Design (v3.17 D6). Hero maps (built above) are undefined when
         // every locale is blank so the settings rows get deleted
         // rather than storing husks.
         themePrimaryColor: themePrimaryColor || undefined,
@@ -274,20 +291,8 @@ export const actions: Actions = {
         themeAccentColor: themeAccentColor || undefined,
         themeRadius: themeRadius || undefined,
         themeFontDisplay: themeFontDisplay || undefined,
-        homepageHeroTitle:
-          heroTitleEn || heroTitleTh
-            ? {
-                ...(heroTitleEn ? { en: heroTitleEn } : {}),
-                ...(heroTitleTh ? { th: heroTitleTh } : {}),
-              }
-            : undefined,
-        homepageHeroSubtitle:
-          heroSubtitleEn || heroSubtitleTh
-            ? {
-                ...(heroSubtitleEn ? { en: heroSubtitleEn } : {}),
-                ...(heroSubtitleTh ? { th: heroSubtitleTh } : {}),
-              }
-            : undefined,
+        homepageHeroTitle,
+        homepageHeroSubtitle,
       });
     } catch (err) {
       return fail(500, {

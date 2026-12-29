@@ -21,6 +21,9 @@
 	/**
 	 * A segmented `EN | TH` switch for localized editors.
 	 *
+	 * The list wraps rather than overflowing, so a site with many locales
+	 * (#202) still fits a 375px screen.
+	 *
 	 * ## Every panel stays in the DOM
 	 *
 	 * Inactive panels are `hidden`, never unmounted. The editor forms post
@@ -96,7 +99,7 @@
 	<div
 		role="tablist"
 		aria-label={label ?? m.admin_locale_tabs_label()}
-		class="inline-flex items-center gap-1 rounded-[var(--admin-radius-control)] border border-border bg-muted p-0.5"
+		class="inline-flex max-w-full flex-wrap items-center gap-1 rounded-[var(--admin-radius-control)] border border-border bg-muted p-0.5"
 	>
 		{#each locales as loc, i (loc.code)}
 			{@const selected = active === loc.code}
@@ -112,7 +115,7 @@
 				onclick={() => (active = loc.code)}
 				onkeydown={(e) => onKeydown(e, i)}
 				class={cn(
-					'inline-flex min-h-11 items-center gap-1.5 rounded-[calc(var(--admin-radius-control)-2px)] px-3 text-sm font-medium md:min-h-9 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+					'inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-[calc(var(--admin-radius-control)-2px)] px-3 text-sm font-medium md:min-h-9 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
 					selected
 						? 'bg-card text-foreground shadow-sm'
 						: 'text-muted-foreground hover:text-foreground'

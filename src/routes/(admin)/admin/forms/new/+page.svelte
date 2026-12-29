@@ -5,7 +5,7 @@
 	import { Page } from '$lib/components/admin/kit';
 	import FormEditor from '../FormEditor.svelte';
 
-	let { form } = $props();
+	let { data, form } = $props();
 </script>
 
 <svelte:head>
@@ -18,5 +18,5 @@
 	backHref={resolve('/(admin)/admin/forms')}
 	backLabel={m.cms_back_to_forms()}
 >
-	<FormEditor id="form-editor" formState={form} action="" saveLabel={m.cms_forms_create()} />
+	<FormEditor id="form-editor" formState={form} action="" saveLabel={m.cms_forms_create()} locales={data.locales} />
 </Page>
