@@ -19,6 +19,7 @@ deploy around it.
 - [Updating by hand](#updating-by-hand)
 - [Migration rule for releases (expand/contract)](#migration-rule-for-releases-expandcontract)
 - [Release notes for upgraders](#release-notes-for-upgraders)
+  - [5.2](#52)
   - [5.1](#51)
 - [When something goes wrong](#when-something-goes-wrong)
 - [Security notes](#security-notes)
@@ -381,6 +382,31 @@ its description which phase each statement belongs to.
 
 The GitHub release notes list what is new. This section lists only what
 you must do, or must know, when you move a site up to that release.
+
+### 5.2
+
+**Migration `0075_collection_attribute_family`** adds a nullable
+`collections.attribute_family_key` column. It is additive, so it follows
+the expand/contract rule. One-click **Publish** applies it before the new
+code serves traffic. By hand, run `pnpm run db:migrate:remote` before
+`wrangler deploy`.
+
+Nothing else needs doing. Things existing admins will notice:
+
+- **Shipping now has an admin screen** (Settings › Store › Shipping). Rows
+  you inserted by hand keep quoting exactly as before. If a store sells
+  with no shipping zone configured, the dashboard and the shipping page
+  now show a warning, because checkout charges ฿0 shipping in that case.
+- **Deleting a spec attribute that still has stored values is refused**
+  with a count, instead of silently deleting the values. Remove the values
+  or rename the attribute instead.
+- **Hero title and subtitle** show one field per supported locale. Stored
+  values for locales the form does not show are kept on save.
+- **On phones**, a search button sits bottom-left and the page's main
+  action becomes a round icon button. The More drawer lists every screen.
+- **Order timelines** of orders placed before 5.2 show steps derived from
+  the order's own dates, marked "From the order record". Nothing is
+  written to the database for them.
 
 ### 5.1
 
