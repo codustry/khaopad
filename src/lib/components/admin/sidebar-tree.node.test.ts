@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { listNavGroups, type NavGroup, type NavItem } from "./sidebar-nav";
+import { listSections } from "./section-tabs";
 import {
+  buildDrawerTree,
   buildSidebarTree,
   locateInTree,
   type SidebarNode,
@@ -185,5 +187,111 @@ describe("buildSidebarTree with a plugin item that names its parent", () => {
       "/admin/articles > /admin/x-notes",
       "/admin/x-orphan",
     ]);
+  });
+});
+
+describe("buildDrawerTree: every screen two taps from More (#367)", async () => {
+  await import("$plugins/hello");
+  await import("$plugins/shop");
+  await import("$plugins/reviews");
+  const roles = ["super_admin", "admin", "editor", "author"] as const;
+  const setups = [
+    { name: "store", plugins: ["shop", "reviews", "hello"], type: "store" },
+    { name: "website", plugins: ["hello"], type: "website" },
+    { name: "store, no extras", plugins: ["shop"], type: "store" },
+  ] as const;
+
+  const canSee = (it: NavItem, role: string) =>
+    !it.roles || (it.roles as readonly string[]).includes(role);
+
+  for (const setup of setups) {
+    for (const role of roles) {
+      const groups = listNavGroups([...setup.plugins]);
+      const tree = buildDrawerTree(groups, setup.type, role);
+      // A row in the drawer: a main entry (tap 2) or a sub-item, which
+      // the drawer always shows open (tap 2 as well).
+      const rows = new Set(
+        tree.flatMap((n) => [
+          ...(n.link ? [n.href as string] : []),
+          ...n.children.map((c) => c.href as string),
+        ]),
+      );
+      const aliases = new Set(
+        tree.flatMap((n) => [
+          ...(n.aliases ?? []),
+          ...n.children.flatMap((c) => c.aliases ?? []),
+        ]) as string[],
+      );
+
+      it(`${setup.name} / ${role}: lists every nav item the viewer can open`, () => {
+        const missing: string[] = [];
+        for (const it of groups.flatMap((g) => g.items)) {
+          if (!canSee(it, role) || it.href === "/admin/profile") continue;
+          // inSidebar:false items are stood for by another entry's alias
+          // (Tags under "Categories & tags").
+          const reachable =
+            it.inSidebar === false
+              ? aliases.has(it.href) || rows.has(it.href)
+              : rows.has(it.href);
+          if (!reachable) missing.push(it.href);
+        }
+        expect(missing).toEqual([]);
+      });
+
+      it(`${setup.name} / ${role}: lists every section tab`, () => {
+        const sections = listSections(groups, role, {
+          settings: () => "Settings",
+          settingsGeneral: () => "General",
+        });
+        const missing = sections
+          .flatMap((s) => s.tabs.map((t) => t.href as string))
+          .filter((href) => !rows.has(href));
+        expect(missing).toEqual([]);
+      });
+
+      it(`${setup.name} / ${role}: is two levels deep and lists each screen once`, () => {
+        const all = tree.flatMap((n) => [
+          ...(n.link ? [n.href] : []),
+          ...n.children.map((c) => c.href),
+        ]);
+        expect(new Set(all).size).toBe(all.length);
+        for (const n of tree) {
+          for (const c of n.children) {
+            expect((c as SidebarNode).children).toBeUndefined();
+          }
+        }
+      });
+    }
+  }
+
+  it("puts the Settings hub under Settings, store screens first", () => {
+    const tree = buildDrawerTree(
+      listNavGroups(["shop"]),
+      "store",
+      "super_admin",
+    );
+    const settings = tree.at(-1)!;
+    expect(settings.href).toBe("/admin/settings");
+    const kids = settings.children.map((c) => c.href);
+    expect(kids[0]).toBe("/admin/shop/payments");
+    expect(kids[1]).toBe("/admin/users");
+    expect(kids).toContain("/admin/settings/seo");
+    expect(kids).not.toContain("/admin/profile");
+  });
+
+  it("gives editors their hub screens as main entries (no Settings)", () => {
+    const tree = buildDrawerTree(listNavGroups([]), "website", "editor");
+    const hrefs = tree.map((n) => n.href);
+    expect(hrefs).not.toContain("/admin/settings");
+    expect(hrefs).toContain("/admin/content");
+    expect(hrefs).toContain("/admin/specs");
+  });
+
+  it("leaves the desktop sidebar tree unchanged", () => {
+    const groups = listNavGroups(["shop"]);
+    const desktop = buildSidebarTree(groups, "store", "super_admin");
+    const drawer = buildDrawerTree(groups, "store", "super_admin");
+    expect(shape(drawer).slice(0, desktop.length)).toEqual(shape(desktop));
+    expect(drawer).toHaveLength(desktop.length + 1);
   });
 });

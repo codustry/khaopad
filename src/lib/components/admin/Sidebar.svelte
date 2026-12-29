@@ -29,6 +29,8 @@
 	 *
 	 * The phone drawer (variant "drawer", opened by the tab bar's More)
 	 * starts with Create shortcuts, never collapses, and has 44px rows.
+	 * It shows the whole tree open, Settings and its hub screens included
+	 * (buildDrawerTree), so every screen is two taps away.
 	 */
 	import { resolve } from '$app/paths';
 	import { navigating, page } from '$app/state';
@@ -59,7 +61,12 @@
 		quickCreateItems,
 		type NavItem
 	} from './sidebar-nav';
-	import { buildSidebarTree, locateInTree, type SidebarNode } from './sidebar-tree';
+	import {
+		buildDrawerTree,
+		buildSidebarTree,
+		locateInTree,
+		type SidebarNode
+	} from './sidebar-tree';
 	import { isPluginEnabled } from '$lib/plugins/optional';
 	import { siteTypeFromPlugins } from '$lib/plugins/site-type';
 
@@ -109,8 +116,14 @@
 		return !item.roles || (item.roles as readonly string[]).includes(user.role);
 	}
 
+	// The phone drawer also lists Settings with its hub screens open, so
+	// every screen is two taps away (More, then the row; #367).
 	const tree = $derived(
-		buildSidebarTree(groups, siteTypeFromPlugins(enabledPlugins), user.role)
+		(variant === 'drawer' ? buildDrawerTree : buildSidebarTree)(
+			groups,
+			siteTypeFromPlugins(enabledPlugins),
+			user.role
+		)
 	);
 	/** The entry (and sub-item) holding the current page. */
 	const here = $derived(locateInTree(tree, currentPath, allItems));
@@ -123,8 +136,11 @@
 			.some((it) => it.href !== '/admin/profile' && isActive(it))
 	);
 
+	// The drawer lists Settings in its tree (buildDrawerTree), not the footer.
 	const settingsItem = $derived(
-		allItems.find((it) => it.href === '/admin/settings' && canSee(it)) ?? null
+		variant === 'drawer'
+			? null
+			: (allItems.find((it) => it.href === '/admin/settings' && canSee(it)) ?? null)
 	);
 
 	const createItems = $derived(
@@ -142,6 +158,9 @@
 	// browser, starts closed, and opens by itself when it holds the page.
 	const GROUPS_KEY = 'khaopad:cms:sidebar:groups';
 	let groupOpen = $state<Record<string, boolean>>({});
+	// The drawer opens every folder and does not touch the saved state:
+	// a folder closed on the desktop must not hide screens on the phone.
+	let drawerOpen = $state<Record<string, boolean>>({});
 
 	$effect(() => {
 		try {
@@ -163,6 +182,10 @@
 	});
 
 	function toggleFolder(id: string) {
+		if (variant === 'drawer') {
+			drawerOpen[id] = !(drawerOpen[id] ?? true);
+			return;
+		}
 		groupOpen[id] = !isOpen(tree.find((n) => n.id === id)!);
 		try {
 			localStorage.setItem(GROUPS_KEY, JSON.stringify(groupOpen));
@@ -174,7 +197,9 @@
 	function isOpen(node: SidebarNode): boolean {
 		if (collapsed || node.children.length === 0) return false;
 		const holdsPage = here?.node.id === node.id;
-		if (!node.link) return groupOpen[node.id] ?? holdsPage;
+		if (!node.link) {
+			return variant === 'drawer' ? (drawerOpen[node.id] ?? true) : (groupOpen[node.id] ?? holdsPage);
+		}
 		return holdsPage || variant === 'drawer';
 	}
 
