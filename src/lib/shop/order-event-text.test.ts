@@ -33,3 +33,28 @@ describe("order timeline text", () => {
     expect(text(null, "th")).toBe("");
   });
 });
+
+describe("#366 timeline text", () => {
+  it("translates staff cancels, COD and slip decisions", () => {
+    expect(text("Cancelled by staff", "th")).toBe("พนักงานยกเลิกคำสั่งซื้อ");
+    // Older rows had the email in the message; it now has its own column.
+    expect(text("Cancelled by staff (a@b.test)", "en")).toBe(
+      "Order cancelled by staff",
+    );
+    expect(text("Cash on delivery not collected: ไม่มีคนรับ", "th")).toBe(
+      "เก็บเงินปลายทางไม่สำเร็จ: ไม่มีคนรับ",
+    );
+    expect(text("Slip approved — ยอดตรง", "th")).toBe(
+      "อนุมัติสลิปโอนเงินแล้ว — ยอดตรง",
+    );
+    expect(text("Slip approved by slipok", "en")).toBe(
+      "Transfer slip confirmed by slipok",
+    );
+    expect(text("Slip rejected — ยอดไม่ตรง", "th")).toBe(
+      "ปฏิเสธสลิปโอนเงิน — ยอดไม่ตรง",
+    );
+    expect(text("Slip approved as unapplied money — paid twice", "en")).toBe(
+      "Slip booked as money to refund (order no longer payable) — paid twice",
+    );
+  });
+});

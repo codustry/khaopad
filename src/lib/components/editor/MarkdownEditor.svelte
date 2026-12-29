@@ -3,6 +3,12 @@
 	import { renderMarkdown } from '$lib/markdown';
 	import MediaPicker from './MediaPicker.svelte';
 	import { blockPrefix } from './block-prefix';
+	import {
+		SPLIT_MIN_WIDTH_QUERY,
+		editorModeFor,
+		initialEditorMode,
+		type EditorMode
+	} from './editor-mode';
 	// Lucide icons, not emoji: 🔗 and 🖼 render as empty boxes where the
 	// system emoji font lacks them (X18).
 	import { ImagePlus, Link, List, ListOrdered } from '@lucide/svelte';
@@ -35,8 +41,18 @@
 		label?: string;
 	} = $props();
 
-	type Mode = 'write' | 'split' | 'preview';
+	type Mode = EditorMode;
+	// Split on wide screens, Write on phones (#366); SSR renders Split and
+	// the effect below corrects it on a phone before anyone types.
 	let mode = $state<Mode>('split');
+	$effect(() => {
+		if (typeof window === 'undefined' || !window.matchMedia) return;
+		const mq = window.matchMedia(SPLIT_MIN_WIDTH_QUERY);
+		mode = initialEditorMode(mq.matches);
+		const onChange = () => (mode = editorModeFor(mq.matches, mode));
+		mq.addEventListener('change', onChange);
+		return () => mq.removeEventListener('change', onChange);
+	});
 	let pickerOpen = $state(false);
 	let textarea = $state<HTMLTextAreaElement | null>(null);
 
@@ -345,6 +361,7 @@
 			<button
 				type="button"
 				onclick={() => (mode = 'write')}
+				aria-pressed={mode === 'write'}
 				class="min-h-11 min-w-11 px-2 py-1 md:min-h-9 md:min-w-0 {mode === 'write' ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'}"
 			>
 				{m.cms_editor_mode_write()}
@@ -355,6 +372,7 @@
 			<button
 				type="button"
 				onclick={() => (mode = 'split')}
+				aria-pressed={mode === 'split'}
 				class="hidden md:inline-block min-h-11 min-w-11 px-2 py-1 md:min-h-9 md:min-w-0 border-x border-border {mode === 'split'
 					? 'bg-primary text-primary-foreground'
 					: 'hover:bg-muted'}"
@@ -364,6 +382,7 @@
 			<button
 				type="button"
 				onclick={() => (mode = 'preview')}
+				aria-pressed={mode === 'preview'}
 				class="min-h-11 min-w-11 px-2 py-1 md:min-h-9 md:min-w-0 {mode === 'preview'
 					? 'bg-primary text-primary-foreground'
 					: 'hover:bg-muted'}"

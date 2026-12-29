@@ -29,6 +29,7 @@ import {
   promotionValue,
   wallClockToIso,
 } from "$lib/server/shop/promotion-form";
+import { combinesWithClasses } from "./list-columns";
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals, platform }) => {
@@ -96,6 +97,8 @@ export const load: PageServerLoad = async ({ locals, platform }) => {
         active: c.active,
         description: c.description,
         redemptions: countByDiscount.get(c.id) ?? 0,
+        // #366: the stacking rule, as the classes it combines with.
+        combinesWith: combinesWithClasses(c.combinesWithJson),
       };
     }),
   };

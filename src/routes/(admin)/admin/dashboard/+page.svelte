@@ -154,9 +154,12 @@
 {/snippet}
 
 {#snippet siteType(cls: string)}
+	<!-- #366: chosen at setup, so one compact line; "Change type" opens
+	     the choice in place instead of looping through Settings. -->
 	<SiteTypeCard
 		enabledPlugins={data.enabledPlugins}
-		href={canChangeSiteType ? `${resolve('/(admin)/admin/settings')}#features` : null}
+		action={canChangeSiteType ? '?/siteType' : null}
+		compact
 		class={cls}
 	/>
 {/snippet}
@@ -183,7 +186,7 @@
 			one. One instruction is more useful and more honest.
 		-->
 		<!-- 5.2: the type the owner just picked at setup, and where to change it. -->
-		{@render siteType('mb-8')}
+		{@render siteType('mb-6')}
 		<!-- #364: the call to action follows the site type. -->
 		{#if isStore}
 			<EmptyState title={m.cms_dashboard_start_store_title()} description={m.cms_dashboard_start_store_body()}>

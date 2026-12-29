@@ -32,6 +32,7 @@ import { and, asc, desc, eq, inArray, isNotNull, lt, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { getSecrets } from "$lib/server/secrets/service";
 import { settleBeamPayment, type SettleContext } from "./beam-settle.server";
+import { actorEmailFor, appendOrderEvent } from "./order-timeline";
 import { manualChargeId, recordUnapplied } from "./payment-ledger";
 import { logPaymentEvent } from "./payment-events";
 import { parseSlipQr } from "./promptpay";
@@ -454,9 +455,9 @@ async function finalizeApproved(
     actorId: string | null;
     note: string | null;
   },
-): Promise<void> {
+): Promise<boolean> {
   const now = new Date().toISOString();
-  await drizzle(d1)
+  const res = await drizzle(d1)
     .update(shopSlipChecks)
     .set({
       status: "approved",
@@ -474,6 +475,8 @@ async function finalizeApproved(
       ),
     )
     .run();
+  // True only for the call that moved the check (one timeline row each).
+  return ((res.meta as { changes?: number } | undefined)?.changes ?? 0) > 0;
 }
 
 /**
@@ -514,14 +517,33 @@ export async function approveSlip(
       .where(eq(shopPaymentTransactions.id, txId))
       .get());
   const done = async (unapplied = false): Promise<DecisionResult> => {
-    await finalizeApproved(env.DB, check.id, {
+    const won = await finalizeApproved(env.DB, check.id, {
       paymentTxId: txId,
       via: input.via,
       actorId: input.actorId,
       note,
     });
+    if (won) await logSlipApproved(unapplied);
     return { ok: true, paymentTxId: txId, ...(unapplied ? { unapplied } : {}) };
   };
+  // #366: the slip decision on the order timeline, with who made it
+  // (staff) or which checker confirmed it (provider).
+  const logSlipApproved = async (unapplied: boolean) =>
+    appendOrderEvent(env.DB, {
+      orderId: check.orderId,
+      kind: "slip_approved",
+      message:
+        input.via === "provider"
+          ? `Slip approved by ${check.provider ?? "provider"}`
+          : unapplied
+            ? `Slip approved as unapplied money${note ? ` — ${note}` : ""}`
+            : `Slip approved${note ? ` — ${note}` : ""}`,
+      actorEmail:
+        input.via === "staff"
+          ? await actorEmailFor(env.DB, input.actorId)
+          : null,
+    });
+
   // Recorded before (a crash between the payment and this row, or a
   // second approve): finish the check, record nothing new.
   if (await hasRow()) return done();
@@ -619,12 +641,13 @@ export async function approveSlip(
           .get()
       )?.id;
     if (!rowId) return { ok: false, reason: "db" };
-    await finalizeApproved(env.DB, check.id, {
+    const won = await finalizeApproved(env.DB, check.id, {
       paymentTxId: rowId,
       via: "staff",
       actorId: input.actorId,
       note,
     });
+    if (won) await logSlipApproved(true);
     return { ok: true, paymentTxId: rowId, unapplied: true };
   } catch (e) {
     console.error("[shop.slip] could not record the slip as unapplied", e);
@@ -648,7 +671,11 @@ export async function rejectSlip(
   if (!customerNote) return { ok: false, reason: "note_required" };
   const db = drizzle(d1);
   const check = await db
-    .select({ id: shopSlipChecks.id, status: shopSlipChecks.status })
+    .select({
+      id: shopSlipChecks.id,
+      status: shopSlipChecks.status,
+      orderId: shopSlipChecks.orderId,
+    })
     .from(shopSlipChecks)
     .where(eq(shopSlipChecks.id, input.checkId))
     .get();
@@ -677,7 +704,16 @@ export async function rejectSlip(
     )
     .run();
   const changed = (res.meta as { changes?: number } | undefined)?.changes ?? 0;
-  return changed > 0 ? { ok: true } : { ok: false, reason: "state" };
+  if (changed === 0) return { ok: false, reason: "state" };
+  // #366: the rejection and the note the customer sees, on the timeline.
+  await appendOrderEvent(d1, {
+    orderId: check.orderId,
+    kind: "slip_rejected",
+    message: `Slip rejected — ${customerNote}`,
+    actorEmail: await actorEmailFor(d1, input.actorId),
+    at: now,
+  });
+  return { ok: true };
 }
 
 // ─── Queue + retention ──────────────────────────────────────

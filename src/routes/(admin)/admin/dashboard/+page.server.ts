@@ -1,4 +1,4 @@
-import { redirect, error } from "@sveltejs/kit";
+import { redirect, error, fail } from "@sveltejs/kit";
 import { drizzle } from "drizzle-orm/d1";
 import { alias } from "drizzle-orm/sqlite-core";
 import { startOfDayInZone } from "$lib/i18n/format";
@@ -6,13 +6,21 @@ import { and, desc, eq, gte, sql } from "drizzle-orm";
 import * as schema from "$lib/server/content/schema";
 import {
   articleListScope,
+  canManageSettings,
   canManageUsers,
   hasRole,
 } from "$lib/server/auth/permissions";
+import { logAudit } from "$lib/server/audit";
 import { AnalyticsService } from "$lib/server/analytics";
 import { isPluginEnabled } from "$lib/plugins/optional";
 import { getEnabledPlugins } from "$lib/server/plugins/enabled";
-import { isFreshSite, siteTypeFromPlugins } from "$lib/plugins/site-type";
+import {
+  SITE_TYPE_FIELD,
+  isFreshSite,
+  isSiteType,
+  pluginsForSiteType,
+  siteTypeFromPlugins,
+} from "$lib/plugins/site-type";
 import { shopOrders } from "$plugins/shop/schema-cart";
 import { collectedOrderTotals } from "$plugins/shop/finance-report";
 import {
@@ -22,7 +30,7 @@ import {
   shopProducts,
   shopProductVariants,
 } from "$plugins/shop/schema";
-import type { PageServerLoad } from "./$types";
+import type { Actions, PageServerLoad } from "./$types";
 
 const ACTIVITY_LIMIT = 8;
 const DRAFTS_LIMIT = 5;
@@ -459,3 +467,41 @@ function safeParse(s: string): Record<string, unknown> | string {
     return s;
   }
 }
+
+export const actions: Actions = {
+  /**
+   * #366: "Change type" on Home saves in place. Same rule as Settings →
+   * Features (only the shop plugin flips; every other optional plugin
+   * keeps its state) and the same audit row, so Home no longer sends the
+   * owner to a Settings page that shows this card again.
+   */
+  siteType: async ({ request, locals, platform }) => {
+    if (!locals.user) throw redirect(302, "/admin/login");
+    if (!canManageSettings(locals.user)) {
+      return fail(403, { siteTypeError: "Forbidden" });
+    }
+    const raw = (await request.formData()).get(SITE_TYPE_FIELD);
+    const siteType = typeof raw === "string" ? raw.trim() : raw;
+    if (!isSiteType(siteType)) {
+      return fail(400, { siteTypeError: "Pick a site type" });
+    }
+    const settings = await locals.content.getSettings();
+    const next = pluginsForSiteType(settings.enabledPlugins, siteType);
+    if (next) {
+      await locals.content.updateSettings({ enabledPlugins: next });
+      if (platform?.env?.DB) {
+        await logAudit(
+          platform.env.DB,
+          locals.user.id,
+          "settings.update",
+          "site",
+          {
+            enabledPlugins: next,
+            siteType,
+          },
+        );
+      }
+    }
+    return { siteTypeSaved: siteType };
+  },
+};
