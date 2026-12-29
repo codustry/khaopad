@@ -37,6 +37,7 @@ import {
   isNavItemActive,
   isPinnedNavHref,
   isSettingsHubGroup,
+  settingsHubSection,
   type NavGroup,
   type NavItem,
 } from "./sidebar-nav";
@@ -205,6 +206,68 @@ export function buildSidebarTree(
     else nodes.push(linkNode(it, []));
   }
 
+  return nodes;
+}
+
+const HUB_SECTION_RANK = [
+  "store",
+  "people",
+  "content_model",
+  "integrations",
+  "security",
+  "more",
+];
+
+/**
+ * The phone drawer (the tab bar's More, #367): the sidebar tree plus
+ * Settings with every Settings-hub screen as its sub-items, so each
+ * screen in the registry, and each section tab, is two taps away
+ * (More, then the row). The drawer shows every sub-item open; on the
+ * desktop sidebar the hub stays behind the pinned Settings entry.
+ *
+ * When the viewer cannot open Settings (editors), the hub screens they
+ * can see (Content types, Specs) become main entries instead, the same
+ * rule buildSidebarTree uses for a hidden parent. Profile stays in the
+ * account menu at the foot of the drawer.
+ */
+export function buildDrawerTree(
+  groups: ReadonlyArray<NavGroup>,
+  siteType: SiteType,
+  role: string | null | undefined,
+): SidebarNode[] {
+  const nodes = buildSidebarTree(groups, siteType, role);
+  const all = groups.flatMap((g) => g.items);
+  const settings = all.find((it) => it.href === "/admin/settings");
+  const seen = new Set<string>(treeItems(nodes).map((it) => it.href as string));
+  const hub: NavItem[] = [];
+  for (const g of groups) {
+    if (!isSettingsHubGroup(g.id)) continue;
+    for (const it of g.items) {
+      if (it.inSidebar === false || isPinnedNavHref(it.href)) continue;
+      if (!canSee(it, role) || seen.has(it.href)) continue;
+      seen.add(it.href);
+      hub.push(it);
+    }
+  }
+  // Stable sort: hub section order, registry order inside a section.
+  const rank = (it: NavItem) =>
+    HUB_SECTION_RANK.indexOf(settingsHubSection(it.href));
+  hub.sort((a, b) => rank(a) - rank(b));
+
+  const asNode = (it: NavItem, children: NavItem[]): SidebarNode => ({
+    id: it.href,
+    label: it.label,
+    icon: it.icon,
+    href: it.href,
+    link: true,
+    aliases: it.aliases,
+    children,
+  });
+  if (settings && canSee(settings, role)) {
+    nodes.push(asNode(settings, hub));
+  } else {
+    for (const it of hub) nodes.push(asNode(it, []));
+  }
   return nodes;
 }
 

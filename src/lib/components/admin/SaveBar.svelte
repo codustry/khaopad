@@ -111,6 +111,7 @@
 	<div
 		role="status"
 		aria-live="polite"
+		data-admin-savebar
 		class={cn(
 			'sticky bottom-[var(--admin-tabbar-h,0px)] z-30 mt-6 -mx-[var(--admin-page-gutter)] border-t border-border bg-card/95 px-[var(--admin-page-gutter)] py-3 shadow-[0_-1px_3px_rgba(0,0,0,0.06)] backdrop-blur supports-[backdrop-filter]:bg-card/80',
 			'pb-[max(0.75rem,env(safe-area-inset-bottom))]',
