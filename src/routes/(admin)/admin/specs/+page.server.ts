@@ -19,8 +19,86 @@ import {
   createAttributeService,
   FAMILIES,
   MEASURE_FAMILIES,
+  qualifierSuffix,
+  type AttributeService,
 } from "$lib/server/content/attributes";
+import { drizzle } from "drizzle-orm/d1";
+import { eq, inArray } from "drizzle-orm";
+import { collections, entries } from "$lib/server/content/registry/schema";
+import * as m from "$lib/paraglide/messages";
 import type { Actions, PageServerLoad } from "./$types";
+
+function parseList(json: string | null): string[] {
+  if (!json) return [];
+  try {
+    const v = JSON.parse(json);
+    return Array.isArray(v) ? v.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Where a refused delete's values live (#194): up to ten items, each
+ * with an admin link when we know the editor for its entity type.
+ */
+async function valueLocations(
+  env: App.Platform["env"],
+  specs: AttributeService,
+  key: string,
+): Promise<
+  {
+    label: string;
+    kind: "entry" | "shop_product" | null;
+    collection: string | null;
+    id: string;
+  }[]
+> {
+  const found = await specs.entitiesWithValues(key, 10);
+  const entryIds = found
+    .filter((f) => f.entityType === "entry")
+    .map((f) => f.entityId);
+  const entryRows = entryIds.length
+    ? await drizzle(env.DB)
+        .select({
+          id: entries.id,
+          slug: entries.slug,
+          apiId: collections.apiId,
+        })
+        .from(entries)
+        .innerJoin(collections, eq(collections.id, entries.collectionId))
+        .where(inArray(entries.id, entryIds))
+        .all()
+    : [];
+  const byId = new Map(entryRows.map((r) => [r.id, r]));
+  return found.map((f) => {
+    if (f.entityType === "entry") {
+      const e = byId.get(f.entityId);
+      if (e) {
+        return {
+          label: `${e.apiId} / ${e.slug ?? e.id}`,
+          kind: "entry" as const,
+          collection: e.apiId,
+          id: e.id,
+        };
+      }
+    }
+    if (f.entityType === "shop_product") {
+      return {
+        label: `shop_product / ${f.entityId}`,
+        kind: "shop_product" as const,
+        collection: null,
+        id: f.entityId,
+      };
+    }
+    return {
+      label: `${f.entityType} / ${f.entityId}`,
+      kind: null,
+      collection: null,
+      id: f.entityId,
+    };
+  });
+}
 
 function surfaced(err: unknown, fallback: string): string {
   // AttributeError carries a specific caller-fixable reason (bad key,
@@ -50,10 +128,16 @@ export const load: PageServerLoad = async ({ locals, platform }) => {
   if (!env) throw error(503, "Platform not ready");
 
   const specs = createAttributeService(env);
-  const [attrs, familyRows] = await Promise.all([
+  const [attrs, familyRows, usage] = await Promise.all([
     specs.listAttributes(),
     specs.listFamilies(),
+    specs.usageByAttribute(),
   ]);
+  // Every qualifier any attribute declares — the key-hygiene hint flags
+  // a key that ends in one (#194).
+  const qualifierVocabulary = Array.from(
+    new Set(attrs.flatMap((a) => parseList(a.qualifiersJson))),
+  );
 
   // Ordered attribute list per family. One query per family is fine at
   // admin-page scale (families are product types — single digits).
@@ -92,6 +176,8 @@ export const load: PageServerLoad = async ({ locals, platform }) => {
       optionCount: optionCountOf(a.optionsJson),
       groupKey: a.groupKey,
       families: membership.get(a.key) ?? [],
+      valueCount: usage.get(a.key) ?? 0,
+      keyHint: qualifierSuffix(a.key, qualifierVocabulary),
     })),
     families,
     attributeKeys: attrs.map((a) => a.key),
@@ -172,9 +258,141 @@ export const actions: Actions = {
       const specs = createAttributeService(env);
       await specs.deleteAttribute(key);
       await logAudit(env.DB, locals.user.id, "attribute.delete", key, { key });
-      return { success: true, message: `Deleted attribute "${key}"` };
+      return { success: true, message: m.admin_specs_deleted({ key }) };
     } catch (err) {
+      // Values still reference it (#194): refuse, say how many and where,
+      // and how to clear them. Nothing was deleted.
+      if (err instanceof AttributeError && err.code === "HAS_VALUES") {
+        const specs = createAttributeService(env);
+        return fail(409, {
+          error: m.admin_specs_delete_has_values({
+            key,
+            values: String(err.usage?.values ?? 0),
+            items: String(err.usage?.entities ?? 0),
+          }),
+          blockedKey: key,
+          blockedAt: await valueLocations(env, specs, key),
+        });
+      }
       return fail(400, { error: surfaced(err, "Failed to delete attribute") });
+    }
+  },
+
+  /**
+   * Rename an attribute's key (#194). Values and family membership
+   * reference the attribute id, so nothing moves; the service validates
+   * format and uniqueness.
+   */
+  renameAttribute: async ({ request, locals, platform }) => {
+    if (!locals.user) throw redirect(302, "/admin/login");
+    if (!hasRole(locals.user, "admin"))
+      return fail(403, { error: "Forbidden" });
+    const env = platform?.env;
+    if (!env) return fail(503, { error: "Platform not ready" });
+
+    const fd = await request.formData();
+    const key = String(fd.get("key") ?? "").trim();
+    const newKey = String(fd.get("newKey") ?? "").trim();
+    if (!key || !newKey) {
+      return fail(400, {
+        error: m.admin_specs_rename_missing(),
+        renameKey: key,
+      });
+    }
+    try {
+      const specs = createAttributeService(env);
+      await specs.renameAttribute(key, newKey);
+      await logAudit(env.DB, locals.user.id, "attribute.rename", key, {
+        from: key,
+        to: newKey,
+      });
+      return {
+        success: true,
+        message: m.admin_specs_renamed({ from: key, to: newKey }),
+      };
+    } catch (err) {
+      const message =
+        err instanceof AttributeError && err.code === "INVALID_KEY"
+          ? m.admin_specs_rename_invalid({ key: newKey })
+          : err instanceof AttributeError && err.code === "DUPLICATE_KEY"
+            ? m.admin_specs_rename_taken({ key: newKey })
+            : surfaced(err, "Failed to rename attribute");
+      return fail(400, { error: message, renameKey: key });
+    }
+  },
+
+  /** Up/down reorder of one attribute within a family (#194). */
+  moveInFamily: async ({ request, locals, platform }) => {
+    if (!locals.user) throw redirect(302, "/admin/login");
+    if (!hasRole(locals.user, "admin"))
+      return fail(403, { error: "Forbidden" });
+    const env = platform?.env;
+    if (!env) return fail(503, { error: "Platform not ready" });
+
+    const fd = await request.formData();
+    const familyKey = String(fd.get("familyKey") ?? "").trim();
+    const attributeKey = String(fd.get("attributeKey") ?? "").trim();
+    const direction = fd.get("direction") === "up" ? "up" : "down";
+    try {
+      await createAttributeService(env).moveFamilyAttribute(
+        familyKey,
+        attributeKey,
+        direction,
+      );
+      await logAudit(
+        env.DB,
+        locals.user.id,
+        "attribute_family.reorder",
+        familyKey,
+        {
+          familyKey,
+          attributeKey,
+          direction,
+        },
+      );
+      return { success: true, moved: `${familyKey}:${attributeKey}` };
+    } catch (err) {
+      return fail(400, { error: surfaced(err, "Failed to reorder") });
+    }
+  },
+
+  /** Take an attribute out of a family; stored values are kept (#194). */
+  removeFromFamily: async ({ request, locals, platform }) => {
+    if (!locals.user) throw redirect(302, "/admin/login");
+    if (!hasRole(locals.user, "admin"))
+      return fail(403, { error: "Forbidden" });
+    const env = platform?.env;
+    if (!env) return fail(503, { error: "Platform not ready" });
+
+    const fd = await request.formData();
+    const familyKey = String(fd.get("familyKey") ?? "").trim();
+    const attributeKey = String(fd.get("attributeKey") ?? "").trim();
+    try {
+      await createAttributeService(env).removeAttributeFromFamily(
+        familyKey,
+        attributeKey,
+      );
+      await logAudit(
+        env.DB,
+        locals.user.id,
+        "attribute_family.remove",
+        familyKey,
+        {
+          familyKey,
+          attributeKey,
+        },
+      );
+      return {
+        success: true,
+        message: m.admin_specs_removed_from_family({
+          key: attributeKey,
+          family: familyKey,
+        }),
+      };
+    } catch (err) {
+      return fail(400, {
+        error: surfaced(err, "Failed to remove from family"),
+      });
     }
   },
 
@@ -228,12 +446,14 @@ export const actions: Actions = {
     const fd = await request.formData();
     const familyKey = String(fd.get("familyKey") ?? "").trim();
     const attributeKey = String(fd.get("attributeKey") ?? "").trim();
+    // Optional since #194: omitted appends to the end of the family, and
+    // the list's up/down buttons do the ordering.
     const sortOrderRaw = String(fd.get("sortOrder") ?? "").trim();
-    const sortOrder = sortOrderRaw ? Number(sortOrderRaw) : 0;
+    const sortOrder = sortOrderRaw ? Number(sortOrderRaw) : undefined;
     if (!familyKey || !attributeKey) {
       return fail(400, { error: "Family and attribute are both required" });
     }
-    if (!Number.isFinite(sortOrder)) {
+    if (sortOrder !== undefined && !Number.isFinite(sortOrder)) {
       return fail(400, { error: "Sort order must be a number" });
     }
 

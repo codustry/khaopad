@@ -36,7 +36,7 @@ describe("specs admin page", () => {
     // `canManage` is presentation, not security.
     const actionGuards =
       server.match(/hasRole\(locals\.user, "admin"\)/g) ?? [];
-    expect(actionGuards.length).toBeGreaterThanOrEqual(4);
+    expect(actionGuards.length).toBeGreaterThanOrEqual(7);
   });
 
   it("hides management forms from editors via canManage", () => {
@@ -53,6 +53,11 @@ describe("specs admin page", () => {
       "listAttributes",
       "listFamilies",
       "familyAttributeList",
+      // #194
+      "renameAttribute",
+      "moveFamilyAttribute",
+      "removeAttributeFromFamily",
+      "usageByAttribute",
     ]) {
       expect(server).toContain(method);
     }

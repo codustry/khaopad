@@ -18,6 +18,9 @@ import {
   type FieldType,
 } from "$lib/server/content/registry/schema";
 import { RegistryError } from "$lib/server/content/registry/types";
+import { createAttributeService } from "$lib/server/content/attributes";
+import { getLocale } from "$lib/paraglide/runtime";
+import * as m from "$lib/paraglide/messages";
 import type { Actions, PageServerLoad } from "./$types";
 
 /** Entries shown before paging; the list is a management aid, not a feed. */
@@ -58,12 +61,31 @@ export const load: PageServerLoad = async ({ params, locals, platform }) => {
   // editor submit something the action will reject.
   const canEditSchema = hasRole(locals.user, "admin");
 
+  // Spec family declaration (#194): which attribute set this type's
+  // entries list in their spec panel.
+  const locale = getLocale();
+  const specFamilies = (await createAttributeService(env).listFamilies()).map(
+    (f) => {
+      let label = f.key;
+      try {
+        const labels = f.labelsJson
+          ? (JSON.parse(f.labelsJson) as Record<string, string>)
+          : {};
+        label = labels[locale] || labels.en || f.key;
+      } catch {
+        // Malformed labels fall back to the key.
+      }
+      return { key: f.key, label };
+    },
+  );
+
   return {
     collection: {
       apiId: collection.apiId,
       kind: collection.kind,
       localized: collection.localized,
       system: collection.system,
+      attributeFamilyKey: collection.attributeFamilyKey,
       fields: collection.fields.map((f) => ({
         id: f.id,
         apiId: f.apiId,
@@ -77,6 +99,7 @@ export const load: PageServerLoad = async ({ params, locals, platform }) => {
       })),
     },
     entries: rows,
+    specFamilies,
     entryPageSize: ENTRY_PAGE_SIZE,
     fieldTypes: FIELD_TYPES,
     canEditSchema,
@@ -158,6 +181,51 @@ export const actions: Actions = {
             : err instanceof Error
               ? err.message
               : "Failed to add field",
+      });
+    }
+  },
+
+  /**
+   * Declare the spec family this type's entries carry (#194). Empty
+   * clears it. Admin-only: like a field, it shapes every entry's editor.
+   */
+  setSpecFamily: async ({ params, request, locals, platform }) => {
+    if (!locals.user) throw redirect(302, "/admin/login");
+    if (!hasRole(locals.user, "admin"))
+      return fail(403, { error: "Forbidden" });
+    const env = platform?.env;
+    if (!env) return fail(503, { error: "Platform not ready" });
+
+    const fd = await request.formData();
+    const familyKey = String(fd.get("familyKey") ?? "").trim() || null;
+    if (
+      familyKey &&
+      !(await createAttributeService(env).getFamily(familyKey))
+    ) {
+      return fail(400, {
+        error: m.admin_content_spec_family_unknown({ family: familyKey }),
+      });
+    }
+    try {
+      const registry = createRegistryQuery(env);
+      await registry.service.setAttributeFamily(params.collection, familyKey);
+      await logAudit(
+        env.DB,
+        locals.user.id,
+        "collection.update",
+        params.collection,
+        { attributeFamily: familyKey },
+      );
+      return {
+        success: true,
+        message: m.admin_content_spec_family_saved(),
+      };
+    } catch (err) {
+      return fail(400, {
+        error:
+          err instanceof Error
+            ? dbErrorMessage(err)
+            : "Failed to set the spec family",
       });
     }
   },

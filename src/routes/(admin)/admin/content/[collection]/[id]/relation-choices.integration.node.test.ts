@@ -129,6 +129,7 @@ function collectionWithFields(
     draftPublish: true,
     localized: true,
     system: false,
+    attributeFamilyKey: null,
     description: null,
     createdBy: null,
     createdAt: NOW,

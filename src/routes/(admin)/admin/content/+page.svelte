@@ -141,6 +141,9 @@
 		{#if form?.success && form.message}
 			<Banner tone="success">{form.message}</Banner>
 		{/if}
+		{#if form && 'warning' in form && form.warning}
+			<Banner tone="attention">{form.warning}</Banner>
+		{/if}
 
 		<Card
 			flush

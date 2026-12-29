@@ -59,7 +59,10 @@ export class AttributeError extends Error {
       | "UNKNOWN_UNIT"
       | "REQUIRED_MISSING"
       | "INVALID_VARIANT_AXIS"
-      | "IN_USE",
+      | "IN_USE"
+      | "HAS_VALUES",
+    /** Stored-value counts behind a HAS_VALUES refusal (#194). */
+    readonly usage?: { values: number; entities: number },
   ) {
     super(message);
     this.name = "AttributeError";
@@ -341,9 +344,76 @@ export class AttributeService {
   }
 
   /**
-   * Delete a definition. Refuses while any family still declares it —
-   * cascading would silently strip the attribute from every product that
-   * carries it.
+   * How many stored values reference an attribute, and on how many
+   * entities (#194). What a delete would destroy, so the admin can say so.
+   */
+  async attributeUsage(
+    key: string,
+  ): Promise<{ values: number; entities: number }> {
+    const attr = await this.getAttributeByKey(key);
+    if (!attr) return { values: 0, entities: 0 };
+    const row = await this.db
+      .select({
+        values: sql<number>`count(*)`,
+        entities: sql<number>`count(DISTINCT ${attributeValues.entityType} || ':' || ${attributeValues.entityId})`,
+      })
+      .from(attributeValues)
+      .where(eq(attributeValues.attributeId, attr.id))
+      .get();
+    return {
+      values: Number(row?.values ?? 0),
+      entities: Number(row?.entities ?? 0),
+    };
+  }
+
+  /**
+   * Stored-value counts for every attribute in one query, keyed by
+   * attribute key — the /admin/specs table shows it per row.
+   */
+  async usageByAttribute(): Promise<Map<string, number>> {
+    const rows = await this.db
+      .select({
+        key: attributeDefinitions.key,
+        values: sql<number>`count(*)`,
+      })
+      .from(attributeValues)
+      .innerJoin(
+        attributeDefinitions,
+        eq(attributeDefinitions.id, attributeValues.attributeId),
+      )
+      .groupBy(attributeDefinitions.key)
+      .all();
+    return new Map(rows.map((r) => [r.key, Number(r.values)]));
+  }
+
+  /**
+   * Up to `limit` entities that carry a value for this attribute, so a
+   * refused delete can point at where the values live.
+   */
+  async entitiesWithValues(
+    key: string,
+    limit = 10,
+  ): Promise<{ entityType: string; entityId: string }[]> {
+    const attr = await this.getAttributeByKey(key);
+    if (!attr) return [];
+    return this.db
+      .selectDistinct({
+        entityType: attributeValues.entityType,
+        entityId: attributeValues.entityId,
+      })
+      .from(attributeValues)
+      .where(eq(attributeValues.attributeId, attr.id))
+      .orderBy(asc(attributeValues.entityType), asc(attributeValues.entityId))
+      .limit(limit)
+      .all();
+  }
+
+  /**
+   * Delete a definition. Refuses while any family still declares it, and
+   * (#194) while any value is stored for it: the FK cascade on
+   * attribute_values would otherwise destroy every value silently and
+   * unrecoverably. The caller clears the values first (each entity's
+   * spec panel) or renames the attribute instead.
    */
   async deleteAttribute(key: string): Promise<void> {
     const attr = await this.getAttributeByKey(key);
@@ -364,9 +434,69 @@ export class AttributeService {
         "IN_USE",
       );
     }
+    const usage = await this.attributeUsage(key);
+    if (usage.values > 0) {
+      throw new AttributeError(
+        `Cannot delete "${key}" — ${usage.values} stored value(s) on ${usage.entities} item(s) use it. Remove those values first, or rename the attribute instead.`,
+        "HAS_VALUES",
+        usage,
+      );
+    }
     await this.db
       .delete(attributeDefinitions)
       .where(eq(attributeDefinitions.id, attr.id));
+  }
+
+  /**
+   * Rename an attribute's machine key (#194). Values, family membership
+   * and labels all reference `attribute_id`, so this is one UPDATE and
+   * no data moves — the supported way to fix a key that baked a
+   * qualifier in (`nominal_speed_50_60_hz` → `nominal_speed`).
+   */
+  async renameAttribute(oldKey: string, newKey: string): Promise<void> {
+    assertValidKey(newKey, "attribute key");
+    const attr = await this.getAttributeByKey(oldKey);
+    if (!attr) {
+      throw new AttributeError(
+        `Unknown attribute "${oldKey}"`,
+        "UNKNOWN_ATTRIBUTE",
+      );
+    }
+    if (oldKey === newKey) return;
+    if (await this.getAttributeByKey(newKey)) {
+      throw new AttributeError(
+        `An attribute with key "${newKey}" already exists`,
+        "DUPLICATE_KEY",
+      );
+    }
+    await this.db
+      .update(attributeDefinitions)
+      .set({ key: newKey, updatedAt: this.now() })
+      .where(eq(attributeDefinitions.id, attr.id));
+  }
+
+  /**
+   * Per-locale labels for every attribute, keyed by attribute key, in
+   * one query. Missing translations are simply absent; callers fall back
+   * to the key.
+   */
+  async attributeLabels(locale: string): Promise<Map<string, string>> {
+    const rows = await this.db
+      .select({
+        key: attributeDefinitions.key,
+        label: attributeDefinitionLocalizations.label,
+      })
+      .from(attributeDefinitionLocalizations)
+      .innerJoin(
+        attributeDefinitions,
+        eq(
+          attributeDefinitions.id,
+          attributeDefinitionLocalizations.attributeId,
+        ),
+      )
+      .where(eq(attributeDefinitionLocalizations.locale, locale))
+      .all();
+    return new Map(rows.map((r) => [r.key, r.label]));
   }
 
   // ─── Families ─────────────────────────────────────────────
@@ -456,13 +586,25 @@ export class AttributeService {
       }
     }
 
+    // No explicit position → append after the family's last attribute
+    // (#194), so adding never silently reorders the datasheet.
+    let sortOrder = opts.sortOrder;
+    if (sortOrder === undefined) {
+      const last = await this.db
+        .select({ max: sql<number | null>`max(${familyAttributes.sortOrder})` })
+        .from(familyAttributes)
+        .where(eq(familyAttributes.familyId, family.id))
+        .get();
+      sortOrder = last?.max == null ? 10 : Number(last.max) + 10;
+    }
+
     await this.db
       .insert(familyAttributes)
       .values({
         familyId: family.id,
         attributeId: attr.id,
         required: opts.required ?? false,
-        sortOrder: opts.sortOrder ?? 0,
+        sortOrder,
         isVariantAxis: opts.isVariantAxis ?? false,
         createdAt: this.now(),
       })
@@ -490,6 +632,141 @@ export class AttributeService {
       familyId: family.id,
       createdAt: this.now(),
     });
+  }
+
+  /** Drop an entity's own family binding, so it inherits again (#194). */
+  async unassignFamily(entityType: string, entityId: string): Promise<void> {
+    await this.db
+      .delete(entityFamilies)
+      .where(
+        and(
+          eq(entityFamilies.entityType, entityType),
+          eq(entityFamilies.entityId, entityId),
+        ),
+      );
+  }
+
+  /**
+   * The family an entity carries, and where that came from (#194):
+   *
+   *   1. its own `entity_families` row (a per-entry override), else
+   *   2. `declaredFamilyKey` — the collection's declaration, if that
+   *      family still exists, else
+   *   3. none — the spec panel stays unscoped.
+   */
+  async resolveEntityFamily(
+    entityType: string,
+    entityId: string,
+    declaredFamilyKey?: string | null,
+  ): Promise<{
+    familyKey: string | null;
+    source: "entity" | "declared" | null;
+    /** The entity's own override, whatever the declaration says. */
+    overrideKey: string | null;
+  }> {
+    const own = await this.db
+      .select({ key: attributeFamilies.key })
+      .from(entityFamilies)
+      .innerJoin(
+        attributeFamilies,
+        eq(attributeFamilies.id, entityFamilies.familyId),
+      )
+      .where(
+        and(
+          eq(entityFamilies.entityType, entityType),
+          eq(entityFamilies.entityId, entityId),
+        ),
+      )
+      .limit(1)
+      .get();
+    if (own)
+      return { familyKey: own.key, source: "entity", overrideKey: own.key };
+    if (declaredFamilyKey && (await this.getFamily(declaredFamilyKey))) {
+      return {
+        familyKey: declaredFamilyKey,
+        source: "declared",
+        overrideKey: null,
+      };
+    }
+    return { familyKey: null, source: null, overrideKey: null };
+  }
+
+  /** A family by key, or null. */
+  async getFamily(key: string) {
+    return (
+      (await this.db
+        .select()
+        .from(attributeFamilies)
+        .where(eq(attributeFamilies.key, key))
+        .limit(1)
+        .get()) ?? null
+    );
+  }
+
+  /**
+   * Take an attribute out of a family (#194). Stored values are kept:
+   * they still show on the entity (as "outside this family") and the
+   * attribute can be re-added. Deleting the definition stays refused
+   * while values exist.
+   */
+  async removeAttributeFromFamily(
+    familyKey: string,
+    attributeKey: string,
+  ): Promise<void> {
+    const family = await this.requireFamily(familyKey);
+    const attr = await this.getAttributeByKey(attributeKey);
+    if (!attr) {
+      throw new AttributeError(
+        `Unknown attribute "${attributeKey}"`,
+        "UNKNOWN_ATTRIBUTE",
+      );
+    }
+    await this.db
+      .delete(familyAttributes)
+      .where(
+        and(
+          eq(familyAttributes.familyId, family.id),
+          eq(familyAttributes.attributeId, attr.id),
+        ),
+      );
+  }
+
+  /**
+   * Move one attribute a step up or down in its family's datasheet order
+   * (#194). Renumbers the whole family to 10, 20, 30… so ties left by the
+   * old free-number input resolve into a stable order, and so a later
+   * hand-typed sortOrder still has room to land between two rows.
+   */
+  async moveFamilyAttribute(
+    familyKey: string,
+    attributeKey: string,
+    direction: "up" | "down",
+  ): Promise<void> {
+    const family = await this.requireFamily(familyKey);
+    const list = await this.familyAttributeList(familyKey);
+    const from = list.findIndex((r) => r.attribute.key === attributeKey);
+    if (from === -1) {
+      throw new AttributeError(
+        `"${attributeKey}" is not in family "${familyKey}"`,
+        "UNKNOWN_ATTRIBUTE",
+      );
+    }
+    const to = direction === "up" ? from - 1 : from + 1;
+    if (to < 0 || to >= list.length) return;
+    [list[from], list[to]] = [list[to], list[from]];
+    for (let i = 0; i < list.length; i++) {
+      const sortOrder = (i + 1) * 10;
+      if (list[i].sortOrder === sortOrder) continue;
+      await this.db
+        .update(familyAttributes)
+        .set({ sortOrder })
+        .where(
+          and(
+            eq(familyAttributes.familyId, family.id),
+            eq(familyAttributes.attributeId, list[i].attribute.id),
+          ),
+        );
+    }
   }
 
   /** Attributes a family declares, in display order. */

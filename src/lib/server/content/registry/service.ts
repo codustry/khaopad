@@ -274,6 +274,42 @@ export class RegistryService {
       .get())!;
   }
 
+  /**
+   * The name of an existing database table this apiId collides with, or
+   * null (#194 C1). A registry collection named like a hand-rolled domain
+   * table is how two stores of the same thing start drifting apart —
+   * not an error (an unrelated table can share a name), but worth a
+   * warning at create time. Engine tables that registry data lives in
+   * are excluded.
+   */
+  async shadowedTable(apiId: string): Promise<string | null> {
+    const row = await this.d1
+      .prepare(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?1 LIMIT 1",
+      )
+      .bind(apiId)
+      .first<{ name: string }>();
+    return row?.name ?? null;
+  }
+
+  /**
+   * Declare (or clear, with null) the spec family a collection's entries
+   * carry by default (#194). The caller validates the family key against
+   * the attribute layer; the registry only stores it, so this module
+   * keeps no dependency on `attributes/`.
+   */
+  async setAttributeFamily(
+    apiId: string,
+    familyKey: string | null,
+  ): Promise<void> {
+    const collection = await this.requireCollection(apiId);
+    await this.db
+      .update(collections)
+      .set({ attributeFamilyKey: familyKey, updatedAt: this.now() })
+      .where(eq(collections.id, collection.id));
+    await this.invalidate([apiId]);
+  }
+
   async deleteCollection(apiId: string): Promise<void> {
     const collection = await this.requireCollection(apiId);
     if (collection.system) {

@@ -12,6 +12,7 @@
 		Button,
 		ActionMenu,
 		EmptyState,
+		SaveBar,
 		Badge as StatusBadge
 	} from '$lib/components/admin/kit';
 	import Modal from '$lib/components/admin/Modal.svelte';
@@ -41,6 +42,16 @@
 	let deleteEntryForms: Record<string, HTMLFormElement | null> = $state({});
 
 	const c = $derived(data.collection);
+
+	// Spec family declaration (#194). Seeded from the server and re-seeded
+	// whenever the stored value changes (after a save or navigation).
+	// Writable derived: the user's pick until the stored value changes.
+	let familyKey = $derived(data.collection.attributeFamilyKey ?? '');
+	let familySaving = $state(false);
+	const familyDirty = $derived(familyKey !== (c.attributeFamilyKey ?? ''));
+	const declaredFamily = $derived(
+		data.specFamilies.find((f) => f.key === c.attributeFamilyKey) ?? null
+	);
 
 	/** Which extra config inputs the chosen field type needs. */
 	const needsOptions = $derived(newType === 'enum');
@@ -308,6 +319,50 @@
 				{/snippet}
 			</DataTable>
 		</Card>
+
+		<!-- ── Spec family (#194) ───────────────────────────────── -->
+		{#if c.kind !== 'component'}
+			<Card title={m.admin_reg_specifications()} description={m.admin_content_spec_family_help()}>
+				{#if data.specFamilies.length === 0}
+					<p class="type-body ink-subdued">
+						{m.admin_content_spec_family_no_families()}
+						<a href={resolve('/(admin)/admin/specs')} class="underline underline-offset-2">{m.admin_reg_specs_link()}</a>
+					</p>
+				{:else if data.canEditSchema}
+					<form
+						method="POST"
+						action="?/setSpecFamily"
+						use:enhance={() => {
+							familySaving = true;
+							return async ({ update }) => {
+								await update({ reset: false });
+								familySaving = false;
+							};
+						}}
+					>
+						<FormField label={m.admin_reg_spec_family()} id="collection-spec-family">
+							{#snippet control(a)}
+								<Select id={a.id} name="familyKey" bind:value={familyKey} width="medium">
+									<option value="">{m.admin_reg_spec_family_none()}</option>
+									{#each data.specFamilies as f (f.key)}
+										<option value={f.key}>{f.label}</option>
+									{/each}
+								</Select>
+							{/snippet}
+						</FormField>
+						<SaveBar
+							dirty={familyDirty}
+							saving={familySaving}
+							onDiscard={() => (familyKey = c.attributeFamilyKey ?? '')}
+						/>
+					</form>
+				{:else}
+					<p class="type-body">
+						{declaredFamily ? declaredFamily.label : m.admin_reg_spec_family_none()}
+					</p>
+				{/if}
+			</Card>
+		{/if}
 	</div>
 </Page>
 
