@@ -449,6 +449,13 @@
       "when": 1798269404000,
       "tag": "0074_admin_locale",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "6",
+      "when": 1798269405000,
+      "tag": "0075_collection_attribute_family",
+      "breakpoints": true
     }
   ]
 }

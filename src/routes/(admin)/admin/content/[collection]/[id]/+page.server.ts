@@ -27,9 +27,12 @@ import { parseFieldName } from "$lib/components/admin/registry/field-map";
 import {
   createAttributeService,
   AttributeError,
-  FAMILIES,
-  type RawValueInput,
 } from "$lib/server/content/attributes";
+import {
+  loadSpecPanel,
+  specInputFor,
+} from "$lib/server/content/attributes/panel";
+import { getLocale } from "$lib/paraglide/runtime";
 import { buildRelationChoices } from "./relation-choices.server";
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -140,30 +143,18 @@ export const load: PageServerLoad = async ({
       limit: RELATION_CHOICE_LIMIT,
     });
 
-  // ── Spec/attribute values (#130) — sidecar to the entry document.
-  const attrService = createAttributeService(env);
-  const attributeDefs = await attrService.listAttributes();
-  const specAttributes = attributeDefs.map((a) => ({
-    key: a.key,
-    dataType: a.dataType,
-    measureFamily: a.measureFamily,
-    standardUnit: a.standardUnit,
-    options: safeParseArray(a.optionsJson),
-    qualifiers: safeParseArray(a.qualifiersJson),
-    groupKey: a.groupKey,
-  }));
-  const specValues =
+  // ── Spec/attribute values (#130, #194) — sidecar to the entry
+  // document. Scoped to the entry's effective family: its own override,
+  // else the family its collection declares.
+  const spec =
     isNew || !entry
-      ? []
-      : await attrService.listEntityValues("entry", entry.id);
-  // Unit pick-lists per family, shipped from the server because units.ts
-  // lives under $lib/server and cannot be imported by the component.
-  const unitsByFamily = Object.fromEntries(
-    Object.entries(FAMILIES).map(([family, def]) => [
-      family,
-      Object.keys(def.units),
-    ]),
-  );
+      ? null
+      : await loadSpecPanel(createAttributeService(env), {
+          entityType: "entry",
+          entityId: entry.id,
+          declaredFamilyKey: collection.attributeFamilyKey,
+          locale: getLocale(),
+        });
 
   // Version count only — snapshots can be large and the editor doesn't
   // render them, so loading the JSON would be wasted bytes.
@@ -199,9 +190,7 @@ export const load: PageServerLoad = async ({
     relationChoices,
     relationTotals,
     relationQuery,
-    specAttributes,
-    specValues,
-    unitsByFamily,
+    spec,
     supportedLocales,
     defaultLocale,
     versionCount,
@@ -363,6 +352,38 @@ export const actions: Actions = {
     }
   },
 
+  /**
+   * Per-entry family override (#194). An empty key drops the override,
+   * so the entry inherits its collection's family again. This is the
+   * only writer of `entity_families` for entries.
+   */
+  setSpecFamily: async ({ params, request, locals, platform }) => {
+    const gate = specGate(params.id, locals, platform);
+    if ("fail" in gate) return gate.fail;
+
+    const fd = await request.formData();
+    const familyKey = String(fd.get("familyKey") ?? "").trim();
+    try {
+      if (familyKey) {
+        await gate.service.assignFamily("entry", params.id, familyKey);
+      } else {
+        await gate.service.unassignFamily("entry", params.id);
+      }
+      await logAudit(gate.env.DB, gate.userId, "entry.update", params.id, {
+        collection: params.collection,
+        specFamily: familyKey || null,
+      });
+      return { specSuccess: "Spec family updated" };
+    } catch (err) {
+      return fail(400, {
+        specError:
+          err instanceof AttributeError
+            ? err.message
+            : "Failed to change the spec family",
+      });
+    }
+  },
+
   removeSpecValue: async ({ params, request, locals, platform }) => {
     const gate = specGate(params.id, locals, platform);
     if ("fail" in gate) return gate.fail;
@@ -429,68 +450,6 @@ function specGate(
   return { env, service: createAttributeService(env), userId: locals.user.id };
 }
 
-/**
- * Map the posted form row onto the discriminated RawValueInput for the
- * attribute's data type. Only the TYPE shape is enforced here — the
- * service does the real validation (finite numbers, known units,
- * declared options) and its AttributeError messages surface verbatim.
- */
-function specInputFor(dataType: string, fd: FormData): RawValueInput {
-  const num = (key: string): number | undefined => {
-    const raw = String(fd.get(key) ?? "").trim();
-    if (!raw) return undefined;
-    return Number(raw);
-  };
-
-  switch (dataType) {
-    case "number": {
-      const value = num("value");
-      if (value === undefined) {
-        throw new AttributeError("A value is required", "INVALID_VALUE");
-      }
-      return { kind: "number", value, max: num("max") };
-    }
-    case "measurement": {
-      const value = num("value");
-      if (value === undefined) {
-        throw new AttributeError("A value is required", "INVALID_VALUE");
-      }
-      return {
-        kind: "measurement",
-        value,
-        unit: String(fd.get("unit") ?? "").trim(),
-        max: num("max"),
-      };
-    }
-    case "select":
-      return { kind: "select", option: String(fd.get("option") ?? "") };
-    case "multiselect":
-      return {
-        kind: "multiselect",
-        options: fd
-          .getAll("options")
-          .map((o) => String(o))
-          .filter(Boolean),
-      };
-    case "boolean":
-      // Hidden "false" companion + checkbox "true": take the last value,
-      // same convention as the entry form's checkboxes.
-      return {
-        kind: "boolean",
-        value: String(fd.getAll("bool").at(-1) ?? "false") === "true",
-      };
-    case "text": {
-      const locale = String(fd.get("locale") ?? "").trim() || undefined;
-      return { kind: "text", value: String(fd.get("text") ?? ""), locale };
-    }
-    default:
-      throw new AttributeError(
-        `Unknown data type "${dataType}"`,
-        "INVALID_DATA_TYPE",
-      );
-  }
-}
-
 /** SvelteKit signals redirects by throwing; distinguish from real errors. */
 function isRedirect(err: unknown): boolean {
   return (
@@ -524,18 +483,6 @@ function coerceForField(type: string, value: string): unknown {
       }
     default:
       return value;
-  }
-}
-
-function safeParseArray(json: string | null): string[] {
-  if (!json) return [];
-  try {
-    const parsed = JSON.parse(json);
-    return Array.isArray(parsed)
-      ? parsed.filter((o): o is string => typeof o === "string")
-      : [];
-  } catch {
-    return [];
   }
 }
 

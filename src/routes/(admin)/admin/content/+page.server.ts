@@ -14,6 +14,7 @@ import { count } from "drizzle-orm";
 import { createRegistryQuery } from "$lib/server/content/registry";
 import { entries } from "$lib/server/content/registry/schema";
 import { RegistryError } from "$lib/server/content/registry/types";
+import * as m from "$lib/paraglide/messages";
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals, platform }) => {
@@ -95,7 +96,16 @@ export const actions: Actions = {
         apiId,
         kind,
       });
-      return { success: true, message: `Created "${apiId}"` };
+      // #194 C1: a collection named like an existing table usually means
+      // the same thing is about to be modelled twice. Warn, don't block.
+      const shadowed = await registry.service.shadowedTable(apiId);
+      return {
+        success: true,
+        message: `Created "${apiId}"`,
+        warning: shadowed
+          ? m.admin_content_shadow_warning({ name: shadowed })
+          : undefined,
+      };
     } catch (err) {
       // RegistryError carries a specific reason (bad apiId, reserved
       // name, shadows a built-in) — surface it rather than a generic

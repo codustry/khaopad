@@ -13,14 +13,13 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { History, Trash2 } from '@lucide/svelte';
+	import { History } from '@lucide/svelte';
 	import {
 		Page,
 		Card,
 		FormField,
 		TextInput,
 		Select,
-		CheckboxRow,
 		Banner,
 		SaveBar,
 		Badge as StatusBadge
@@ -29,6 +28,7 @@
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { formatDateTime } from '$lib/i18n/format';
 	import RegistryField from '$lib/components/admin/registry/RegistryField.svelte';
+	import SpecPanel from '$lib/components/admin/specs/SpecPanel.svelte';
 	import type { PageData, ActionData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -54,32 +54,6 @@
 		return data.values.localized[locale]?.[apiId];
 	}
 
-	// ── Specifications (#130) ─────────────────────────────────
-	let specAttrKey = $state('');
-	let specSubmitting = $state(false);
-	const specAttr = $derived(data.specAttributes.find((a) => a.key === specAttrKey));
-
-	type SpecValue = (typeof data.specValues)[number];
-	// Grouped by attribute for display; rows arrive in definition order.
-	// A plain object, not a Map: the whole structure is rebuilt on every
-	// derived evaluation, so reactive collection types buy nothing here —
-	// and the lint rule can't tell a rebuilt-per-run Map from a mutated one.
-	const specGroups = $derived.by(() => {
-		const groups: Record<string, SpecValue[]> = {};
-		for (const v of data.specValues) {
-			(groups[v.attributeKey] ??= []).push(v);
-		}
-		return Object.entries(groups);
-	});
-
-	function formatSpecValue(v: SpecValue): string {
-		if (v.dataType === 'boolean') return v.displayValue === true ? m.admin_reg_yes() : m.admin_reg_no();
-		if (Array.isArray(v.displayValue)) return v.displayValue.join(', ');
-		const base = v.displayValue === null ? '—' : String(v.displayValue);
-		// A non-null max means the value is a genuine range.
-		const range = v.displayValueMax === null ? base : `${base}–${v.displayValueMax}`;
-		return v.unit ? `${range} ${v.unit}` : range;
-	}
 </script>
 
 {#snippet headerActions()}
@@ -272,220 +246,16 @@
 		{/key}
 	{/if}
 
-	<!-- ── Specifications (#130) ─────────────────────────────
-	     Typed attribute values on this entry. A sidecar to the entry
-	     document, so it lives OUTSIDE the save form: each value posts
-	     its own action and the entry form never has to round-trip. -->
-	{#if !data.isNew && data.entry}
-		<Card title={m.admin_reg_specifications()}>
-			<div class="space-y-[var(--admin-space-stack)]">
-			{#if form && 'specError' in form && form.specError}
-				<Banner tone="critical">{form.specError}</Banner>
-			{/if}
-			{#if form && 'specSuccess' in form && form.specSuccess}
-				<Banner tone="success">{form.specSuccess}</Banner>
-			{/if}
-
-			{#if data.specAttributes.length === 0}
-				<p class="type-body ink-subdued">
-					{m.admin_reg_no_attributes_before()}
-					<a href={resolve('/(admin)/admin/specs')} class="underline underline-offset-2">{m.admin_reg_specs_link()}</a>
-					{m.admin_reg_no_attributes_after()}
-				</p>
-			{:else}
-				{#if specGroups.length === 0}
-					<p class="type-body ink-subdued">{m.admin_reg_no_values()}</p>
-				{:else}
-					<ul class="divide-y divide-border">
-						{#each specGroups as [attributeKey, values] (attributeKey)}
-							<li class="space-y-1 py-2">
-								<p class="type-label">{attributeKey}</p>
-								{#each values as v (`${v.attributeKey}|${v.qualifier ?? ''}|${v.locale ?? ''}`)}
-									<div class="type-body flex items-center gap-2">
-										<span class="flex-1">
-											{formatSpecValue(v)}
-										</span>
-										{#if v.qualifier}
-											<span
-												class="type-caption ink-subdued rounded border border-border bg-muted px-1.5 py-0.5"
-												title={m.admin_reg_qualifier()}
-											>
-												{v.qualifier}
-											</span>
-										{/if}
-										{#if v.locale}
-											<span
-												class="type-caption ink-subdued rounded border border-border bg-muted px-1.5 py-0.5"
-												title={m.admin_reg_locale()}
-											>
-												{v.locale}
-											</span>
-										{/if}
-										<form
-											method="POST"
-											action="?/removeSpecValue"
-											use:enhance={() => {
-												specSubmitting = true;
-												return async ({ update }) => {
-													await update();
-													specSubmitting = false;
-												};
-											}}
-										>
-											<input type="hidden" name="attributeKey" value={v.attributeKey} />
-											<input type="hidden" name="qualifier" value={v.qualifier ?? ''} />
-											<input type="hidden" name="locale" value={v.locale ?? ''} />
-											<Button
-												type="submit"
-												variant="ghost"
-												size="icon-sm"
-												disabled={specSubmitting}
-												aria-label={m.admin_reg_remove_value({ name: v.attributeKey })}
-											>
-												<Trash2 class="h-3.5 w-3.5" />
-											</Button>
-										</form>
-									</div>
-								{/each}
-							</li>
-						{/each}
-					</ul>
-				{/if}
-
-				<!-- Add / update a value. `reset: false` is deliberate NOT
-				     used here: after a save the row list refreshes and the
-				     inputs should clear for the next value. -->
-				<form
-					method="POST"
-					action="?/setSpecValue"
-					use:enhance={() => {
-						specSubmitting = true;
-						return async ({ update }) => {
-							await update();
-							specSubmitting = false;
-						};
-					}}
-					class="space-y-[var(--admin-space-stack)] border-t border-border pt-[var(--admin-space-stack)]"
-				>
-					<!-- A datalist keeps the picker searchable without a
-					     dependency; the value is the machine key. -->
-					<FormField label={m.admin_reg_attribute()}>
-						{#snippet control(a)}
-							<TextInput
-								id={a.id}
-								aria-describedby={a.describedBy}
-								name="attributeKey"
-								list="spec-attribute-options"
-								bind:value={specAttrKey}
-								placeholder={m.admin_reg_attribute_search()}
-								autocomplete="off"
-							/>
-						{/snippet}
-					</FormField>
-					<datalist id="spec-attribute-options">
-						{#each data.specAttributes as a (a.key)}
-							<option value={a.key}>{a.dataType}</option>
-						{/each}
-					</datalist>
-
-					{#if specAttr}
-						<div class="flex flex-wrap items-end gap-3">
-							{#if specAttr.dataType === 'number' || specAttr.dataType === 'measurement'}
-								<FormField label={m.admin_reg_value()} required>
-									{#snippet control(a)}
-										<TextInput id={a.id} name="value" type="number" step="any" required width="short" />
-									{/snippet}
-								</FormField>
-								<FormField label={m.admin_reg_max()} optional>
-									{#snippet control(a)}
-										<TextInput id={a.id} name="max" type="number" step="any" width="short" />
-									{/snippet}
-								</FormField>
-								{#if specAttr.dataType === 'measurement' && specAttr.measureFamily}
-									{@const units = data.unitsByFamily[specAttr.measureFamily] ?? []}
-									{@const standardUnit = specAttr.standardUnit}
-									<FormField label={m.admin_reg_unit()} required>
-										{#snippet control(a)}
-											<Select id={a.id} name="unit" required width="short">
-												{#each units as unit (unit)}
-													<option value={unit} selected={unit === standardUnit}>
-														{unit}
-													</option>
-												{/each}
-											</Select>
-										{/snippet}
-									</FormField>
-								{/if}
-							{:else if specAttr.dataType === 'select'}
-								<FormField label={m.admin_reg_option()} required>
-									{#snippet control(a)}
-										<Select id={a.id} name="option" required width="medium">
-											{#each specAttr.options as option (option)}
-												<option value={option}>{option}</option>
-											{/each}
-										</Select>
-									{/snippet}
-								</FormField>
-							{:else if specAttr.dataType === 'multiselect'}
-								<fieldset class="w-full">
-									<legend class="type-label">{m.admin_reg_options()}</legend>
-									{#each specAttr.options as option (option)}
-										<CheckboxRow name="options" value={option} label={option} />
-									{/each}
-								</fieldset>
-							{:else if specAttr.dataType === 'boolean'}
-								<input type="hidden" name="bool" value="false" />
-								<CheckboxRow name="bool" value="true" label={m.admin_reg_yes()} />
-							{:else if specAttr.dataType === 'text'}
-								<FormField label={m.admin_field_type_text()} required class="min-w-48 flex-1">
-									{#snippet control(a)}
-										<TextInput id={a.id} name="text" required />
-									{/snippet}
-								</FormField>
-								<FormField label={m.admin_reg_locale()}>
-									{#snippet control(a)}
-										<Select id={a.id} name="locale" width="short">
-											<option value="">{m.admin_reg_none()}</option>
-											{#each data.supportedLocales as locale (locale)}
-												<option value={locale}>{locale}</option>
-											{/each}
-										</Select>
-									{/snippet}
-								</FormField>
-							{/if}
-
-							<FormField label={m.admin_reg_qualifier()} optional>
-								{#snippet control(a)}
-									<TextInput
-										id={a.id}
-										name="qualifier"
-										placeholder={m.admin_reg_qualifier_placeholder()}
-										list={specAttr.qualifiers.length > 0 ? 'spec-qualifier-options' : undefined}
-										width="short"
-									/>
-								{/snippet}
-							</FormField>
-							{#if specAttr.qualifiers.length > 0}
-								<datalist id="spec-qualifier-options">
-									{#each specAttr.qualifiers as q (q)}
-										<option value={q}></option>
-									{/each}
-								</datalist>
-							{/if}
-
-							<Button type="submit" variant="outline" disabled={specSubmitting}>
-								{specSubmitting ? m.cms_saving() : m.admin_reg_add_value()}
-							</Button>
-						</div>
-					{:else if specAttrKey.trim()}
-						<p class="type-help ink-subdued">
-							{m.admin_reg_no_attribute({ name: specAttrKey })}
-						</p>
-					{/if}
-				</form>
-			{/if}
-			</div>
-		</Card>
+	<!-- ── Specifications (#130, #194) ── A sidecar to the entry
+	     document, so it lives OUTSIDE the save form: each value posts its
+	     own action and the entry form never has to round-trip. -->
+	{#if data.spec}
+		<SpecPanel
+			spec={data.spec}
+			supportedLocales={data.supportedLocales}
+			specError={form && 'specError' in form ? (form.specError ?? null) : null}
+			specSuccess={form && 'specSuccess' in form ? (form.specSuccess ?? null) : null}
+		/>
 	{/if}
 	</div>
 </Page>

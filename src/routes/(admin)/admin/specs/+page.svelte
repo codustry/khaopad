@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import {
+		ActionMenu,
 		Badge,
 		Banner,
 		Button,
@@ -17,7 +18,8 @@
 		Textarea,
 		type Column
 	} from '$lib/components/admin/kit';
-	import { Plus } from '@lucide/svelte';
+	import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, X } from '@lucide/svelte';
+	import Modal from '$lib/components/admin/Modal.svelte';
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from '$lib/components/admin/admin-title';
 	import type { PageData, ActionData } from './$types';
@@ -26,6 +28,28 @@
 	let submitting = $state(false);
 	let confirmFor = $state<string | null>(null);
 	let newDataType = $state('text');
+	/** Attribute being renamed (#194), or null when the dialog is shut. */
+	let renameFor = $state<Attr | null>(null);
+	let renameOpen = $state(false);
+	let renameValue = $state('');
+	let renaming = $state(false);
+	const RENAME_FORM = 'specs-rename-form';
+
+	function openRename(a: Attr) {
+		renameFor = a;
+		renameValue = a.keyHint?.suggestedKey ?? a.key;
+		renameOpen = true;
+	}
+
+	type Location = {
+		label: string;
+		kind: 'entry' | 'shop_product' | null;
+		collection: string | null;
+		id: string;
+	};
+	const blockedAt = $derived<Location[]>(
+		form && 'blockedAt' in form && Array.isArray(form.blockedAt) ? (form.blockedAt as Location[]) : []
+	);
 
 	type Attr = PageData['attributes'][number];
 
@@ -41,11 +65,12 @@
 
 	const columns: Column<Attr>[] = [
 		{ key: 'key', header: m.admin_specs_col_key(), cell: keyCell },
-		{ key: 'dataType', header: m.admin_specs_col_type(), cell: typeCell },
-		{ key: 'unit', header: m.admin_specs_unit_family(), cell: unitCell },
-		{ key: 'optionCount', header: m.admin_specs_options(), align: 'right', numeric: true, cell: optionsCell },
-		{ key: 'families', header: m.admin_specs_col_families(), cell: familiesCell },
-		{ key: 'actions', header: m.col_actions(), align: 'right', class: 'w-44', cell: actionsCell }
+		{ key: 'dataType', header: m.admin_specs_col_type(), cell: typeCell, priority: 2 },
+		{ key: 'unit', header: m.admin_specs_unit_family(), cell: unitCell, priority: 3 },
+		{ key: 'optionCount', header: m.admin_specs_options(), align: 'right', numeric: true, cell: optionsCell, priority: 4 },
+		{ key: 'valueCount', header: m.admin_specs_col_values(), align: 'right', numeric: true, cell: valuesCell, priority: 2 },
+		{ key: 'families', header: m.admin_specs_col_families(), cell: familiesCell, priority: 3 },
+		{ key: 'actions', header: m.col_actions(), align: 'right', cell: actionsCell }
 	];
 </script>
 
@@ -54,6 +79,16 @@
 	{#if a.groupKey}
 		<div class="type-help ink-subdued mt-0.5">{m.admin_specs_group_prefix({ group: a.groupKey })}</div>
 	{/if}
+	{#if a.keyHint}
+		<!-- Key-hygiene hint (#194): a context baked into the key. -->
+		<div class="type-help mt-0.5 text-[color:var(--admin-attention-text)]" data-key-hint={a.key}>
+			{m.admin_specs_key_hint({ suffix: a.keyHint.suffix, key: a.keyHint.suggestedKey })}
+		</div>
+	{/if}
+{/snippet}
+
+{#snippet valuesCell(a: Attr)}
+	{#if a.valueCount > 0}{a.valueCount}{:else}<span class="text-muted-foreground">0</span>{/if}
 {/snippet}
 
 {#snippet typeCell(a: Attr)}
@@ -105,14 +140,17 @@
 					<Button type="submit" variant="destructive" size="sm">{m.admin_content_confirm()}</Button>
 				</form>
 			{:else}
-				<Button
+				<!-- One ⋯ menu per row (kit rule), so the table fits at 375 px. -->
+				<ActionMenu
+					items={[
+						{ label: m.admin_specs_rename(), icon: Pencil, onSelect: () => openRename(a) },
+						{ label: m.cms_delete(), icon: Trash2, tone: 'critical', onSelect: () => (confirmFor = a.key) }
+					]}
+					label={m.admin_row_actions({ name: a.key })}
+					iconOnly
 					variant="ghost"
 					size="sm"
-					class="text-destructive"
-					onclick={() => (confirmFor = a.key)}
-				>
-					{m.cms_delete()}
-				</Button>
+				/>
 			{/if}
 		</div>
 	{/if}
@@ -131,7 +169,34 @@
 >
 	<div class="space-y-[var(--admin-space-section)]">
 		{#if form?.error}
-			<Banner tone="critical">{form.error}</Banner>
+			<Banner tone="critical">
+				{form.error}
+				{#if blockedAt.length > 0}
+					<!-- Where the values live (#194), so they can be cleared. -->
+					<ul class="mt-2 list-disc space-y-1 ps-5">
+						{#each blockedAt as item (item.label)}
+							<li>
+								{#if item.kind === 'entry' && item.collection}
+									<a
+										href={resolve('/(admin)/admin/content/[collection]/[id]', {
+											collection: item.collection,
+											id: item.id
+										})}
+										class="underline underline-offset-2">{item.label}</a
+									>
+								{:else if item.kind === 'shop_product'}
+									<a
+										href={resolve('/(admin)/admin/shop/products/[id]', { id: item.id })}
+										class="underline underline-offset-2">{item.label}</a
+									>
+								{:else}
+									<code class="font-mono">{item.label}</code>
+								{/if}
+							</li>
+						{/each}
+					</ul>
+				{/if}
+			</Banner>
 		{/if}
 		{#if form?.success && form.message}
 			<Banner tone="success">{form.message}</Banner>
@@ -309,16 +374,59 @@
 					</div>
 
 					{#if family.attributes.length > 0}
-						<ol class="space-y-1">
-							{#each family.attributes as fa (fa.key)}
-								<li class="type-body flex flex-wrap items-center gap-2">
-									<span class="type-help ink-subdued w-8 text-right tabular-nums">
-										{fa.sortOrder}
-									</span>
+						<ol class="divide-y divide-border">
+							{#each family.attributes as fa, i (fa.key)}
+								<li class="type-body flex flex-wrap items-center gap-2 py-1" data-family-attr="{family.key}:{fa.key}">
+									<span class="type-help ink-subdued w-6 text-right tabular-nums">{i + 1}</span>
 									<code class="font-mono">{fa.key}</code>
 									<span class="type-help ink-subdued">{typeLabel(fa.dataType)}</span>
 									{#if fa.required}<Badge status="required" label={m.admin_specs_required()} tone="neutral" />{/if}
 									{#if fa.isVariantAxis}<Badge status="axis" label={m.admin_specs_variant_axis()} tone="info" />{/if}
+									{#if data.canManage}
+										<!-- Up/down rather than drag: works by touch at 375 px and by keyboard. -->
+										<div class="ms-auto flex items-center gap-1">
+											<form method="POST" action="?/moveInFamily" use:enhance>
+												<input type="hidden" name="familyKey" value={family.key} />
+												<input type="hidden" name="attributeKey" value={fa.key} />
+												<input type="hidden" name="direction" value="up" />
+												<Button
+													type="submit"
+													variant="ghost"
+													size="icon-sm"
+													disabled={i === 0}
+													aria-label={m.admin_specs_move_up({ key: fa.key })}
+												>
+													<ArrowUp aria-hidden="true" />
+												</Button>
+											</form>
+											<form method="POST" action="?/moveInFamily" use:enhance>
+												<input type="hidden" name="familyKey" value={family.key} />
+												<input type="hidden" name="attributeKey" value={fa.key} />
+												<input type="hidden" name="direction" value="down" />
+												<Button
+													type="submit"
+													variant="ghost"
+													size="icon-sm"
+													disabled={i === family.attributes.length - 1}
+													aria-label={m.admin_specs_move_down({ key: fa.key })}
+												>
+													<ArrowDown aria-hidden="true" />
+												</Button>
+											</form>
+											<form method="POST" action="?/removeFromFamily" use:enhance>
+												<input type="hidden" name="familyKey" value={family.key} />
+												<input type="hidden" name="attributeKey" value={fa.key} />
+												<Button
+													type="submit"
+													variant="ghost"
+													size="icon-sm"
+													aria-label={m.admin_specs_remove_from_family({ key: fa.key, family: family.key })}
+												>
+													<X aria-hidden="true" />
+												</Button>
+											</form>
+										</div>
+									{/if}
 								</li>
 							{/each}
 						</ol>
@@ -347,11 +455,6 @@
 									</Select>
 								{/snippet}
 							</FormField>
-							<FormField label={m.admin_specs_sort_order()} id="add-sort-{family.key}">
-								{#snippet control(a)}
-									<TextInput id={a.id} name="sortOrder" type="number" value="0" width="short" />
-								{/snippet}
-							</FormField>
 							<CheckboxRow name="required" value="true" label={m.admin_specs_required()} />
 							<CheckboxRow name="isVariantAxis" value="true" label={m.admin_specs_variant_axis()} />
 							<Button type="submit" variant="outline" disabled={data.attributeKeys.length === 0}>
@@ -365,3 +468,54 @@
 		</Card>
 	</div>
 </Page>
+
+{#if data.canManage}
+	<Modal
+		bind:open={renameOpen}
+		title={m.admin_specs_rename_title({ key: renameFor?.key ?? '' })}
+		description={m.admin_specs_rename_help()}
+	>
+		<form
+			id={RENAME_FORM}
+			method="POST"
+			action="?/renameAttribute"
+			use:enhance={() => {
+				renaming = true;
+				return async ({ result, update }) => {
+					await update();
+					renaming = false;
+					if (result.type === 'success') renameOpen = false;
+				};
+			}}
+			class="space-y-[var(--admin-space-stack)]"
+		>
+			<input type="hidden" name="key" value={renameFor?.key ?? ''} />
+			<FormField label={m.admin_specs_rename_new_key()} help={m.admin_specs_key_help()} required id="rename-new-key">
+				{#snippet control(a)}
+					<TextInput
+						id={a.id}
+						aria-describedby={a.describedBy}
+						name="newKey"
+						required
+						maxlength={63}
+						pattern="[a-z](?:_?[a-z0-9])*"
+						autocomplete="off"
+						class="font-mono"
+						bind:value={renameValue}
+					/>
+				{/snippet}
+			</FormField>
+			{#if renameFor && renameFor.valueCount > 0}
+				<p class="type-help ink-subdued">
+					{m.admin_specs_rename_values_follow({ count: String(renameFor.valueCount) })}
+				</p>
+			{/if}
+		</form>
+		{#snippet footer()}
+			<Button type="button" variant="outline" onclick={() => (renameOpen = false)}>{m.cms_cancel()}</Button>
+			<Button type="submit" form={RENAME_FORM} disabled={renaming || renameValue === renameFor?.key}>
+				{m.admin_specs_rename()}
+			</Button>
+		{/snippet}
+	</Modal>
+{/if}

@@ -6,6 +6,7 @@ import { AttributeService } from "./service";
 export { AttributeService, AttributeError } from "./service";
 export type {
   ResolvedValue,
+  EntityValueRow,
   DatasheetGroup,
   CreateAttributeInput,
   RawValueInput,
@@ -35,3 +36,4 @@ export function createAttributeService(
     defaultLocale: env.DEFAULT_LOCALE ?? supportedLocales[0] ?? "en",
   });
 }
+export { qualifierSuffix } from "./key-hygiene";
