@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const service = {
   publicEntityIds: vi.fn(),
   datasheet: vi.fn(async () => []),
+  datasheetWithFamily: vi.fn(async () => ({ familyKey: null, groups: [] })),
   compare: vi.fn(async (_t: string, ids: string[]) => ({
     entityIds: ids,
     rows: [],
@@ -56,7 +57,7 @@ describe("public specs only expose published / active entities", () => {
     );
     expect(res.status).toBe(404);
     expect(service.publicEntityIds).toHaveBeenCalledWith("entry", ["e_draft"]);
-    expect(service.datasheet).not.toHaveBeenCalled();
+    expect(service.datasheetWithFamily).not.toHaveBeenCalled();
   });
 
   it("datasheet serves a published entity", async () => {

@@ -53,6 +53,16 @@ import { isDeletable } from "$plugins/shop/variant-editing";
 import { shopProducts } from "$plugins/shop/schema";
 import type { Actions, PageServerLoad } from "./$types";
 import * as m from "$lib/paraglide/messages";
+import { getLocale } from "$lib/paraglide/runtime";
+import { createAttributeService } from "$lib/server/content/attributes";
+import { readShopSpecFamily } from "$lib/server/content/attributes/service";
+import { loadSpecPanel } from "$lib/server/content/attributes/panel";
+import {
+  removeSpecValueFromForm,
+  setSpecFamilyFromForm,
+  setSpecValueFromForm,
+  type SpecActionResult,
+} from "$lib/server/content/attributes/spec-actions";
 
 const STATUSES = ["draft", "active", "archived"] as const;
 type Status = (typeof STATUSES)[number];
@@ -116,6 +126,19 @@ export const load: PageServerLoad = async ({
     productSyncInfo(env.DB, params.id),
     getActiveConnectorByKind(env.DB, "tonbab").catch(() => null),
   ]);
+  // #194: structured specs for this product, scoped to its family (its
+  // own, else the store default). Best-effort: the editor still opens on
+  // an install whose attribute tables can't be read.
+  const spec = await readShopSpecFamily(env.DB)
+    .then((declared) =>
+      loadSpecPanel(createAttributeService(env), {
+        entityType: "shop_product",
+        entityId: params.id,
+        declaredFamilyKey: declared,
+        locale: getLocale(),
+      }),
+    )
+    .catch(() => null);
   // Products saved before the gallery existed open with their featured
   // image as the only gallery image.
   const galleryOrFeatured =
@@ -130,6 +153,11 @@ export const load: PageServerLoad = async ({
       : null;
   return {
     product,
+    spec,
+    supportedLocales: (env.SUPPORTED_LOCALES ?? "en,th")
+      .split(",")
+      .map((l: string) => l.trim())
+      .filter(Boolean),
     sync: {
       ...sync,
       enabled: productSyncEnabled(tonbab),
@@ -868,6 +896,18 @@ export const actions: Actions = {
     return { success: true, message: "Saved" };
   },
 
+  /**
+   * #194: the spec panel's actions, the same three a registry entry has.
+   * Specs are the store's own data (Tonbab does not sync them), so they
+   * stay editable on a synced product.
+   */
+  setSpecValue: (event) =>
+    specAction(event, setSpecValueFromForm, m.shop_spec_value_saved),
+  removeSpecValue: (event) =>
+    specAction(event, removeSpecValueFromForm, m.shop_spec_value_removed),
+  setSpecFamily: (event) =>
+    specAction(event, setSpecFamilyFromForm, m.shop_spec_family_saved),
+
   delete: async ({ locals, platform, params }) => {
     if (!locals.user) throw redirect(302, "/admin/login");
     if (!hasRole(locals.user, "admin"))
@@ -880,3 +920,43 @@ export const actions: Actions = {
     throw redirect(303, "/admin/shop/products");
   },
 };
+
+/** Auth, the product check and the audit row around one spec action. */
+async function specAction(
+  event: {
+    request: Request;
+    locals: App.Locals;
+    platform: App.Platform | undefined;
+    params: { id: string };
+  },
+  run: (
+    service: ReturnType<typeof createAttributeService>,
+    entityType: string,
+    entityId: string,
+    fd: FormData,
+  ) => Promise<SpecActionResult>,
+  success: () => string,
+) {
+  const { locals, platform, params, request } = event;
+  if (!locals.user) throw redirect(302, "/admin/login");
+  if (!hasRole(locals.user, "editor")) {
+    return fail(403, { specError: "Forbidden" });
+  }
+  const env = platform?.env;
+  if (!env) return fail(503, { specError: "Platform not ready" });
+  if (!(await new ShopService(env.DB).getProduct(params.id))) {
+    return fail(404, { specError: "Product not found" });
+  }
+  const result = await run(
+    createAttributeService(env),
+    "shop_product",
+    params.id,
+    await request.formData(),
+  );
+  if (!result.ok) return fail(400, { specError: result.error });
+  await logAudit(env.DB, locals.user.id, "product.updated", params.id, {
+    change: "specs",
+    ...result.audit,
+  });
+  return { specSuccess: success() };
+}
