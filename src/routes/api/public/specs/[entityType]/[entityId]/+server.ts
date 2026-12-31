@@ -86,7 +86,8 @@ export const GET: RequestHandler = async ({
   }
 
   try {
-    const groups = await service.datasheet(
+    // #194: rows follow the entity's spec family when it has one.
+    const { familyKey, groups } = await service.datasheetWithFamily(
       params.entityType,
       params.entityId,
       locale,
@@ -96,6 +97,7 @@ export const GET: RequestHandler = async ({
         data: {
           entityType: params.entityType,
           entityId: params.entityId,
+          familyKey,
           groups,
         },
       },

@@ -142,7 +142,8 @@
 		extraSnapshot,
 		onDiscard,
 		seo,
-		syncCard
+		syncCard,
+		after
 	}: {
 		mode: 'new' | 'edit';
 		product?: ShopProductWithGraph | null;
@@ -177,6 +178,11 @@
 		seo?: Snippet<[SeoSlotContext]>;
 		/** Product sync status card, shown above the form (its own forms). */
 		syncCard?: Snippet;
+		/**
+		 * Cards after the product form that post their own actions, such as
+		 * the spec panel (#194). Outside the form: forms cannot nest.
+		 */
+		after?: Snippet;
 	} = $props();
 
 	const FORM_ID = 'product-form';
@@ -1845,6 +1851,7 @@
 			discardConfirm
 		/>
 	</form>
+	{#if after}<div class="mt-[var(--admin-space-section)]">{@render after()}</div>{/if}
 </Page>
 
 {#if product}

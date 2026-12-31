@@ -26,6 +26,12 @@ import { drizzle } from "drizzle-orm/d1";
 import { eq, inArray } from "drizzle-orm";
 import { collections, entries } from "$lib/server/content/registry/schema";
 import * as m from "$lib/paraglide/messages";
+import {
+  readShopSpecFamily,
+  saveShopSpecFamily,
+} from "$lib/server/content/attributes/service";
+import { isPluginEnabled } from "$lib/plugins/optional";
+import { getEnabledPlugins } from "$lib/server/plugins/enabled";
 import type { Actions, PageServerLoad } from "./$types";
 
 function parseList(json: string | null): string[] {
@@ -128,11 +134,14 @@ export const load: PageServerLoad = async ({ locals, platform }) => {
   if (!env) throw error(503, "Platform not ready");
 
   const specs = createAttributeService(env);
-  const [attrs, familyRows, usage] = await Promise.all([
-    specs.listAttributes(),
-    specs.listFamilies(),
-    specs.usageByAttribute(),
-  ]);
+  const [attrs, familyRows, usage, shopFamilyKey, enabledPlugins] =
+    await Promise.all([
+      specs.listAttributes(),
+      specs.listFamilies(),
+      specs.usageByAttribute(),
+      readShopSpecFamily(env.DB),
+      getEnabledPlugins(locals.content),
+    ]);
   // Every qualifier any attribute declares — the key-hygiene hint flags
   // a key that ends in one (#194).
   const qualifierVocabulary = Array.from(
@@ -168,6 +177,9 @@ export const load: PageServerLoad = async ({ locals, platform }) => {
 
   return {
     canManage,
+    // #194: the family shop products inherit, for stores only.
+    shopEnabled: isPluginEnabled("shop", enabledPlugins),
+    shopFamilyKey,
     attributes: attrs.map((a) => ({
       key: a.key,
       dataType: a.dataType,
@@ -394,6 +406,27 @@ export const actions: Actions = {
         error: surfaced(err, "Failed to remove from family"),
       });
     }
+  },
+
+  /** #194: the spec family every shop product inherits (empty = none). */
+  setShopFamily: async ({ request, locals, platform }) => {
+    if (!locals.user) throw redirect(302, "/admin/login");
+    if (!hasRole(locals.user, "admin"))
+      return fail(403, { error: "Forbidden" });
+    const env = platform?.env;
+    if (!env) return fail(503, { error: "Platform not ready" });
+    const key = String(
+      (await request.formData()).get("familyKey") ?? "",
+    ).trim();
+    const specs = createAttributeService(env);
+    if (key && !(await specs.getFamily(key))) {
+      return fail(400, { error: `Unknown attribute family "${key}"` });
+    }
+    await saveShopSpecFamily(env.DB, key || null);
+    await logAudit(env.DB, locals.user.id, "settings.update", "site", {
+      shopSpecFamily: key || null,
+    });
+    return { success: true, message: m.admin_specs_shop_family_saved() };
   },
 
   createFamily: async ({ request, locals, platform }) => {

@@ -106,7 +106,9 @@
     "admin_ph_font_display": "CSS font-family example.",
     "admin_ph_sender": "Email address example.",
     "shop_csv_help_columns": "Names the CSV column headers the import reads; they must be typed as-is.",
-    "shop_csv_stock_owned_banner": "Names the \"stock\" CSV column header, which must be typed as-is."
+    "shop_csv_stock_owned_banner": "Names the \"stock\" CSV column header, which must be typed as-is.",
+    "shop_spec_csv_help_match": "Names the CSV column \"slug\", which must be typed as is.",
+    "shop_spec_csv_help_values": "Names the CSV column \"family\", which must be typed as is."
   },
   "files": {
     "src/routes/(admin)/admin/hello/+page.svelte": "Reference plugin page, available only in development."
@@ -149,6 +151,9 @@
       "Tabs": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only).",
       "InputGroup · Tooltip": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only).",
       "https://": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only)."
+    },
+    "src/routes/(admin)/admin/shop/products/import-specs/+page.svelte": {
+      "· &nbsp;( ) &nbsp;[ ]": "Separators around the qualifier and locale codes; no words."
     }
   }
 }
