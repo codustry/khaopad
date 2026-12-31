@@ -407,6 +407,16 @@ Nothing else needs doing. Things existing admins will notice:
 - **Order timelines** of orders placed before 5.2 show steps derived from
   the order's own dates, marked "From the order record". Nothing is
   written to the database for them.
+- **Store Home** on an online store opens with sales, orders to fulfil,
+  unpaid orders, slips to review and a "Next actions" list. Website sites
+  are unchanged.
+- **Product descriptions open in a rich text editor.** They are still
+  stored as Markdown, so the storefront is unchanged and opening a product
+  never rewrites its text. A description with raw HTML opens in Markdown.
+  A Markdown toggle stays for those who prefer it.
+- **Shop products have a Specifications section.** Pick a store default
+  family on Specs › Shop products. The public specs API lists datasheet
+  and compare rows in family order and returns `familyKey`.
 
 ### 5.1
 
