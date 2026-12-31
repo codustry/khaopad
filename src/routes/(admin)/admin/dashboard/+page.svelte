@@ -41,6 +41,7 @@
 	import { formatMoney, formatNumber, formatRelativeTime } from '$lib/i18n/format';
 	import { auditEntityLabel, auditVerbLabel } from '$lib/admin/audit-label';
 	import SiteTypeCard from '$lib/components/admin/SiteTypeCard.svelte';
+	import StoreNextActions from '$lib/components/admin/StoreNextActions.svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -134,6 +135,21 @@
 		needsCount >= 3 ? 'lg:grid-cols-3' : needsCount === 2 ? 'lg:grid-cols-2' : ''
 	);
 
+	// ── Store Home (#363): next actions lead the band on a store ──
+	const home = $derived(data.shop?.home ?? null);
+	const storeActions = $derived(home?.actions ?? []);
+	const providerName = (p: string) => (p === 'stripe' ? 'Stripe' : p === 'beam' ? 'Beam' : p);
+	const paymentMethods = $derived(
+		home
+			? [
+					{ key: 'promptpayQr', label: m.shop_home_pm_promptpay_qr(), on: home.payments.methods.promptpayQr },
+					{ key: 'card', label: m.shop_home_pm_card(), on: home.payments.methods.card },
+					{ key: 'promptpayDirect', label: m.shop_home_pm_promptpay_direct(), on: home.payments.methods.promptpayDirect },
+					{ key: 'cod', label: m.shop_home_pm_cod(), on: home.payments.methods.cod }
+				]
+			: []
+	);
+
 	const coverageIncomplete = $derived(
 		coverage.total > 0 && (coverage.en < coverage.total || coverage.th < coverage.total)
 	);
@@ -222,17 +238,20 @@
 			     do, the band is one "all caught up" row. -->
 			<Stack as="section" gap="tight">
 				{@render band(m.cms_dashboard_needs_you())}
-				{#if needsCount === 0}
+				{#if storeActions.length > 0 && home}
+					<StoreNextActions actions={storeActions} lowStockThreshold={home.lowStockThreshold} />
+				{/if}
+				{#if needsCount === 0 && storeActions.length === 0}
 					<Card>
 						<p class="type-body flex items-center gap-2">
 							<CircleCheck class="h-5 w-5 shrink-0 text-[color:var(--admin-success-text)]" aria-hidden="true" />
 							<span>
 								<span class="type-medium">{m.cms_dashboard_caught_up()}</span>
-								<span class="ink-subdued"> · {m.cms_dashboard_caught_up_body()}</span>
+								<span class="ink-subdued"> · {home ? m.shop_home_caught_up_body() : m.cms_dashboard_caught_up_body()}</span>
 							</span>
 						</p>
 					</Card>
-				{:else}
+				{:else if needsCount > 0}
 					<div class="grid gap-[var(--admin-space-section)] [&>*]:min-w-0 {needsCols}">
 						{#if needsDrafts}
 							<Card title={m.cms_dashboard_drafts_title()} flush>
@@ -292,16 +311,90 @@
 				<Stack as="section" gap="tight">
 					{@render band(m.shop_dashboard_title())}
 					<Stack gap="section">
-					<div class="grid grid-cols-2 gap-[var(--admin-space-section)] sm:grid-cols-4">
+					{#if home}
+					<!-- #363: sales in Bangkok days (today, today + 6 before), then
+					     the three queues, each opening its filtered list. -->
+					<div class="grid grid-cols-2 gap-[var(--admin-space-section)] sm:grid-cols-3 xl:grid-cols-5">
 						<StatCard
-							label={m.shop_dashboard_orders_today()}
-							value={data.shop.today.orders}
-							lead={data.shop.today.orders > 0}
+							label={m.shop_home_sales_today()}
+							value={money(home.sales.today.revenueSatang)}
+							hint={m.shop_home_orders_hint({ count: num(home.sales.today.orders) })}
+							lead={home.sales.today.orders > 0}
+							href={resolve('/(admin)/admin/shop/orders?date=today')}
 						/>
-						<StatCard label={m.shop_dashboard_revenue_today()} value={money(data.shop.today.revenueSatang)} />
-						<StatCard label={m.shop_dashboard_orders_7d()} value={data.shop.week.orders} />
-						<StatCard label={m.shop_dashboard_revenue_7d()} value={money(data.shop.week.revenueSatang)} />
+						<StatCard
+							label={m.shop_home_sales_7d()}
+							value={money(home.sales.week.revenueSatang)}
+							hint={m.shop_home_orders_hint({ count: num(home.sales.week.orders) })}
+							href={resolve('/(admin)/admin/shop/orders?date=7d')}
+						/>
+						<StatCard
+							label={m.shop_home_to_fulfil()}
+							value={num(home.counts.toFulfil)}
+							tone={home.counts.toFulfil > 0 ? 'warn' : 'neutral'}
+							href={resolve('/(admin)/admin/shop/orders?view=unfulfilled')}
+						/>
+						<StatCard
+							label={m.shop_home_unpaid()}
+							value={num(home.counts.unpaid)}
+							href={resolve('/(admin)/admin/shop/orders?view=unpaid')}
+						/>
+						<StatCard
+							label={m.shop_home_slips()}
+							value={num(home.counts.slipsToReview)}
+							tone={home.counts.slipsToReview > 0 ? 'warn' : 'neutral'}
+							href={resolve('/(admin)/admin/shop/payments/slips')}
+						/>
 					</div>
+
+					<div class="grid gap-[var(--admin-space-section)] [&>*]:min-w-0 lg:grid-cols-2">
+						<Card title={m.shop_home_top_products()} flush>
+							{#if home.topProducts.length > 0}
+								<List>
+									{#each home.topProducts as p, i (p.productId)}
+										<ListRow
+											href={resolve('/(admin)/admin/shop/products/[id]', { id: p.productId })}
+											title={p.title}
+											meta={m.shop_home_top_units({ count: num(p.units) })}
+										>
+											{#snippet leading()}
+												<span class="type-help ink-subdued block w-6 tabular-nums">#{i + 1}</span>
+											{/snippet}
+											{#snippet trailing()}<span>{money(p.revenueSatang)}</span>{/snippet}
+										</ListRow>
+									{/each}
+								</List>
+							{:else}
+								<p class="type-help ink-subdued px-[var(--admin-space-card)] py-4">{m.shop_dashboard_orders_empty()}</p>
+							{/if}
+						</Card>
+
+						<Card title={m.shop_home_payments_title()} description={m.shop_home_payments_help()} flush>
+							{#snippet action()}
+								<LinkAction href={resolve('/(admin)/admin/shop/payments')}>{m.shop_home_payments_settings()}</LinkAction>
+							{/snippet}
+							<List>
+								{#each paymentMethods as pm (pm.key)}
+									<ListRow title={pm.label}>
+										{#snippet trailing()}
+											<StatusBadge
+												status={pm.on ? 'on' : 'off'}
+												tone={pm.on ? 'success' : 'neutral'}
+												label={pm.on ? m.shop_home_pm_on() : m.shop_home_pm_off()}
+											/>
+										{/snippet}
+									</ListRow>
+								{/each}
+								{#each home.payments.gateways as g (g.provider)}
+									<ListRow
+										title={m.shop_home_webhook_last({ provider: providerName(g.provider) })}
+										meta={g.lastWebhookAt ? relativeTime(g.lastWebhookAt) : m.shop_home_webhook_never()}
+									/>
+								{/each}
+							</List>
+						</Card>
+					</div>
+					{/if}
 
 					{#if data.shop.recentOrders.length > 0 || data.shop.lowStock.length > 0}
 					<div
