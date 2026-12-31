@@ -8,6 +8,7 @@
 	import { Input, Label } from '$lib/components/ui';
 	import ProductForm, { type ProductFormState } from '../ProductForm.svelte';
 	import ProductSyncCard from '../ProductSyncCard.svelte';
+	import SpecPanel from '$lib/components/admin/specs/SpecPanel.svelte';
 	import type { PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ProductFormState } = $props();
@@ -32,6 +33,9 @@
 		};
 	}
 	let seoFields = $state(seoSeed());
+
+	/** Spec panel results (#194) ride on the same `form` prop as the product form's. */
+	const specForm = $derived(form as { specError?: string; specSuccess?: string } | null);
 </script>
 
 <svelte:head>
@@ -59,6 +63,17 @@
 		extraSnapshot={() => JSON.stringify(seoFields)}
 		onDiscard={() => (seoFields = seoSeed())}
 	>
+		{#snippet after()}
+			{#if data.spec}
+				<SpecPanel
+					spec={data.spec}
+					owner="shop_product"
+					supportedLocales={data.supportedLocales}
+					specError={specForm?.specError ?? null}
+					specSuccess={specForm?.specSuccess ?? null}
+				/>
+			{/if}
+		{/snippet}
 		{#snippet syncCard()}
 			{#if data.sync.linked}<ProductSyncCard sync={data.sync} />{/if}
 		{/snippet}

@@ -305,6 +305,32 @@
 			{/if}
 		</Card>
 
+		{#if data.shopEnabled && data.families.length > 0}
+			<!-- #194: what shop products inherit, like a content type's family. -->
+			<Card title={m.admin_specs_shop_family_title()} description={m.admin_specs_shop_family_help()}>
+				<form method="POST" action="?/setShopFamily" use:enhance class="flex flex-col gap-3 sm:flex-row sm:items-end">
+					<FormField label={m.admin_specs_shop_family_label()} id="shop-spec-family">
+						{#snippet control(a)}
+							<Select id={a.id} name="familyKey" width="medium" disabled={!data.canManage}>
+								<option value="" selected={!data.shopFamilyKey}>{m.admin_reg_spec_family_none()}</option>
+								{#each data.families as f (f.key)}
+									<option value={f.key} selected={data.shopFamilyKey === f.key}>{f.key}</option>
+								{/each}
+							</Select>
+						{/snippet}
+					</FormField>
+					{#if data.canManage}
+						<Button type="submit" variant="outline">{m.admin_reg_spec_family_apply()}</Button>
+					{/if}
+				</form>
+				<p class="type-help">
+					<a href={resolve('/(admin)/admin/shop/products/import-specs')} class="underline underline-offset-2">
+						{m.shop_spec_csv_title()}
+					</a>
+				</p>
+			</Card>
+		{/if}
+
 		<Card
 			title={m.admin_specs_families_count({ count: String(data.families.length) })}
 			description={m.admin_specs_families_help()}

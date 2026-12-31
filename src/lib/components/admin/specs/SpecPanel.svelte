@@ -12,6 +12,10 @@
 	 * Lives OUTSIDE the host page's save form: each value posts its own
 	 * action (`?/setSpecValue`, `?/removeSpecValue`, `?/setSpecFamily`), so
 	 * the host route must implement those three.
+	 *
+	 * `owner` words the inherited family for where it comes from: a
+	 * content type for registry entries, the store default for shop
+	 * products (#194).
 	 */
 	import * as m from '$lib/paraglide/messages';
 	import { enhance } from '$app/forms';
@@ -35,13 +39,17 @@
 		spec,
 		supportedLocales,
 		specError = null,
-		specSuccess = null
+		specSuccess = null,
+		owner = 'entry'
 	}: {
 		spec: SpecPanelData;
 		supportedLocales: string[];
 		specError?: string | null;
 		specSuccess?: string | null;
+		owner?: 'entry' | 'shop_product';
 	} = $props();
+
+	const isProduct = $derived(owner === 'shop_product');
 
 	let submitting = $state(false);
 	/** Which declared attribute has its editor open. */
@@ -242,21 +250,29 @@
 					label={m.admin_reg_spec_family()}
 					id="spec-family"
 					help={spec.source === 'entity'
-						? m.admin_reg_spec_family_from_entry()
+						? isProduct
+							? m.admin_reg_spec_family_from_product()
+							: m.admin_reg_spec_family_from_entry()
 						: spec.source === 'declared'
-							? m.admin_reg_spec_family_from_type()
-							: m.admin_reg_spec_family_unset()}
+							? isProduct
+								? m.admin_reg_spec_family_from_shop()
+								: m.admin_reg_spec_family_from_type()
+							: isProduct
+								? m.admin_reg_spec_family_unset_product()
+								: m.admin_reg_spec_family_unset()}
 				>
 					{#snippet control(a)}
 						<Select id={a.id} aria-describedby={a.describedBy} name="familyKey" width="medium">
 							<option value="" selected={spec.overrideKey === null}>
-								{spec.declaredFamilyKey
-									? m.admin_reg_spec_family_inherit({
-											family:
-												spec.families.find((f) => f.key === spec.declaredFamilyKey)?.label ??
-												spec.declaredFamilyKey
-										})
-									: m.admin_reg_spec_family_none()}
+								{#if spec.declaredFamilyKey}
+									{@const family =
+										spec.families.find((f) => f.key === spec.declaredFamilyKey)?.label ?? spec.declaredFamilyKey}
+									{isProduct
+										? m.admin_reg_spec_family_inherit_shop({ family })
+										: m.admin_reg_spec_family_inherit({ family })}
+								{:else}
+									{m.admin_reg_spec_family_none()}
+								{/if}
 							</option>
 							{#each spec.families as f (f.key)}
 								<option value={f.key} selected={spec.overrideKey === f.key}>{f.label}</option>

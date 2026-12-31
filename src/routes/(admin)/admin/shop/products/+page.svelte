@@ -377,6 +377,8 @@
 	secondaryActions={[
 		{ label: m.shop_prod_import_csv(), icon: FileUp, href: resolve('/(admin)/admin/shop/products/import-csv') },
 		{ label: m.shop_admin_export_csv(), icon: Download, href: exportHref },
+		// #194: spec values for many products at once.
+		{ label: m.shop_spec_csv_title(), icon: FileUp, href: resolve('/(admin)/admin/shop/products/import-specs') },
 		...(data.tonbabImport
 			? [{ label: m.psync_import_button(), icon: Download, href: resolve('/(admin)/admin/shop/products/import') }]
 			: [])
