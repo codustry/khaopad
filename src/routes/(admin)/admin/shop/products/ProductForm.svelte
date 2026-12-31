@@ -98,7 +98,7 @@
 		ActionMenu,
 		type MenuAction
 	} from '$lib/components/admin';
-	import MarkdownEditor from '$lib/components/editor/MarkdownEditor.svelte';
+	import RichMarkdownEditor from '$lib/components/editor/RichMarkdownEditor.svelte';
 	import MediaPicker from '$lib/components/editor/MediaPicker.svelte';
 	import { formatNumber } from '$lib/i18n/format';
 	import { localizedTitle } from '$lib/i18n/localized-title';
@@ -753,9 +753,9 @@
 					value={en ? descEn : descTh}
 				></textarea>
 			{:else if en}
-				<MarkdownEditor id="description_en" name="description_en" bind:value={descEn} rows={8} />
+				<RichMarkdownEditor id="description_en" name="description_en" label={m.shop_prod_description()} bind:value={descEn} rows={8} />
 			{:else}
-				<MarkdownEditor id="description_th" name="description_th" bind:value={descTh} rows={8} />
+				<RichMarkdownEditor id="description_th" name="description_th" label={m.shop_prod_description()} bind:value={descTh} rows={8} />
 			{/if}
 		</div>
 	</div>
