@@ -1,7 +1,6 @@
 import { redirect, error, fail } from "@sveltejs/kit";
 import { drizzle } from "drizzle-orm/d1";
 import { alias } from "drizzle-orm/sqlite-core";
-import { startOfDayInZone } from "$lib/i18n/format";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import * as schema from "$lib/server/content/schema";
 import {
@@ -22,7 +21,7 @@ import {
   siteTypeFromPlugins,
 } from "$lib/plugins/site-type";
 import { shopOrders } from "$plugins/shop/schema-cart";
-import { collectedOrderTotals } from "$plugins/shop/finance-report";
+import { loadStoreHome } from "$lib/server/shop/store-home";
 import { loadShippingConfig } from "$plugins/shop/shipping";
 import { shippingHealth } from "$plugins/shop/shipping-admin";
 import {
@@ -46,8 +45,6 @@ const LOW_STOCK_THRESHOLD = 5;
 const LOW_STOCK_LIMIT = 5;
 
 type ShopSection = {
-  today: { orders: number; revenueSatang: number };
-  week: { orders: number; revenueSatang: number };
   recentOrders: Array<{
     id: string;
     orderNumber: string;
@@ -70,35 +67,20 @@ type ShopSection = {
  * route), and only when the shop plugin is in the enabled set — a
  * site that doesn't sell anything gets no empty commerce section.
  *
- * "Today" is the admin's calendar day (Bangkok), as a UTC instant:
- * createdAt ISO strings compare lexically against it. Counts and revenue cover
- * orders that collected money only (net of their refunds) — never
- * pending or cancelled ones.
+ * Sales, work counts, payment health and next actions come from
+ * `loadStoreHome` (Bangkok days, our own tables only).
  */
 async function loadShopSection(
   d1: D1Database,
-  now: Date,
   locale: string,
 ): Promise<ShopSection> {
   const db = drizzle(d1);
   // Low-stock rows show the product title in the admin's language,
   // falling back to English.
   const ownTitle = alias(shopProductLocalizations, "own_title");
-  const todayStart = startOfDayInZone(now).toISOString();
-  const weekStart = new Date(
-    now.getTime() - 7 * 24 * 60 * 60 * 1000,
-  ).toISOString();
-  // Revenue is money actually collected — the finance report's rule
-  // (collectedOrderTotals): paid orders only, net of their refunds.
-  // Pending orders are not revenue: anyone can create one from the
-  // storefront without paying.
-  const aggregate = (cutoff: string) => collectedOrderTotals(d1, cutoff);
-
   const available = sql<number>`${shopInventoryLevels.onHand} - ${shopInventoryLevels.reserved}`;
 
-  const [today, week, recentOrders, lowStock] = await Promise.all([
-    aggregate(todayStart),
-    aggregate(weekStart),
+  const [recentOrders, lowStock] = await Promise.all([
     db
       .select({
         id: shopOrders.id,
@@ -158,18 +140,7 @@ async function loadShopSection(
       .all(),
   ]);
 
-  return {
-    today: {
-      orders: today?.orders ?? 0,
-      revenueSatang: today?.revenueSatang ?? 0,
-    },
-    week: {
-      orders: week?.orders ?? 0,
-      revenueSatang: week?.revenueSatang ?? 0,
-    },
-    recentOrders,
-    lowStock,
-  };
+  return { recentOrders, lowStock };
 }
 
 /**
@@ -410,11 +381,16 @@ export const load: PageServerLoad = async ({ locals, platform }) => {
   );
   const shop =
     shopEnabled && hasRole(locals.user, "admin")
-      ? await loadShopSection(
-          platform.env.DB,
-          now,
-          locals.locale ?? "en",
-        ).catch(() => null)
+      ? await Promise.all([
+          loadShopSection(platform.env.DB, locals.locale ?? "en"),
+          // #363: Store Home. Its parts fail soft one by one.
+          loadStoreHome(platform.env as never, now, {
+            locale: locals.locale ?? "en",
+            canManageSecrets: hasRole(locals.user, "super_admin"),
+          }),
+        ])
+          .then(([section, home]) => ({ ...section, home }))
+          .catch(() => null)
       : null;
 
   // #172: with no zone/method, checkout charges ฿0 shipping. Said here

@@ -66,7 +66,10 @@ async function runLoad() {
   return (await load(event as never)) as {
     fresh: boolean;
     siteType: string;
-    shop: { recentOrders: unknown[] } | null;
+    shop: {
+      recentOrders: unknown[];
+      home: { counts: { toFulfil: number }; actions: Array<{ kind: string }> };
+    } | null;
   };
 }
 
@@ -79,6 +82,9 @@ describe("dashboard fresh-install rule (#364)", () => {
     expect(data.siteType).toBe("store");
     expect(data.fresh).toBe(false);
     expect(data.shop?.recentOrders).toHaveLength(2);
+    // #363 Store Home: the paid, unshipped orders are next actions.
+    expect(data.shop?.home.counts.toFulfil).toBe(2);
+    expect(data.shop?.home.actions.map((a) => a.kind)).toContain("to_fulfil");
   });
 
   it("still treats an empty store as fresh", async () => {
