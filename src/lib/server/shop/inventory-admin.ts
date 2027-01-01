@@ -30,7 +30,15 @@ import {
   listLocations,
 } from "$plugins/shop/locations";
 import { incomingByLevel } from "$plugins/shop/purchase-orders";
+import { inTransitByLevel } from "$plugins/shop/transfers";
 import { LOW_STOCK_THRESHOLD } from "./admin-products";
+import {
+  effectivePoint,
+  parseReorderValue,
+  saveReorderSettings,
+  type ReorderDeps,
+  type ReorderUpdate,
+} from "./reorder";
 
 export { ADJUST_REASONS, LOW_STOCK_THRESHOLD };
 export const INVENTORY_PAGE_SIZE = 50;
@@ -58,11 +66,21 @@ export type InventoryRow = {
   /** Held for pending checkouts (Shopify "Committed"). */
   reserved: number;
   available: number;
-  /** Still to arrive on open purchase orders for this location. */
+  /**
+   * Still to arrive at this location: open purchase orders plus
+   * transfers in transit (#368 part 5).
+   */
   incoming: number;
   imageMediaId: string | null;
   /** True while Tonbab owns this variant's stock. */
   managed: boolean;
+  /** Per variant (0080). Null = the store's low-stock line applies. */
+  reorderPoint: number | null;
+  reorderQty: number | null;
+  /** Available for this variant over every location. */
+  variantAvailable: number;
+  /** Incoming for this variant over every location. */
+  variantIncoming: number;
 };
 
 export type InventoryQuery = {
@@ -98,6 +116,8 @@ type RawRow = {
   variantMedia: string | null;
   productMedia: string | null;
   siblings: number;
+  reorderPoint: number | null;
+  reorderQty: number | null;
 };
 
 /**
@@ -108,9 +128,10 @@ export async function loadInventoryRows(
   d1: D1Database,
   locale: string,
 ): Promise<InventoryRow[]> {
-  const [owner, incoming] = await Promise.all([
+  const [owner, incoming, inTransit] = await Promise.all([
     stockOwner(d1),
     incomingByLevel(d1),
+    inTransitByLevel(d1),
   ]);
   const res = await d1
     .prepare(
@@ -120,6 +141,7 @@ export async function loadInventoryRows(
               l.location_id AS locationId, sl.name AS locationName,
               l.on_hand AS onHand, l.reserved,
               v.media_id AS variantMedia, p.featured_media_id AS productMedia,
+              i.reorder_point AS reorderPoint, i.reorder_qty AS reorderQty,
               (SELECT COUNT(*) FROM shop_product_variants s
                 WHERE s.product_id = v.product_id AND s.status = 'active') AS siblings
        FROM shop_inventory_levels l
@@ -134,7 +156,7 @@ export async function loadInventoryRows(
     )
     .bind(locale, INVENTORY_CAP)
     .all<RawRow>();
-  return (res.results ?? []).map((r) => ({
+  const rows = (res.results ?? []).map((r) => ({
     key: `${r.variantId}:${r.locationId}`,
     variantId: r.variantId,
     productId: r.productId,
@@ -147,10 +169,40 @@ export async function loadInventoryRows(
     onHand: r.onHand,
     reserved: r.reserved,
     available: r.onHand - r.reserved,
-    incoming: incoming.get(`${r.variantId}:${r.locationId}`) ?? 0,
+    incoming:
+      (incoming.get(`${r.variantId}:${r.locationId}`) ?? 0) +
+      (inTransit.get(`${r.variantId}:${r.locationId}`) ?? 0),
     imageMediaId: r.variantMedia ?? r.productMedia,
     managed: Boolean(owner && r.sku),
+    reorderPoint: r.reorderPoint,
+    reorderQty: r.reorderQty,
+    variantAvailable: 0,
+    variantIncoming: 0,
   }));
+  // Low stock and the reorder suggestion look at the variant as a whole.
+  const totals = new Map<string, { available: number; incoming: number }>();
+  for (const r of rows) {
+    const t = totals.get(r.variantId) ?? { available: 0, incoming: 0 };
+    t.available += r.available;
+    t.incoming += r.incoming;
+    totals.set(r.variantId, t);
+  }
+  for (const r of rows) {
+    const t = totals.get(r.variantId)!;
+    r.variantAvailable = t.available;
+    r.variantIncoming = t.incoming;
+  }
+  return rows;
+}
+
+/**
+ * Low: this row still has stock, but the variant as a whole (every
+ * location) is at or below its reorder point.
+ */
+export function isLowRow(r: InventoryRow): boolean {
+  return (
+    r.available > 0 && r.variantAvailable <= effectivePoint(r.reorderPoint)
+  );
 }
 
 export function filterInventoryRows(
@@ -160,11 +212,7 @@ export function filterInventoryRows(
   const needle = q.q.toLowerCase();
   return rows.filter((r) => {
     if (q.stock === "out" && r.available > 0) return false;
-    if (
-      q.stock === "low" &&
-      (r.available <= 0 || r.available > LOW_STOCK_THRESHOLD)
-    )
-      return false;
+    if (q.stock === "low" && !isLowRow(r)) return false;
     if (q.location && r.locationId !== q.location) return false;
     if (q.vendor && r.vendor !== q.vendor) return false;
     if (needle) {
@@ -183,7 +231,7 @@ export function inventoryCounts(rows: InventoryRow[]) {
   for (const r of rows) {
     units += Math.max(r.onHand, 0);
     if (r.available <= 0) out += 1;
-    else if (r.available <= LOW_STOCK_THRESHOLD) low += 1;
+    else if (isLowRow(r)) low += 1;
   }
   return { all: rows.length, out, low, units };
 }
@@ -413,7 +461,7 @@ export type HistoryRow = {
   reason: string;
   refType: string | null;
   refId: string | null;
-  /** Order or purchase order number when the movement points at one. */
+  /** Order, purchase order, transfer or count number it points at. */
   refLabel: string | null;
   note: string | null;
   actorName: string | null;
@@ -433,7 +481,7 @@ export async function loadHistory(
   const res = await d1
     .prepare(
       `SELECT h.*, u.name AS actorName,
-              COALESCE(o.order_number, po.number) AS orderNumber
+              COALESCE(o.order_number, po.number, tr.number, sc.number) AS orderNumber
        FROM (
          SELECT m.id, m.delta, m.reason, m.ref_type AS refType, m.ref_id AS refId,
                 m.note, m.actor_id AS actorId, m.created_at AS createdAt,
@@ -446,6 +494,8 @@ export async function loadHistory(
        LEFT JOIN users u ON u.id = h.actorId
        LEFT JOIN shop_orders o ON h.refType = 'order' AND o.id = h.refId
        LEFT JOIN shop_purchase_orders po ON h.refType = 'purchase_order' AND po.id = h.refId
+       LEFT JOIN shop_stock_transfers tr ON h.refType = 'transfer' AND tr.id = h.refId
+       LEFT JOIN shop_stock_counts sc ON h.refType = 'stock_count' AND sc.id = h.refId
        ORDER BY h.createdAt DESC, h.rid DESC
        LIMIT ?3`,
     )
@@ -482,6 +532,8 @@ export const STOCK_CSV_HEADER = [
   "committed",
   "available",
   "incoming",
+  "reorder_point",
+  "reorder_qty",
 ] as const;
 
 export function inventoryCsv(rows: InventoryRow[]): string {
@@ -496,6 +548,8 @@ export function inventoryCsv(rows: InventoryRow[]): string {
       r.reserved,
       r.available,
       r.incoming,
+      r.reorderPoint,
+      r.reorderQty,
     ]),
   );
 }
@@ -512,8 +566,17 @@ export type StockPlanRowError =
   | "unknown_sku"
   | "unknown_location"
   | "bad_qty"
+  | "bad_reorder"
+  | "reorder_conflict"
   | "duplicate_sku"
   | "managed";
+
+export type ReorderChange = {
+  fromPoint: number | null;
+  fromQty: number | null;
+  toPoint: number | null;
+  toQty: number | null;
+};
 
 export type StockPlanRow = {
   line: number;
@@ -522,7 +585,10 @@ export type StockPlanRow = {
   variantId: string | null;
   locationId: string;
   from: number | null;
+  /** Null when the row leaves on hand alone. */
   to: number | null;
+  /** Set when the row changes the variant's reorder point or qty. */
+  reorder?: ReorderChange | null;
   kind: "update" | "unchanged" | "error";
   error?: StockPlanRowError;
 };
@@ -532,22 +598,26 @@ export type StockPlan = {
   counts: { update: number; unchanged: number; error: number };
 };
 
+type ParsedStockRow = {
+  line: number;
+  sku: string;
+  /** Null when the file has no on_hand column. */
+  onHand: string | null;
+  location: string;
+  /** Undefined when the file has no such column. */
+  reorderPoint?: string;
+  reorderQty?: string;
+};
+
 type ParsedStockCsv =
-  | {
-      ok: true;
-      rows: Array<{
-        line: number;
-        sku: string;
-        onHand: string;
-        location: string;
-      }>;
-    }
-  | { ok: false; error: StockCsvError };
+  { ok: true; rows: ParsedStockRow[] } | { ok: false; error: StockCsvError };
 
 /**
- * Reads `sku` and `on_hand` (plus an optional `location`). Other columns,
- * such as the export's product and committed, are ignored, so an export
- * edited in a spreadsheet imports back as is.
+ * Reads `sku` and `on_hand` (plus an optional `location`) and, from
+ * 5.3, the optional `reorder_point` / `reorder_qty`. A file needs `sku`
+ * and at least one of those. Other columns, such as the export's product
+ * and committed, are ignored, so an export edited in a spreadsheet
+ * imports back as is.
  */
 export function parseStockCsv(text: string): ParsedStockCsv {
   if (text.length > STOCK_CSV_MAX_BYTES)
@@ -558,8 +628,11 @@ export function parseStockCsv(text: string): ParsedStockCsv {
   const skuAt = header.indexOf("sku");
   const qtyAt = header.indexOf("on_hand");
   const locAt = header.indexOf("location");
+  const pointAt = header.indexOf("reorder_point");
+  const rqAt = header.indexOf("reorder_qty");
   if (skuAt < 0) return { ok: false, error: "no_sku_column" };
-  if (qtyAt < 0) return { ok: false, error: "no_on_hand_column" };
+  if (qtyAt < 0 && pointAt < 0 && rqAt < 0)
+    return { ok: false, error: "no_on_hand_column" };
   if (all.length - 1 > STOCK_CSV_MAX_ROWS) {
     return { ok: false, error: "too_many_rows" };
   }
@@ -568,8 +641,10 @@ export function parseStockCsv(text: string): ParsedStockCsv {
     rows: all.slice(1).map((r, i) => ({
       line: i + 2,
       sku: (r[skuAt] ?? "").trim().replace(/^'/, ""),
-      onHand: (r[qtyAt] ?? "").trim(),
+      onHand: qtyAt >= 0 ? (r[qtyAt] ?? "").trim() : null,
       location: locAt >= 0 ? (r[locAt] ?? "").trim() : "",
+      ...(pointAt >= 0 ? { reorderPoint: (r[pointAt] ?? "").trim() } : {}),
+      ...(rqAt >= 0 ? { reorderQty: (r[rqAt] ?? "").trim() } : {}),
     })),
   };
 }
@@ -578,7 +653,7 @@ export function parseStockCsv(text: string): ParsedStockCsv {
 export async function planStockImport(
   d1: D1Database,
   locale: string,
-  rows: Extract<ParsedStockCsv, { ok: true }>["rows"],
+  rows: ParsedStockRow[],
 ): Promise<StockPlan> {
   const current = await loadInventoryRows(d1, locale);
   const byKey = new Map(
@@ -598,6 +673,11 @@ export async function planStockImport(
   }
   const fallback = await fulfilmentLocationId(d1);
   const seen = new Set<string>();
+  // Reorder values are per variant: the first row of a SKU sets them.
+  const reorderBySku = new Map<
+    string,
+    { point: number | null | undefined; qty: number | null | undefined }
+  >();
   const out: StockPlanRow[] = [];
   for (const r of rows) {
     const resolved = r.location
@@ -643,24 +723,65 @@ export async function planStockImport(
       variantId: hit.variantId,
       from,
     };
-    const qty = Number(r.onHand);
-    if (
-      r.onHand === "" ||
-      !Number.isInteger(qty) ||
-      qty < 0 ||
-      qty > MAX_ADJUST_QTY
-    ) {
-      out.push({ ...titled, error: "bad_qty" });
-      continue;
+    // On hand: an empty cell leaves stock alone only when the file also
+    // carries reorder columns (a reorder-only edit).
+    const hasReorderCols =
+      r.reorderPoint !== undefined || r.reorderQty !== undefined;
+    let to: number | null = null;
+    if (r.onHand !== null && !(r.onHand === "" && hasReorderCols)) {
+      const qty = Number(r.onHand);
+      if (
+        r.onHand === "" ||
+        !Number.isInteger(qty) ||
+        qty < 0 ||
+        qty > MAX_ADJUST_QTY
+      ) {
+        out.push({ ...titled, error: "bad_qty" });
+        continue;
+      }
+      to = qty;
     }
-    if (hit.managed) {
-      out.push({ ...titled, to: qty, error: "managed" });
+    let reorder: ReorderChange | null = null;
+    if (hasReorderCols) {
+      const p = parseReorderValue(r.reorderPoint);
+      const q = parseReorderValue(r.reorderQty);
+      if (!p.ok || !q.ok) {
+        out.push({ ...titled, to, error: "bad_reorder" });
+        continue;
+      }
+      const prior = reorderBySku.get(r.sku);
+      if (prior) {
+        if (
+          (p.value !== undefined && p.value !== prior.point) ||
+          (q.value !== undefined && q.value !== prior.qty)
+        ) {
+          out.push({ ...titled, to, error: "reorder_conflict" });
+          continue;
+        }
+      } else {
+        reorderBySku.set(r.sku, { point: p.value, qty: q.value });
+        const toPoint = p.value === undefined ? hit.reorderPoint : p.value;
+        const toQty = q.value === undefined ? hit.reorderQty : q.value;
+        if (toPoint !== hit.reorderPoint || toQty !== hit.reorderQty) {
+          reorder = {
+            fromPoint: hit.reorderPoint,
+            fromQty: hit.reorderQty,
+            toPoint,
+            toQty,
+          };
+        }
+      }
+    }
+    const stockChanges = to !== null && to !== from;
+    if (hit.managed && (stockChanges || reorder)) {
+      out.push({ ...titled, to, reorder, error: "managed" });
       continue;
     }
     out.push({
       ...titled,
-      to: qty,
-      kind: qty === from ? "unchanged" : "update",
+      to,
+      reorder,
+      kind: stockChanges || reorder ? "update" : "unchanged",
     });
   }
   const counts = { update: 0, unchanged: 0, error: 0 };
@@ -668,19 +789,39 @@ export async function planStockImport(
   return { rows: out, counts };
 }
 
-/** Applies a plan's `update` rows as `count` movements (set to N). */
+export type StockImportFailure = {
+  line: number;
+  sku: string;
+  error: AdjustError | "bad_value";
+};
+
+/**
+ * Applies a plan's `update` rows: on hand as `count` movements (set to
+ * N), reorder changes through saveReorderSettings (audited, in batches).
+ */
 export async function applyStockImport(
   deps: AdjustDeps,
   plan: StockPlan,
-): Promise<{
-  updated: number;
-  failed: Array<{ line: number; sku: string; error: AdjustError }>;
-}> {
+): Promise<{ updated: number; failed: StockImportFailure[] }> {
   const owner = await stockOwner(deps.env.DB);
-  let updated = 0;
-  const failed: Array<{ line: number; sku: string; error: AdjustError }> = [];
+  const done = new Set<number>();
+  const failed: StockImportFailure[] = [];
+  const reorders: Array<{ line: number; sku: string; update: ReorderUpdate }> =
+    [];
   for (const r of plan.rows) {
-    if (r.kind !== "update" || !r.variantId || r.to === null) continue;
+    if (r.kind !== "update" || !r.variantId) continue;
+    if (r.reorder) {
+      reorders.push({
+        line: r.line,
+        sku: r.sku,
+        update: {
+          variantId: r.variantId,
+          reorderPoint: r.reorder.toPoint,
+          reorderQty: r.reorder.toQty,
+        },
+      });
+    }
+    if (r.to === null || r.to === r.from) continue;
     const res = await adjustStock(
       deps,
       {
@@ -694,8 +835,29 @@ export async function applyStockImport(
       { refType: "import" },
       owner,
     );
-    if (res.ok) updated += 1;
+    if (res.ok) done.add(r.line);
     else failed.push({ line: r.line, sku: r.sku, error: res.error });
   }
-  return { updated, failed };
+  const reorderDeps: ReorderDeps = {
+    d1: deps.env.DB,
+    actorId: deps.actorId,
+    via: "csv_import",
+  };
+  for (let i = 0; i < reorders.length; i += 500) {
+    const chunk = reorders.slice(i, i + 500);
+    const res = await saveReorderSettings(
+      reorderDeps,
+      chunk.map((c) => c.update),
+    );
+    res.forEach((o, k) => {
+      const c = chunk[k];
+      if (o.ok) {
+        if (!failed.some((f) => f.line === c.line)) done.add(c.line);
+      } else {
+        done.delete(c.line);
+        failed.push({ line: c.line, sku: c.sku, error: o.error });
+      }
+    });
+  }
+  return { updated: done.size, failed };
 }

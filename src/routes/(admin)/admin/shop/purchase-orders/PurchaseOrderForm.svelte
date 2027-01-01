@@ -154,7 +154,7 @@
 			{#if mode === 'full'}
 				<Card title={m.po_lines_title()} description={m.po_lines_help()}>
 					{#snippet action()}
-						<Button variant="outline" size="sm" onclick={() => (pickerOpen = true)}>
+						<Button type="button" variant="outline" size="sm" onclick={() => (pickerOpen = true)}>
 							<PackagePlus aria-hidden="true" />
 							{m.po_add_products()}
 						</Button>
@@ -202,6 +202,7 @@
 										{costOf(line) === null ? '—' : formatMoney(costOf(line), locale)}
 									</span>
 									<Button
+										type="button"
 										variant="ghost"
 										size="icon"
 										aria-label={m.po_remove_line({ name: line.title })}

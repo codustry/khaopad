@@ -59,6 +59,7 @@
 		sync={data.sync.linked ? data.sync : null}
 		gallery={data.gallery}
 		variantExtras={data.variantExtras}
+		lowStockLine={data.lowStockLine}
 		formState={form}
 		extraSnapshot={() => JSON.stringify(seoFields)}
 		onDiscard={() => (seoFields = seoSeed())}

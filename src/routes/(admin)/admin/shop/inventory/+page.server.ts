@@ -32,8 +32,16 @@ import {
   loadInventoryRows,
   parseAdjust,
   parseInventoryQuery,
+  splitKey,
   type InventoryRow,
 } from "$lib/server/shop/inventory-admin";
+import {
+  REORDER_PO_MAX,
+  parseReorderValue,
+  saveReorderSettings,
+  suggestReorderQty,
+  type ReorderUpdate,
+} from "$lib/server/shop/reorder";
 import type { Actions, PageServerLoad } from "./$types";
 
 const SORTABLE = [
@@ -43,6 +51,7 @@ const SORTABLE = [
   "committed",
   "available",
   "incoming",
+  "reorder_point",
 ] as const;
 const COMPARATORS = {
   product: byString<InventoryRow>((r) => r.productTitle),
@@ -51,6 +60,9 @@ const COMPARATORS = {
   committed: byNumber<InventoryRow>((r) => r.reserved),
   available: byNumber<InventoryRow>((r) => r.available),
   incoming: byNumber<InventoryRow>((r) => r.incoming),
+  reorder_point: byNumber<InventoryRow>(
+    (r) => r.reorderPoint ?? LOW_STOCK_THRESHOLD,
+  ),
 };
 
 function guard(user: App.Locals["user"]) {
@@ -80,20 +92,28 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
     sort,
     dir,
   );
-  // "Create PO for these" on the low / out of stock view (#368 part 4):
-  // every matching row the shop manages itself, with a suggested qty
-  // that brings it back to twice the low-stock line, net of Incoming.
+  // "Create PO for these" on the low / out of stock view: every matching
+  // variant the shop manages itself, once, with its reorder qty when set
+  // (#368 part 6), else enough to reach twice its reorder point, net of
+  // available and incoming over every location.
+  const seen = new Set<string>();
   const reorder = query.stock
     ? matching
-        .filter((r) => !r.managed)
-        .slice(0, 200)
+        .filter((r) => {
+          if (r.managed || seen.has(r.variantId)) return false;
+          seen.add(r.variantId);
+          return true;
+        })
+        .slice(0, REORDER_PO_MAX)
         .map((r) => ({
           variantId: r.variantId,
           locationId: r.locationId,
-          qty: Math.max(
-            1,
-            LOW_STOCK_THRESHOLD * 2 - Math.max(r.available, 0) - r.incoming,
-          ),
+          qty: suggestReorderQty({
+            reorderPoint: r.reorderPoint,
+            reorderQty: r.reorderQty,
+            available: r.variantAvailable,
+            incoming: r.variantIncoming,
+          }),
         }))
     : [];
   return {
@@ -186,5 +206,58 @@ export const actions: Actions = {
     );
     const failed = results.filter((r) => !r.ok).length;
     return { success: true, updated: results.length - failed, failed };
+  },
+
+  /**
+   * Reorder point and qty (#368 part 6) for one variant (`variantId`) or
+   * the selection (`ids`, table keys). One row: a blank field clears it.
+   * Many rows: a blank field leaves each as it is, `clear` resets both.
+   */
+  reorder: async ({ request, locals, platform }) => {
+    const user = guard(locals.user);
+    const env = platform?.env;
+    if (!env) return fail(503, { error: "unavailable" as const });
+    const fd = await request.formData();
+    const single = fd.get("variantId");
+    const ids =
+      typeof single === "string" && single
+        ? [single]
+        : [...new Set(parseBulkIds(fd).map((k) => splitKey(k)[0]))];
+    if (ids.length === 0) return fail(400, { error: "none_selected" as const });
+    if (ids.length > BULK_ADJUST_MAX) {
+      return fail(400, { error: "too_many" as const });
+    }
+    const bulk = !(typeof single === "string" && single);
+    const clear = bulk && fd.get("clear") === "on";
+    const read = (name: string) => {
+      const raw = fd.get(name);
+      if (clear) return { ok: true as const, value: null };
+      if (bulk && (raw === null || String(raw).trim() === ""))
+        return { ok: true as const, value: undefined };
+      return parseReorderValue(raw ?? "");
+    };
+    const point = read("reorderPoint");
+    const qty = read("reorderQty");
+    if (!point.ok || !qty.ok)
+      return fail(400, { error: "bad_reorder" as const });
+    const updates: ReorderUpdate[] = ids.map((variantId) => ({
+      variantId,
+      reorderPoint: point.value,
+      reorderQty: qty.value,
+    }));
+    const results = await saveReorderSettings(
+      { d1: env.DB, actorId: user.id, via: "admin" },
+      updates,
+    );
+    const failedRows = results.filter((r) => !r.ok);
+    if (!bulk && failedRows.length) {
+      const e = (failedRows[0] as { error: string }).error;
+      return fail(e === "managed" ? 409 : 400, { error: e });
+    }
+    return {
+      success: true,
+      updated: results.length - failedRows.length,
+      failed: failedRows.length,
+    };
   },
 };

@@ -383,6 +383,69 @@ its description which phase each statement belongs to.
 The GitHub release notes list what is new. This section lists only what
 you must do, or must know, when you move a site up to that release.
 
+### 5.3 — stock management
+
+5.3 adds stand-alone stock management: a movements ledger, Products ›
+Inventory, locations, suppliers and purchase orders, transfers, stock
+counts, reorder points and stock reports. It shipped as six pull requests
+(part of #368). **Stand-alone is the default. Nothing needs Tonbab.** If
+the site is paired with Tonbab and Tonbab owns stock, every stock screen
+opens read-only with a "Managed in Tonbab" notice, and the Admin API and
+MCP refuse local stock writes with 409 `conflict`. Tonbab's updates still
+land, as `sync` ledger rows.
+
+**Five migrations, all additive** (the expand phase of the
+expand/contract rule). One-click **Publish** applies them in order before
+the new code serves traffic. By hand, run `pnpm run db:migrate:remote`
+before `wrangler deploy`.
+
+| Migration                     | Pull request                                     | What it does                                                                                                                                                                                                                                               |
+| ----------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0076_inventory_movements`    | 1. Ledger and `applyMovement()`                  | New `shop_inventory_movements` table and indexes. Backfill: one opening `count` row per stock level that is not 0, with deterministic ids, so a re-run changes nothing and on hand equals the sum of movements from the start.                             |
+| —                             | 2. Products › Inventory                          | No migration. Stock table with reasons, bulk adjust, history drawer, stock CSV export and import with a dry run.                                                                                                                                           |
+| `0077_shop_locations`         | 3. Locations                                     | New `shop_locations` table with one seeded default location, id `default`, so every existing level and ledger row belongs to it. Adds `shop_inventory_reservations.location_id` (default `'default'`) and an index on `shop_inventory_levels.location_id`. |
+| `0078_purchase_orders`        | 4. Suppliers and purchase orders                 | New `shop_suppliers`, `shop_purchase_orders`, `shop_purchase_order_lines` and `shop_purchase_order_receipts` tables.                                                                                                                                       |
+| `0079_stock_transfers_counts` | 5. Transfers and stock counts                    | New `shop_stock_transfers`, `shop_stock_transfer_lines`, `shop_stock_counts`, `shop_stock_count_lines` and `shop_stock_doc_events` tables.                                                                                                                 |
+| `0080_reorder_points`         | 6. Reorder points, Home low stock, stock reports | Adds nullable `reorder_point` and `reorder_qty` to `shop_inventory_items`. `NULL` means "use the store's low-stock line" (5).                                                                                                                              |
+
+The backfill in `0076` reads every stock level once. On a large catalogue
+it is the slowest step of the update; it is still a single statement.
+
+Nothing else needs doing. Things existing admins will notice:
+
+- **Every change to on hand is a ledger row**: sales, refunds, manual
+  edits, CSV imports, receipts, transfers, counts and Tonbab syncs. The
+  product page's stock edit and the Admin API write ledger rows too.
+- **Products › Inventory** lists every tracked variant per location with
+  on hand, committed, available, incoming and reorder point. Edit stock
+  with a reason, one row or many; see each row's history. Admin and super
+  admin only.
+- **Locations** (Settings › Store › Locations). Checkout reserves stock
+  from the default location. Sites with one location see no change.
+- **Purchase orders** (Products › Purchase orders) and **Suppliers**.
+  Receiving writes `po_receive` rows and updates cost per item by moving
+  average (the default) or last cost. The cost method is a store setting,
+  also in the Admin API (`/settings/cost-method`) and MCP.
+- **Transfers** and **Stock counts** open from Products › Inventory.
+- **Home › Low stock** now lists variants at or below their own reorder
+  point, or at or below 5 when none is set, and sums available stock over
+  every location (it used to read the default location only). "Create PO
+  for these" opens a draft purchase order, using each variant's reorder
+  qty when set.
+- **Reports › Stock** has two tabs: inventory value (on hand × cost, by
+  location or vendor) and stock movements (filter by date, reason,
+  location and SKU; CSV export).
+- **The stock CSV** has two more columns, `reorder_point` and
+  `reorder_qty`. Older files without them still import.
+- **New Admin API endpoints and MCP tools** are listed in
+  `docs/admin-api.md` and `docs/mcp.md`. They use the existing
+  `inventory:read` and `inventory:write` scopes, so existing keys keep
+  working. `GET /inventory` items gain `reorder_point` and `reorder_qty`.
+- **New audit actions**: `inventory.adjusted` (now with a reason and
+  location), `inventory.reorder_updated`, `location.*`, `supplier.*`,
+  `purchase_order.*`, `transfer.*`, `stock_count.*` and
+  `settings.cost_method`.
+
 ### 5.2
 
 **Migration `0075_collection_attribute_family`** adds a nullable

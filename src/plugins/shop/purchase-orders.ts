@@ -696,14 +696,14 @@ const ON_HAND_ALL = `(SELECT COALESCE(SUM(l.on_hand), 0)
   JOIN shop_inventory_items i ON i.id = l.item_id
   WHERE i.variant_id = ?1)`;
 
-type VariantInfo = {
+export type VariantInfo = {
   id: string;
   sku: string | null;
   title: string;
   tracked: number | null;
 };
 
-async function variantsFor(
+export async function variantsFor(
   d1: D1Database,
   ids: string[],
 ): Promise<Map<string, VariantInfo>> {

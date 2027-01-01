@@ -246,6 +246,12 @@ export const shopInventoryItems = sqliteTable("shop_inventory_items", {
   })
     .notNull()
     .default(false),
+  // 0080 (#368 part 6): low stock when available (all locations) is at
+  // or below this. NULL = the store's low-stock line. See reorder.ts.
+  reorderPoint: integer("reorder_point"),
+  // What "Create PO for these" suggests ordering. NULL = worked out
+  // from the reorder point.
+  reorderQty: integer("reorder_qty"),
 });
 
 export const shopInventoryLevels = sqliteTable(
@@ -432,6 +438,130 @@ export const shopPurchaseOrderReceipts = sqliteTable(
     seqIdx: uniqueIndex("shop_purchase_order_receipts_seq_idx").on(
       t.purchaseOrderId,
       t.seq,
+    ),
+  }),
+);
+
+/**
+ * Transfers and stock counts (0079, #368 part 5). See transfers.ts and
+ * stock-counts.ts. Lines copy title and SKU (no FK on `variant_id`).
+ * `shop_stock_doc_events` has one row per step, unique per document and
+ * the status it left, so a double submit books once.
+ */
+export const shopStockTransfers = sqliteTable(
+  "shop_stock_transfers",
+  {
+    id: text("id").primaryKey(),
+    number: text("number").notNull(),
+    fromLocationId: text("from_location_id").notNull(),
+    toLocationId: text("to_location_id").notNull(),
+    status: text("status").notNull().default("draft"),
+    reference: text("reference"),
+    notes: text("notes"),
+    createdBy: text("created_by"),
+    shippedAt: text("shipped_at"),
+    receivedAt: text("received_at"),
+    cancelledAt: text("cancelled_at"),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => ({
+    numberIdx: uniqueIndex("shop_stock_transfers_number_idx").on(t.number),
+    statusIdx: index("shop_stock_transfers_status_idx").on(
+      t.status,
+      t.createdAt,
+    ),
+  }),
+);
+
+export const shopStockTransferLines = sqliteTable(
+  "shop_stock_transfer_lines",
+  {
+    id: text("id").primaryKey(),
+    transferId: text("transfer_id")
+      .notNull()
+      .references(() => shopStockTransfers.id, { onDelete: "cascade" }),
+    variantId: text("variant_id").notNull(),
+    title: text("title").notNull(),
+    sku: text("sku"),
+    qty: integer("qty").notNull(),
+    qtyShipped: integer("qty_shipped").notNull().default(0),
+    qtyReceived: integer("qty_received").notNull().default(0),
+    position: integer("position").notNull().default(0),
+  },
+  (t) => ({
+    variantIdx: uniqueIndex("shop_stock_transfer_lines_variant_idx").on(
+      t.transferId,
+      t.variantId,
+    ),
+    variantOnlyIdx: index("shop_stock_transfer_lines_variant_only_idx").on(
+      t.variantId,
+    ),
+  }),
+);
+
+export const shopStockCounts = sqliteTable(
+  "shop_stock_counts",
+  {
+    id: text("id").primaryKey(),
+    number: text("number").notNull(),
+    locationId: text("location_id").notNull(),
+    status: text("status").notNull().default("draft"),
+    scopeJson: text("scope_json").notNull().default("{}"),
+    notes: text("notes"),
+    createdBy: text("created_by"),
+    appliedAt: text("applied_at"),
+    cancelledAt: text("cancelled_at"),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => ({
+    numberIdx: uniqueIndex("shop_stock_counts_number_idx").on(t.number),
+    statusIdx: index("shop_stock_counts_status_idx").on(t.status, t.createdAt),
+  }),
+);
+
+export const shopStockCountLines = sqliteTable(
+  "shop_stock_count_lines",
+  {
+    id: text("id").primaryKey(),
+    countId: text("count_id")
+      .notNull()
+      .references(() => shopStockCounts.id, { onDelete: "cascade" }),
+    variantId: text("variant_id").notNull(),
+    title: text("title").notNull(),
+    sku: text("sku"),
+    expected: integer("expected").notNull().default(0),
+    counted: integer("counted"),
+    appliedDelta: integer("applied_delta"),
+    position: integer("position").notNull().default(0),
+  },
+  (t) => ({
+    variantIdx: uniqueIndex("shop_stock_count_lines_variant_idx").on(
+      t.countId,
+      t.variantId,
+    ),
+  }),
+);
+
+export const shopStockDocEvents = sqliteTable(
+  "shop_stock_doc_events",
+  {
+    id: text("id").primaryKey(),
+    docType: text("doc_type").notNull(),
+    docId: text("doc_id").notNull(),
+    step: text("step").notNull(),
+    kind: text("kind").notNull(),
+    units: integer("units").notNull().default(0),
+    note: text("note"),
+    actorId: text("actor_id"),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => ({
+    stepIdx: uniqueIndex("shop_stock_doc_events_step_idx").on(
+      t.docType,
+      t.docId,
+      t.step,
     ),
   }),
 );
