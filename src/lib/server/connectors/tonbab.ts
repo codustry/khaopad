@@ -207,12 +207,7 @@ export async function createTonbabPairing(
       status: "pending",
       // Product sync starts off: an admin reviews the price-owner and
       // title settings, then turns it on (it can relink existing SKUs).
-      capabilities: [
-        "orders.export",
-        "orders.import",
-        "inventory.sync",
-        "accounting.post",
-      ],
+      capabilities: ["orders.export", "orders.import", "inventory.sync"],
     },
     now,
   );

@@ -171,7 +171,7 @@
 								{field}
 								value={data.values.relations[field.apiId] ??
 									docValue(field.apiId)}
-								uiLocale={data.defaultLocale}
+								uiLocale={getLocale()}
 								relationChoices={data.relationChoices[field.apiId] ?? []}
 								relationTotal={data.relationTotals[field.apiId] ?? 0}
 							/>
@@ -214,7 +214,7 @@
 									{field}
 									{locale}
 									value={locValue(locale, field.apiId)}
-									uiLocale={data.defaultLocale}
+									uiLocale={getLocale()}
 								/>
 							{/each}
 						</div>

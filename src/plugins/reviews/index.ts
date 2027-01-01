@@ -22,7 +22,7 @@
  */
 import { Star } from "@lucide/svelte";
 import { defineKhaopadPlugin } from "$lib/plugins/types";
-import { registerNavItem } from "$lib/components/admin/sidebar-nav";
+import { registerNavItem } from "$lib/components/admin/nav-registry";
 import * as m from "$lib/paraglide/messages";
 import { registerWebhookEvent } from "$lib/plugins/webhook-events";
 

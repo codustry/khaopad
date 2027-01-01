@@ -8,7 +8,7 @@ import * as m from "$lib/paraglide/messages";
 const VERBS: Array<[RegExp, () => string]> = [
   [/^creat(e|ed)$/, m.audit_verb_create],
   [
-    /^updat(e|ed)$|^edit(ed)?$|^secret_change$|^scopes_change$/,
+    /^updat(e|ed)$|_updated$|^edit(ed)?$|^secret_change$|^scopes_change$/,
     m.audit_verb_update,
   ],
   [/^delet(e|ed)$|_deleted$/, m.audit_verb_delete],

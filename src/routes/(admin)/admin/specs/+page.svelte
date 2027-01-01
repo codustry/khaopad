@@ -18,7 +18,7 @@
 		Textarea,
 		type Column
 	} from '$lib/components/admin/kit';
-	import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, X } from '@lucide/svelte';
+	import { ArrowDown, ArrowUp, FileUp, Pencil, Plus, Trash2, X } from '@lucide/svelte';
 	import Modal from '$lib/components/admin/Modal.svelte';
 	import * as m from '$lib/paraglide/messages';
 	import { adminBrand } from '$lib/components/admin/admin-title';
@@ -166,6 +166,9 @@
 	description={m.admin_specs_help()}
 	backHref={resolve('/(admin)/admin/settings')}
 	backLabel={m.cms_settings()}
+	secondaryActions={[
+		{ label: m.admin_spec_csv_entries_link(), icon: FileUp, href: resolve('/(admin)/admin/specs/import') }
+	]}
 >
 	<div class="space-y-[var(--admin-space-section)]">
 		{#if form?.error}

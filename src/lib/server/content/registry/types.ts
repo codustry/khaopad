@@ -401,6 +401,7 @@ export function validateFieldConfig(
     case "date":
     case "datetime":
     case "json":
+    case "keyvalue":
       return {};
   }
 }

@@ -34,7 +34,7 @@ export const exampleConnector = defineConnector({
     en: "Imports orders from Example.",
     th: "นำเข้าออเดอร์จาก Example",
   },
-  capabilities: ["orders.import"], // orders.import | orders.export | products.sync | inventory.sync | accounting.post
+  capabilities: ["orders.import"], // orders.import | orders.export | products.sync | inventory.sync
   auth: "api_token", // pairing_code | oauth | api_token
   singleton: true, // at most one live install
   jobs: {
@@ -124,6 +124,23 @@ and states only (receivers fetch the full record from the Admin API).
 `id` equals the `X-Khaopad-Event-Id` header. Events whose payload names
 the connector as `origin_connector` are never delivered to that
 connector's subscription. Disconnecting deletes the subscription.
+
+## Capabilities
+
+Each capability is a switch on the connector page. Switching one off
+changes what Khao Pad does:
+
+| Capability       | What it switches                                                                                               |
+| ---------------- | -------------------------------------------------------------------------------------------------------------- |
+| `orders.export`  | `order.*` events reach the connector's subscription. Off: they are not sent.                                   |
+| `orders.import`  | The connector may push orders in. Tonbab: POS pushes to `/api/sync/tonbab` get 403 `ORDERS_IMPORT_OFF` if off. |
+| `products.sync`  | Product pushes are accepted and Tonbab-owned fields lock in the editor.                                        |
+| `inventory.sync` | The connector owns stock counts; other writers get 409.                                                        |
+
+`accounting.post` is deprecated: nothing in Khao Pad checks it. It is
+still accepted so older manifests load, but do not declare it. A
+connector's own jobs should read `ctx.connector.capabilities` before
+doing the work a capability names.
 
 ## Pairing codes
 

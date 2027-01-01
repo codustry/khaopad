@@ -1,6 +1,6 @@
 {
   "name": "khaopad",
-  "version": "5.1.0",
+  "version": "5.2.0",
   "description": "Khao Pad (ข้าวผัด) — Modular CMS for Cloudflare",
   "private": true,
   "type": "module",
@@ -93,5 +93,10 @@
   },
   "optionalDependencies": {
     "@opentelemetry/api": "^1.10.0"
+  },
+  "pnpm": {
+    "neverBuiltDependencies": [
+      "better-sqlite3"
+    ]
   }
 }
