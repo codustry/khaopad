@@ -28,23 +28,26 @@
  * shop tables + admin CRUD land in follow-up sub-PRs.
  */
 import {
-  ShoppingCart,
-  Package,
-  Boxes,
-  Ticket,
-  Wallet,
-  Truck,
-  ReceiptText,
   BarChart3,
+  Boxes,
+  ClipboardList,
+  MapPin,
   Megaphone,
+  Package,
+  ReceiptText,
+  ShoppingCart,
+  Ticket,
+  Truck,
   Users,
+  Wallet,
+  Warehouse,
 } from "@lucide/svelte";
 import { defineKhaopadPlugin } from "$lib/plugins/types";
 import {
   registerNavGroup,
   registerNavItem,
   shopGroupOrder,
-} from "$lib/components/admin/sidebar-nav";
+} from "$lib/components/admin/nav-registry";
 import * as m from "$lib/paraglide/messages";
 import { registerWebhookEvent } from "$lib/plugins/webhook-events";
 
@@ -103,6 +106,25 @@ registerNavGroup({
       roles: ["super_admin", "admin", "editor"],
     },
     {
+      // #368: stock for every variant, with reasons and history.
+      href: "/admin/shop/inventory",
+      label: m.inv_title,
+      icon: Warehouse,
+      roles: ["super_admin", "admin"],
+      parent: "/admin/shop/products",
+      // #368 part 5: transfers and stock counts open from Inventory.
+      aliases: ["/admin/shop/transfers", "/admin/shop/stock-counts"],
+    },
+    {
+      // #368 part 4: stock ordered from suppliers; Suppliers sits under it.
+      href: "/admin/shop/purchase-orders",
+      label: m.po_title,
+      icon: ClipboardList,
+      roles: ["super_admin", "admin"],
+      parent: "/admin/shop/products",
+      aliases: ["/admin/shop/suppliers"],
+    },
+    {
       href: "/admin/shop/collections",
       label: m.shop_admin_collections,
       icon: Boxes,
@@ -146,6 +168,14 @@ registerNavGroup({
       roles: ["super_admin", "admin"],
       plugin: "shop",
     },
+    {
+      // #368 part 6: inventory value and stock movements (two tabs).
+      href: "/admin/reports/stock",
+      label: m.stock_report_menu,
+      icon: Warehouse,
+      roles: ["super_admin", "admin"],
+      plugin: "shop",
+    },
   ],
 });
 
@@ -169,6 +199,16 @@ registerNavItem("admin", {
   href: "/admin/shop/shipping",
   label: m.shop_shipadm_title,
   icon: Truck,
+  roles: ["super_admin", "admin"],
+  plugin: "shop",
+});
+
+// #368: stock locations. Set up once, like Shipping, so it sits in the
+// Settings hub under Store. Checkout reserves from the default one.
+registerNavItem("admin", {
+  href: "/admin/settings/locations",
+  label: m.loc_title,
+  icon: MapPin,
   roles: ["super_admin", "admin"],
   plugin: "shop",
 });

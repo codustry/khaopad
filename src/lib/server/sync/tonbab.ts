@@ -521,7 +521,11 @@ async function processUpsert(
     for (const item of order.items) {
       const variant = bySku.get(item.sku)!;
       try {
-        await deductVariantOnHand(d1, variant.id, item.quantity);
+        await deductVariantOnHand(d1, variant.id, item.quantity, {
+          reason: "pos_sale",
+          refType: "order",
+          refId: created.orderId,
+        });
       } catch (err) {
         // Order is already recorded and the physical sale happened —
         // never fail the import over inventory bookkeeping (same

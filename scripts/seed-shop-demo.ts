@@ -1560,6 +1560,12 @@ for (const p of products) {
       `INSERT OR REPLACE INTO shop_inventory_levels (item_id, location_id, on_hand, reserved) VALUES (` +
         `${q(itemId)}, 'default', ${v.onHand}, 0);`,
     );
+    // Ledger (0076): the seeded count is the opening movement, so
+    // on_hand equals the sum of movements. Fixed id: re-seeding replaces.
+    lines.push(
+      `INSERT OR REPLACE INTO shop_inventory_movements (id, variant_id, location_id, delta, reason, note, created_at) VALUES (` +
+        `${q(`seed_${variantId}`)}, ${q(variantId)}, 'default', ${v.onHand}, 'count', 'Demo seed', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));`,
+    );
   });
 }
 

@@ -7,7 +7,8 @@
  *
  * Groups mirror the palette's role gating, enforced HERE as well as
  * client-side: orders are admin+ (the orders route itself is admin+),
- * products and articles are editor+. Each group is capped at 5 —
+ * products, articles and content entries are editor+. Each group is
+ * capped at 5 —
  * the palette is a jump-to box, not a results page.
  *
  * PII: order hits expose the buyer email and nothing else. Response
@@ -20,6 +21,8 @@ import {
   searchAdminOrders,
   searchAdminProducts,
 } from "$lib/server/admin/search";
+import { searchAdminEntries } from "$lib/server/content/registry/entry-list";
+import { createRegistryQuery } from "$lib/server/content/registry";
 import type { RequestHandler } from "./$types";
 
 const GROUP_LIMIT = 5;
@@ -30,14 +33,14 @@ export const GET: RequestHandler = async ({ url, locals, platform }) => {
 
   const q = (url.searchParams.get("q") ?? "").trim();
   if (q.length < 2) {
-    return json({ orders: [], products: [], articles: [] });
+    return json({ orders: [], products: [], articles: [], entries: [] });
   }
 
   const env = platform?.env;
   if (!env) throw error(503, "Platform not ready");
   const db = drizzle(env.DB);
 
-  const [orders, products, articleHits] = await Promise.all([
+  const [orders, products, articleHits, entries] = await Promise.all([
     hasRole(locals.user, "admin")
       ? searchAdminOrders(db, q, GROUP_LIMIT)
       : Promise.resolve([]),
@@ -46,6 +49,15 @@ export const GET: RequestHandler = async ({ url, locals, platform }) => {
     // (quotes, parens) straight to FTS5, whose parser throws on
     // malformed syntax — a typo in the palette must not 500.
     locals.content.searchArticles(q, { limit: GROUP_LIMIT }).catch(() => []),
+    // Content-type entries by their display field, through the
+    // registry's inverted index (one indexed query, no JSON parsing).
+    // Best-effort like articles: a registry hiccup must not 500 ⌘K.
+    createRegistryQuery(env)
+      .service.listCollectionsWithFields()
+      .then((cols) =>
+        searchAdminEntries(db, q, cols, GROUP_LIMIT, locals.locale ?? "en"),
+      )
+      .catch(() => []),
   ]);
 
   // searchArticles returns one hit per (article, locale) — de-dupe by
@@ -61,5 +73,5 @@ export const GET: RequestHandler = async ({ url, locals, platform }) => {
     if (articles.length >= GROUP_LIMIT) break;
   }
 
-  return json({ orders, products, articles });
+  return json({ orders, products, articles, entries });
 };
