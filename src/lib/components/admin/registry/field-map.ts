@@ -24,6 +24,7 @@ export type EditorKind =
   | "datetime"
   | "select"
   | "json"
+  | "keyvalue"
   | "media"
   | "relation"
   | "component";
@@ -69,6 +70,7 @@ export const FIELD_EDITORS: Record<FieldType, FieldRenderSpec> = {
     editor: "json",
     hint: "Raw JSON. Validated on save.",
   },
+  keyvalue: { editor: "keyvalue" },
   media: { editor: "media", relational: false },
   relation: { editor: "relation", relational: true },
   component: { editor: "component", relational: true },

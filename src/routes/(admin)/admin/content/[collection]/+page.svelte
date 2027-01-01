@@ -62,7 +62,7 @@
 	);
 	/** Only document scalars can be promoted to an indexed column. */
 	const canPromote = $derived(
-		!['relation', 'component', 'json', 'richtext', 'media'].includes(newType)
+		!['relation', 'component', 'json', 'keyvalue', 'richtext', 'media'].includes(newType)
 	);
 
 	const componentTargets = $derived(

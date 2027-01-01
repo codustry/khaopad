@@ -138,6 +138,9 @@ export const FIELD_TYPES = [
   "slug",
   "enum",
   "json",
+  // #386: an ordered list of {key, value} rows — a plain spec table
+  // without the typed-measurement machinery of attribute_values.
+  "keyvalue",
   "media",
   "relation",
   "component",
