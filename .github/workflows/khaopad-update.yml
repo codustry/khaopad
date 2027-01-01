@@ -161,10 +161,17 @@ jobs:
           node-version: 22
           cache: pnpm
 
-      # Install scripts stay on: better-sqlite3 (integration tests) needs
-      # its native build. This job holds no secrets and a read-only token.
+      # Install scripts stay on (esbuild, workerd). This job holds no
+      # secrets and a read-only token.
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      # better-sqlite3 (integration tests only) loads its prebuilt binary;
+      # package.json skips its node-gyp build (pnpm.neverBuiltDependencies),
+      # so this works on ubuntu-latest and a self-hosted macOS runner alike.
+      # Fail here, clearly, rather than inside vitest.
+      - name: Check better-sqlite3 loads
+        run: node scripts/check-better-sqlite3.mjs
 
       - name: Compile Paraglide messages
         run: pnpm exec paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide

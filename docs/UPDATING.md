@@ -466,6 +466,18 @@ warning.
 site's `deploy.yml` has its own edits to the migration step, merge by hand
 and keep the script call.
 
+#### CI: self-hosted runners without node-gyp
+
+**Self-hosted runners no longer need `node-gyp`.** `package.json` now
+lists `better-sqlite3` under `pnpm.neverBuiltDependencies`; it loads its
+prebuilt binary instead. CI, the deploy gate and Prepare check that it
+loads (`scripts/check-better-sqlite3.mjs`) before the tests. If your site
+added its own workaround, remove it when you merge 5.3:
+
+- a `pnpm.neverBuiltDependencies` entry of your own: keep one copy (a
+  merge conflict in `package.json` here is expected);
+- a workflow step that puts `node-gyp` on `PATH`: delete it.
+
 ### 5.2
 
 **Migration `0075_collection_attribute_family`** adds a nullable

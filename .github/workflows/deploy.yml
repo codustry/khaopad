@@ -164,6 +164,13 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # better-sqlite3 (integration tests only) loads its prebuilt binary;
+      # package.json skips its node-gyp build (pnpm.neverBuiltDependencies),
+      # so this works on ubuntu-latest and a self-hosted macOS runner alike.
+      # Fail here, clearly, rather than inside vitest.
+      - name: Check better-sqlite3 loads
+        run: node scripts/check-better-sqlite3.mjs
+
       - name: Compile Paraglide messages
         run: pnpm exec paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide
 
@@ -296,7 +303,8 @@ jobs:
       # run in it — one could rewrite node_modules/.bin/wrangler and read
       # the token in a later step. Nothing here needs an install script:
       # esbuild and workerd resolve their prebuilt binaries from optional
-      # dependencies, and better-sqlite3 is only used by the gate's tests.
+      # dependencies, and better-sqlite3 (never built, see package.json) is
+      # only used by the gate's tests.
       # wrangler needs node_modules to bundle the built worker.
       - run: pnpm install --frozen-lockfile --ignore-scripts
 
