@@ -38,6 +38,7 @@ import {
   BarChart3,
   Megaphone,
   Users,
+  Warehouse,
 } from "@lucide/svelte";
 import { defineKhaopadPlugin } from "$lib/plugins/types";
 import {
@@ -99,6 +100,14 @@ registerNavGroup({
       label: m.shop_admin_products,
       icon: Package,
       roles: ["super_admin", "admin", "editor"],
+    },
+    {
+      // #368: stock for every variant, with reasons and history.
+      href: "/admin/shop/inventory",
+      label: m.inv_title,
+      icon: Warehouse,
+      roles: ["super_admin", "admin"],
+      parent: "/admin/shop/products",
     },
     {
       href: "/admin/shop/collections",

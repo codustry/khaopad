@@ -95,6 +95,7 @@ Tools you can't use are not listed and cannot be called, so the AI only sees wha
 | `list_categories_and_tags`      | Taxonomy                                                                         | author       | `categories:read` |
 | `list_products` / `get_product` | Products, variants, prices, stock                                                | editor       | `products:read`   |
 | `get_inventory`                 | Stock by SKU                                                                     | admin        | `inventory:read`  |
+| `list_stock_movements`          | Stock history for one variant: reason, reference, balance                        | admin        | `inventory:read`  |
 | `list_orders` / `get_order`     | Orders, lines, timeline (customer details and the pay link only with PII access) | admin        | `orders:read`     |
 | `sales_summary`                 | Paid orders, gross sales, average order, top products for a date range           | admin        | `orders:read`     |
 

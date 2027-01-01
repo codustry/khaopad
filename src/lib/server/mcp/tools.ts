@@ -36,6 +36,7 @@ import { keyAllows, principalHasRole, type McpPrincipal } from "./principal";
 import { WRITE_TOOLS } from "./write-tools";
 import { payLinkOffered, payLinkUrl } from "$lib/server/shop/order-access";
 import { DEFAULT_LOCALE } from "$lib/i18n";
+import { loadHistory } from "$lib/server/shop/inventory-admin";
 
 export interface ToolContext {
   principal: McpPrincipal;
@@ -695,6 +696,66 @@ const getInventory: McpTool = {
   },
 };
 
+const listStockMovements: McpTool = {
+  name: "list_stock_movements",
+  title: "Stock history",
+  description:
+    "The stock ledger for one variant (by SKU or variant_id): each change to on-hand with its reason, reference and running balance, newest first.",
+  inputSchema: obj({
+    sku: { type: "string" },
+    variant_id: { type: "string" },
+    location: { type: "string", maxLength: 64 },
+    limit: limitProp,
+  }),
+  annotations: READ,
+  minRole: "admin",
+  keyScope: "inventory:read",
+  needsShop: true,
+  async run(ctx, args) {
+    const sku = str(args, "sku", { max: 64 });
+    const variantId = str(args, "variant_id", { max: 64 });
+    if (!sku === !variantId)
+      throw new ToolInputError('pass exactly one of "sku" or "variant_id"');
+    const v = await drizzle(ctx.d1)
+      .select({ id: shopProductVariants.id, sku: shopProductVariants.sku })
+      .from(shopProductVariants)
+      .where(
+        variantId
+          ? eq(shopProductVariants.id, variantId)
+          : eq(shopProductVariants.sku, sku!),
+      )
+      .get();
+    if (!v) throw new ToolInputError("no such variant");
+    const limit = int(args, "limit", { min: 1, max: 50, fallback: 20 })!;
+    const location = str(args, "location", { max: 64 }) ?? "default";
+    const rows = await loadHistory(ctx.d1, v.id, location, limit);
+    return {
+      text:
+        rows
+          .map(
+            (r) =>
+              `- ${r.createdAt.slice(0, 16)} ${r.delta > 0 ? "+" : ""}${r.delta} ${r.reason}${r.refLabel ? ` (${r.refLabel})` : ""} → ${r.balance}${r.note ? ` — ${r.note}` : ""}`,
+          )
+          .join("\n") || "No stock changes yet.",
+      structured: {
+        variant_id: v.id,
+        sku: v.sku,
+        location,
+        items: rows.map((r) => ({
+          id: r.id,
+          delta: r.delta,
+          balance: r.balance,
+          reason: r.reason,
+          ref_type: r.refType,
+          ref_id: r.refId,
+          note: r.note,
+          created_at: r.createdAt,
+        })),
+      },
+    };
+  },
+};
+
 function orderSummary(o: ShopOrder, pii: boolean) {
   return {
     id: o.id,
@@ -953,6 +1014,7 @@ export const READ_TOOLS: McpTool[] = [
   listProducts,
   getProduct,
   getInventory,
+  listStockMovements,
   listOrders,
   getOrder,
   salesSummary,

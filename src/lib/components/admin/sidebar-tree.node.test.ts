@@ -46,7 +46,7 @@ describe("buildSidebarTree on the real registry", async () => {
     expect(shape(buildSidebarTree(store, "store", "super_admin"))).toEqual([
       "/admin/dashboard",
       "/admin/shop/orders > /admin/shop/payments/slips",
-      "/admin/shop/products > /admin/shop/collections, /admin/reviews",
+      "/admin/shop/products > /admin/shop/inventory, /admin/shop/collections, /admin/reviews",
       "/admin/shop/customers",
       "/admin/shop/discounts",
       "group:content > /admin/articles, /admin/pages, /admin/media, /admin/categories, /admin/comments, /admin/forms, /admin/subscribers, /admin/navigation, /admin/blocks, /admin/redirects",

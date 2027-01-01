@@ -66,6 +66,8 @@ const ROUTES = [
   { name: "order-detail", path: "/admin/shop/orders/seed_order_14" },
   { name: "order-detail-paid", path: "/admin/shop/orders/seed_order_13" },
   { name: "products", path: "/admin/shop/products" },
+  { name: "inventory", path: "/admin/shop/inventory" },
+  { name: "inventory-import", path: "/admin/shop/inventory/import" },
   { name: "payments", path: "/admin/shop/payments" },
   { name: "discounts", path: "/admin/shop/discounts" },
   { name: "shipping", path: "/admin/shop/shipping" },

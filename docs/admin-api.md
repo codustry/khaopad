@@ -22,8 +22,8 @@ Authorization: Bearer kp_live_…
 | `fulfillments:write` | `POST /orders/{id}/fulfillments`                                                                                            |
 | `payments:write`     | `POST /orders/{id}/payments` (marks an order paid). Never part of a default or connector grant: create a key for it.        |
 | `products:read`      | `GET /products`, `GET /products/{id}`, `GET /collections`                                                                   |
-| `inventory:read`     | `GET /inventory`                                                                                                            |
-| `inventory:write`    | `PUT /inventory/{sku}`, `PUT /inventory`                                                                                    |
+| `inventory:read`     | `GET /inventory`, `GET /inventory/{sku}/movements`                                                                          |
+| `inventory:write`    | `PUT /inventory/{sku}`, `PUT /inventory`, `POST /inventory/{sku}/adjust`                                                    |
 | `orders:write`       | Reserved.                                                                                                                   |
 | `products:write`     | Reserved for product editing (used by the MCP server).                                                                      |
 | `discounts:read`     | `GET /discounts`, `GET /discounts/{id}`, `…/usage`, `GET /discounts/by-external/{external_id}`, `GET /discount-redemptions` |
@@ -41,17 +41,17 @@ existing ones are never renamed.
 - JSON in and out. Every response has a `Request-Id` header.
 - Errors: `{ "error": { "code", "message", "request_id", "details" } }`.
 
-| Status | Codes                                                                                                      |
-| ------ | ---------------------------------------------------------------------------------------------------------- |
-| 400    | `invalid_request` (`details.param`, `details.field`, or `details.header` for a missing Idempotency-Key)    |
-| 401    | `missing_key`, `invalid_key`, `key_revoked`, `key_expired`                                                 |
-| 403    | `insufficient_scope` (`details.required`)                                                                  |
-| 404    | `not_found`, `sku_not_found`                                                                               |
-| 409    | `not_tracked`, `conflict` (e.g. fulfilling an unpaid order, or the same Idempotency-Key still in progress) |
-|        | For `POST /orders/{id}/payments`, `details.reason` says which (see that endpoint).                         |
-| 413    | `too_large` (body over 256 KB or more than 100 bulk items)                                                 |
-| 422    | `idempotency_key_reused`                                                                                   |
-| 429    | `rate_limited`                                                                                             |
+| Status | Codes                                                                                                                    |
+| ------ | ------------------------------------------------------------------------------------------------------------------------ |
+| 400    | `invalid_request` (`details.param`, `details.field`, or `details.header` for a missing Idempotency-Key)                  |
+| 401    | `missing_key`, `invalid_key`, `key_revoked`, `key_expired`                                                               |
+| 403    | `insufficient_scope` (`details.required`)                                                                                |
+| 404    | `not_found`, `sku_not_found`                                                                                             |
+| 409    | `not_tracked`, `below_zero`, `conflict` (e.g. fulfilling an unpaid order, or the same Idempotency-Key still in progress) |
+|        | For `POST /orders/{id}/payments`, `details.reason` says which (see that endpoint).                                       |
+| 413    | `too_large` (body over 256 KB or more than 100 bulk items)                                                               |
+| 422    | `idempotency_key_reused`                                                                                                 |
+| 429    | `rate_limited`                                                                                                           |
 
 ### Rate limit
 
@@ -314,6 +314,30 @@ own echo. An increase triggers back-in-stock emails.
 Up to 100 items, applied in order. Returns
 `{ "results": [{ "sku", "applied", "reason?", "error?": { "code", "message" } }] }`.
 One bad item never fails the rest.
+
+### `POST /inventory/{sku}/adjust`
+
+```json
+{ "delta": -2, "reason": "adjust_damaged", "note": "Dropped in the store" }
+```
+
+A manual change with a reason, as on the Products › Inventory page.
+Send exactly one of `delta` (a non-zero integer) or `set` (the new
+on-hand count, 0 or more). `reason` is one of `adjust_received`,
+`adjust_correction`, `adjust_damaged`, `adjust_theft`, `adjust_lost`,
+`count`. Optional `location` (default `default`). A change that would
+take stock below 0 returns 409 `below_zero`. While Tonbab owns stock,
+SKU'd variants return 409 `conflict`. Writes a ledger row, an audit
+entry and `inventory.adjusted`; an increase triggers back-in-stock
+emails. Needs an `Idempotency-Key` like every POST.
+
+### `GET /inventory/{sku}/movements`
+
+The stock ledger for one SKU, newest first: `id`, `delta`, `balance`
+(on hand after the row), `reason`, `ref_type`, `ref_id`, `note`,
+`created_at`. Query: `location` (default `default`), `limit` (1–100,
+default 50). Every change to on-hand is a row, so for each SKU and
+location on hand equals the sum of its deltas.
 
 ## Reusing the logic
 
