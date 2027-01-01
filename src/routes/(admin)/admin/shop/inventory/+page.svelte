@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { goto } from '$app/navigation';
 	import { deserialize } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
-	import { Boxes, Download, FileUp, History, Pencil, SlidersHorizontal } from '@lucide/svelte';
+	import { ArrowLeftRight, BellRing, Boxes, ClipboardCheck, ClipboardList, Download, FileUp, History, Pencil, SlidersHorizontal } from '@lucide/svelte';
 	import {
 		Banner,
 		Button,
@@ -46,9 +47,34 @@
 		`${resolve('/(admin)/admin/shop/inventory/export.csv')}${typeof window === 'undefined' ? '' : window.location.search}`
 	);
 
+	// ── Purchase orders (#368 part 4) ───────────────────────────────
+	/** Query for /new: lines prefilled, one location when they all share it. */
+	function poQuery(lines: Array<{ variantId: string; locationId: string; qty: number }>): string {
+		const parts: string[] = [];
+		const ids: string[] = [];
+		for (const l of lines) {
+			if (ids.includes(l.variantId)) continue;
+			ids.push(l.variantId);
+			parts.push(`${l.variantId}:${l.qty}`);
+		}
+		const locations = [...new Set(lines.map((l) => l.locationId))];
+		const location = locations.length === 1 ? `&location=${encodeURIComponent(locations[0])}` : '';
+		return `lines=${encodeURIComponent(parts.join(','))}${location}`;
+	}
+	function createPoForSelection() {
+		const rows = data.rows.filter((r) => selected.includes(r.key));
+		const q = poQuery(rows.map((r) => ({ variantId: r.variantId, locationId: r.locationId, qty: 1 })));
+		// resolve() builds the path; only the query string is appended.
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		goto(`${resolve('/(admin)/admin/shop/purchase-orders/new')}?${q}`);
+	}
+
+	/** The reorder point that applies: the variant's own, or the store line. */
+	const pointOf = (r: Row) => r.reorderPoint ?? data.lowStockThreshold;
 	function availableTone(r: Row): string {
 		if (r.available <= 0) return 'text-[color:var(--admin-critical-text)]';
-		if (r.available <= data.lowStockThreshold) return 'text-[color:var(--admin-attention-text)]';
+		// Low is judged on the variant as a whole (every location).
+		if (r.variantAvailable <= pointOf(r)) return 'text-[color:var(--admin-attention-text)]';
 		return '';
 	}
 
@@ -179,6 +205,71 @@
 		}
 	}
 
+	// ── Reorder point dialog (one row or the selection) ─────────────
+	let reorderOpen = $state(false);
+	let reorderTarget = $state<Row | null>(null);
+	let reorderKeys = $state<string[]>([]);
+	let reorderPoint = $state('');
+	let reorderQty = $state('');
+	let reorderClear = $state(false);
+	let reorderError = $state<string | null>(null);
+	let reorderSaving = $state(false);
+
+	function openReorder(r: Row | null) {
+		reorderTarget = r;
+		reorderKeys = r ? [] : [...selected];
+		reorderPoint = r?.reorderPoint != null ? String(r.reorderPoint) : '';
+		reorderQty = r?.reorderQty != null ? String(r.reorderQty) : '';
+		reorderClear = false;
+		reorderError = null;
+		reorderOpen = true;
+	}
+
+	const REORDER_ERRORS: Record<string, () => string> = {
+		bad_reorder: m.inv_reorder_err_bad,
+		managed: () => m.inv_err_managed({ app: data.stockOwner ?? 'Tonbab' }),
+		not_found: m.inv_err_not_found
+	};
+
+	async function submitReorder(e: SubmitEvent) {
+		e.preventDefault();
+		if (reorderSaving) return;
+		reorderSaving = true;
+		reorderError = null;
+		try {
+			const fields: Record<string, string | string[]> = {
+				reorderPoint: reorderPoint.trim(),
+				reorderQty: reorderQty.trim()
+			};
+			if (reorderTarget) fields.variantId = reorderTarget.variantId;
+			else {
+				fields.ids = reorderKeys;
+				if (reorderClear) fields.clear = 'on';
+			}
+			const result = await post('?/reorder', fields);
+			if (result.type === 'failure') {
+				reorderError = (REORDER_ERRORS[String(result.data?.error)] ?? m.admin_toast_error)();
+				return;
+			}
+			if (result.type !== 'success') {
+				reorderError = m.admin_toast_error();
+				return;
+			}
+			reorderOpen = false;
+			if (reorderTarget) toast.success(m.inv_reorder_saved());
+			else {
+				const d = result.data as { updated: number; failed: number };
+				selected = [];
+				toast.success(m.inv_bulk_done({ updated: n(d.updated), failed: n(d.failed) }));
+			}
+			await invalidateAll();
+		} catch {
+			reorderError = m.admin_toast_error();
+		} finally {
+			reorderSaving = false;
+		}
+	}
+
 	// ── History drawer ──────────────────────────────────────────────
 	type HistoryRow = {
 		id: string;
@@ -223,7 +314,12 @@
 
 	function rowActions(r: Row): MenuAction[] {
 		const items: MenuAction[] = [];
-		if (!r.managed) items.push({ label: m.inv_adjust(), icon: SlidersHorizontal, onSelect: () => openAdjust(r) });
+		if (!r.managed) {
+			items.push(
+				{ label: m.inv_adjust(), icon: SlidersHorizontal, onSelect: () => openAdjust(r) },
+				{ label: m.inv_reorder_edit(), icon: BellRing, onSelect: () => openReorder(r) }
+			);
+		}
 		items.push(
 			{ label: m.inv_history(), icon: History, onSelect: () => openHistory(r) },
 			{ label: m.shop_prod_edit(), icon: Pencil, href: productHref(r) }
@@ -237,6 +333,8 @@
 		{ key: 'committed', header: m.inv_col_committed(), align: 'right', numeric: true, sortable: true, cell: committedCell, priority: 2 },
 		{ key: 'available', header: m.inv_col_available(), align: 'right', numeric: true, sortable: true, cell: availableCell },
 		{ key: 'on_hand', header: m.inv_col_on_hand(), align: 'right', numeric: true, sortable: true, cell: onHandCell },
+		{ key: 'incoming', header: m.inv_col_incoming(), align: 'right', numeric: true, sortable: true, cell: incomingCell, priority: 2 },
+		{ key: 'reorder_point', header: m.inv_col_reorder(), align: 'right', numeric: true, sortable: true, cell: reorderCell, priority: 3 },
 		{
 			key: 'actions',
 			header: m.inv_col_actions(),
@@ -295,6 +393,34 @@
 	{/if}
 {/snippet}
 
+{#snippet incomingCell(r: Row)}
+	<span class="whitespace-nowrap {r.incoming > 0 ? '' : 'text-muted-foreground'}" title={m.inv_incoming_help()}>{n(r.incoming)}</span>
+{/snippet}
+
+{#snippet reorderCell(r: Row)}
+	{@const label = r.reorderPoint == null ? m.inv_reorder_default({ count: n(data.lowStockThreshold) }) : n(r.reorderPoint)}
+	{#if r.managed}
+		<span class="whitespace-nowrap {r.reorderPoint == null ? 'text-muted-foreground' : ''}">{label}</span>
+	{:else}
+		<button
+			type="button"
+			class="inline-flex min-h-8 items-center gap-1 whitespace-nowrap rounded-md px-2 tabular-nums hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {r.reorderPoint ==
+			null
+				? 'text-muted-foreground'
+				: ''}"
+			aria-label={m.inv_reorder_for({ name: rowName(r) })}
+			title={r.reorderQty != null ? m.inv_reorder_qty_short({ count: n(r.reorderQty) }) : undefined}
+			onclick={(e) => {
+				e.stopPropagation();
+				openReorder(r);
+			}}
+		>
+			{label}
+			{#if r.reorderQty != null}<span class="type-caption text-muted-foreground">· {m.inv_reorder_qty_short({ count: n(r.reorderQty) })}</span>{/if}
+		</button>
+	{/if}
+{/snippet}
+
 {#snippet actionsCell(r: Row)}
 	<ActionMenu items={rowActions(r)} label={m.admin_row_actions({ name: rowName(r) })} iconOnly variant="ghost" size="sm" />
 {/snippet}
@@ -311,6 +437,8 @@
 		<span class="font-medium {availableTone(r)}">{m.inv_col_available()} {n(r.available)}</span>
 		<span class="text-muted-foreground">{m.inv_col_on_hand()} {n(r.onHand)}</span>
 		<span class="text-muted-foreground">{m.inv_col_committed()} {n(r.reserved)}</span>
+		{#if r.incoming > 0}<span class="text-muted-foreground">{m.inv_col_incoming()} {n(r.incoming)}</span>{/if}
+		<span class="text-muted-foreground">{m.inv_col_reorder()} {r.reorderPoint == null ? m.inv_reorder_default({ count: n(data.lowStockThreshold) }) : n(r.reorderPoint)}</span>
 	</span>
 	<span class="mt-2 flex flex-wrap items-center gap-2">
 		{#if r.managed}
@@ -341,6 +469,20 @@
 			<History aria-hidden="true" />
 			{m.inv_history()}
 		</Button>
+		{#if !r.managed}
+			<Button
+				variant="ghost"
+				size="sm"
+				onclick={(e: MouseEvent) => {
+					e.preventDefault();
+					e.stopPropagation();
+					openReorder(r);
+				}}
+			>
+				<BellRing aria-hidden="true" />
+				{m.inv_reorder_edit()}
+			</Button>
+		{/if}
 	</span>
 {/snippet}
 
@@ -354,6 +496,9 @@
 	backHref={resolve('/(admin)/admin/shop/products')}
 	backLabel={m.shop_admin_products()}
 	secondaryActions={[
+		{ label: m.po_title(), icon: ClipboardList, href: resolve('/(admin)/admin/shop/purchase-orders') },
+		{ label: m.tr_title(), icon: ArrowLeftRight, href: resolve('/(admin)/admin/shop/transfers') },
+		{ label: m.sc_title(), icon: ClipboardCheck, href: resolve('/(admin)/admin/shop/stock-counts') },
 		{ label: m.shop_prod_import_csv(), icon: FileUp, href: resolve('/(admin)/admin/shop/inventory/import') },
 		{ label: m.shop_admin_export_csv(), icon: Download, href: exportHref }
 	]}
@@ -380,7 +525,7 @@
 			<StatCard
 				class="min-w-[9.5rem] flex-1 snap-start lg:min-w-0"
 				label={m.shop_metrics_low_stock()}
-				hint={m.shop_metrics_low_stock_hint({ count: String(data.lowStockThreshold) })}
+				hint={m.inv_low_hint()}
 				value={n(data.counts.low)}
 				tone={data.counts.low > 0 ? 'warn' : 'neutral'}
 				href={data.counts.low > 0 ? '?stock=low' : undefined}
@@ -388,6 +533,20 @@
 			<StatCard class="min-w-[9.5rem] flex-1 snap-start lg:min-w-0" label={m.inv_metric_units()} value={n(data.counts.units)} />
 		</div>
 	</section>
+
+	{#if data.reorder.length && !data.stockOwner}
+		<div class="mb-[var(--admin-space-section)]">
+			<Banner tone="attention">
+				{m.inv_reorder_hint({ count: n(data.reorder.length) })}
+				{#snippet action()}
+					<Button variant="outline" size="sm" href={`${resolve('/(admin)/admin/shop/purchase-orders/new')}?${poQuery(data.reorder)}`}>
+						<ClipboardList aria-hidden="true" />
+						{m.inv_reorder_create()}
+					</Button>
+				{/snippet}
+			</Banner>
+		</div>
+	{/if}
 
 	<IndexTable
 		caption={m.inv_title()}
@@ -414,6 +573,14 @@
 			<Button variant="outline" size="sm" onclick={() => openAdjust(null)}>
 				<SlidersHorizontal aria-hidden="true" />
 				{m.inv_adjust_many({ count: n(selected.length) })}
+			</Button>
+			<Button variant="outline" size="sm" onclick={() => openReorder(null)}>
+				<BellRing aria-hidden="true" />
+				{m.inv_reorder_many({ count: n(selected.length) })}
+			</Button>
+			<Button variant="outline" size="sm" onclick={createPoForSelection}>
+				<ClipboardList aria-hidden="true" />
+				{m.inv_create_po()}
 			</Button>
 		{/snippet}
 		{#snippet empty()}
@@ -494,6 +661,67 @@
 	{/snippet}
 </Modal>
 
+<Modal
+	bind:open={reorderOpen}
+	title={reorderTarget ? m.inv_reorder_for({ name: rowName(reorderTarget) }) : m.inv_reorder_many({ count: n(reorderKeys.length) })}
+>
+	<form id="inventory-reorder" class="space-y-4" onsubmit={submitReorder} novalidate>
+		{#if reorderError}
+			<Banner tone="critical">{reorderError}</Banner>
+		{/if}
+		<p class="type-body text-muted-foreground">{m.inv_reorder_intro()}</p>
+		{#if !reorderTarget}
+			<label class="flex items-start gap-2 type-body">
+				<input type="checkbox" bind:checked={reorderClear} class="mt-0.5 h-5 w-5 shrink-0 rounded border-input accent-primary sm:h-4 sm:w-4" />
+				<span>{m.inv_reorder_clear({ count: n(data.lowStockThreshold) })}</span>
+			</label>
+		{/if}
+		{#if reorderTarget || !reorderClear}
+			<FormField
+				label={m.inv_reorder_point()}
+				help={reorderTarget
+					? m.inv_reorder_point_help({ count: n(data.lowStockThreshold) })
+					: m.inv_reorder_bulk_help()}
+			>
+				{#snippet control(a)}
+					<TextInput
+						id={a.id}
+						aria-describedby={a.describedBy}
+						name="reorderPoint"
+						width="short"
+						inputmode="numeric"
+						autocomplete="off"
+						placeholder={reorderTarget ? String(data.lowStockThreshold) : ''}
+						bind:value={reorderPoint}
+					/>
+				{/snippet}
+			</FormField>
+			<FormField label={m.inv_reorder_qty()} help={reorderTarget ? m.inv_reorder_qty_help() : m.inv_reorder_bulk_help()} optional>
+				{#snippet control(a)}
+					<TextInput
+						id={a.id}
+						aria-describedby={a.describedBy}
+						name="reorderQty"
+						width="short"
+						inputmode="numeric"
+						autocomplete="off"
+						bind:value={reorderQty}
+					/>
+				{/snippet}
+			</FormField>
+		{/if}
+		{#if reorderTarget}
+			<p class="type-caption text-muted-foreground">
+				{m.inv_reorder_now({ available: n(reorderTarget.variantAvailable), incoming: n(reorderTarget.variantIncoming) })}
+			</p>
+		{/if}
+	</form>
+	{#snippet footer()}
+		<Button variant="outline" onclick={() => (reorderOpen = false)}>{m.admin_cancel()}</Button>
+		<Button type="submit" form="inventory-reorder" disabled={reorderSaving}>{m.inv_save()}</Button>
+	{/snippet}
+</Modal>
+
 <Sheet.Root bind:open={historyOpen}>
 	<Sheet.Content>
 		<Sheet.Header>
@@ -527,6 +755,12 @@
 											<a class="underline underline-offset-2" href={resolve('/(admin)/admin/shop/orders/[id]', { id: link.orderId })}>{link.label}</a>
 										{:else if link.productId}
 											<a class="underline underline-offset-2" href={resolve('/(admin)/admin/shop/products/[id]', { id: link.productId })}>{link.label}</a>
+										{:else if link.purchaseOrderId}
+											<a class="underline underline-offset-2" href={resolve('/(admin)/admin/shop/purchase-orders/[id]', { id: link.purchaseOrderId })}>{link.label}</a>
+										{:else if link.transferId}
+											<a class="underline underline-offset-2" href={resolve('/(admin)/admin/shop/transfers/[id]', { id: link.transferId })}>{link.label}</a>
+										{:else if link.countId}
+											<a class="underline underline-offset-2" href={resolve('/(admin)/admin/shop/stock-counts/[id]', { id: link.countId })}>{link.label}</a>
 										{:else}
 											<span class="text-muted-foreground">{link.label}</span>
 										{/if}

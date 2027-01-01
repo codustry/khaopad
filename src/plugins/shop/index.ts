@@ -30,6 +30,7 @@
 import {
   BarChart3,
   Boxes,
+  ClipboardList,
   MapPin,
   Megaphone,
   Package,
@@ -109,6 +110,17 @@ registerNavGroup({
       icon: Warehouse,
       roles: ["super_admin", "admin"],
       parent: "/admin/shop/products",
+      // #368 part 5: transfers and stock counts open from Inventory.
+      aliases: ["/admin/shop/transfers", "/admin/shop/stock-counts"],
+    },
+    {
+      // #368 part 4: stock ordered from suppliers; Suppliers sits under it.
+      href: "/admin/shop/purchase-orders",
+      label: m.po_title,
+      icon: ClipboardList,
+      roles: ["super_admin", "admin"],
+      parent: "/admin/shop/products",
+      aliases: ["/admin/shop/suppliers"],
     },
     {
       href: "/admin/shop/collections",
@@ -151,6 +163,14 @@ registerNavGroup({
       href: "/admin/reports/marketing",
       label: m.shop_mkt_title,
       icon: Megaphone,
+      roles: ["super_admin", "admin"],
+      plugin: "shop",
+    },
+    {
+      // #368 part 6: inventory value and stock movements (two tabs).
+      href: "/admin/reports/stock",
+      label: m.stock_report_menu,
+      icon: Warehouse,
       roles: ["super_admin", "admin"],
       plugin: "shop",
     },

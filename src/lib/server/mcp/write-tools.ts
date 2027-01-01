@@ -36,6 +36,32 @@ import { sendShippedEmail } from "$plugins/shop/email";
 import { notifyBackInStock } from "$plugins/shop/back-in-stock";
 import { stockOwner } from "$lib/server/connectors/tonbab";
 import { productSyncInfo } from "$lib/server/connectors/product-sync/engine";
+import {
+  movePurchaseOrder,
+  receiveStock,
+  remainingLines,
+  savePurchaseOrder,
+  type PoWriteError,
+} from "$lib/server/shop/purchasing-admin";
+import { getPurchaseOrder } from "$plugins/shop/purchase-orders";
+import {
+  applyCount,
+  moveTransfer,
+  saveCounts,
+  saveTransfer,
+  startStockCount,
+  type CountWriteError,
+  type TransferWriteError,
+} from "$lib/server/shop/stock-ops-admin";
+import { getTransfer } from "$plugins/shop/transfers";
+import { getLocation } from "$plugins/shop/locations";
+import {
+  parseReorderValue,
+  saveReorderSettings,
+  type ReorderUpdate,
+} from "$lib/server/shop/reorder";
+import { saveCostMethod } from "$lib/server/shop/purchasing-admin";
+import { getCostMethod } from "$plugins/shop/purchase-orders";
 import { int, oneOf, str, ToolInputError } from "./args";
 import { sha256Hex } from "./crypto";
 import type { McpTool, ToolContext, ToolResult } from "./tools";
@@ -809,6 +835,672 @@ const fulfillOrder: McpTool = {
   },
 };
 
+// ─── Purchase orders (#368 part 4) ───────────────────────────
+
+const PO_ERROR_TEXT: Partial<Record<PoWriteError, string>> = {
+  managed:
+    "stock is managed in Tonbab while it is connected; purchasing is read-only here",
+  unknown_variant: "a line names an unknown variant or SKU",
+  not_tracked: "a line's variant does not track stock",
+  bad_supplier: "no such supplier",
+  bad_location: "location must be an active location id",
+  supplier_required: "choose a supplier before ordering",
+  over_receive: "that is more than is still to come on a line",
+  bad_transition: "this purchase order cannot be received in its status",
+  conflict: "the purchase order changed at the same time; try again",
+};
+
+function poError(e: PoWriteError): never {
+  throw new ToolInputError(PO_ERROR_TEXT[e] ?? e.replace(/_/g, " "));
+}
+
+const createPurchaseOrderTool: McpTool = {
+  name: "create_purchase_order",
+  title: "Create purchase order",
+  description:
+    "Create a purchase order as a draft (nothing is sent and no stock moves). Lines name a variant by sku or variant_id, with qty and an optional unit_cost in baht. Pass ordered: true to also mark it as ordered (needs a supplier).",
+  inputSchema: obj(
+    {
+      supplier_id: { type: "string", maxLength: 64 },
+      location: { type: "string", maxLength: 64 },
+      expected_at: { type: "string", description: "YYYY-MM-DD" },
+      reference: { type: "string", maxLength: 120 },
+      notes: { type: "string", maxLength: 2000 },
+      ordered: { type: "boolean" },
+      lines: {
+        type: "array",
+        maxItems: 200,
+        items: {
+          type: "object",
+          properties: {
+            sku: { type: "string" },
+            variant_id: { type: "string" },
+            qty: { type: "integer", minimum: 1, maximum: 1000000 },
+            unit_cost: { type: "number", minimum: 0 },
+          },
+          required: ["qty"],
+          additionalProperties: false,
+        },
+      },
+    },
+    ["lines"],
+  ),
+  annotations: WRITE,
+  minRole: "admin",
+  keyScope: "inventory:write",
+  needsShop: true,
+  async run(ctx, args) {
+    const rawLines = Array.isArray(args.lines) ? args.lines : [];
+    const lines: Array<Record<string, unknown>> = [];
+    for (const l of rawLines as Array<Record<string, unknown>>) {
+      let variantId = typeof l.variant_id === "string" ? l.variant_id : null;
+      if (!variantId && typeof l.sku === "string") {
+        const v = await drizzle(ctx.d1)
+          .select({ id: shopProductVariants.id })
+          .from(shopProductVariants)
+          .where(eq(shopProductVariants.sku, l.sku.trim()))
+          .get();
+        if (!v) throw new ToolInputError(`no variant has SKU ${l.sku}`);
+        variantId = v.id;
+      }
+      lines.push({ variantId, qty: l.qty, unitCost: l.unit_cost ?? null });
+    }
+    const deps = {
+      d1: ctx.d1,
+      actorId: ctx.principal.user?.id ?? null,
+      via: "mcp" as const,
+    };
+    const res = await savePurchaseOrder(deps, null, {
+      supplierId: args.supplier_id,
+      locationId: args.location,
+      expectedAt: args.expected_at,
+      reference: args.reference,
+      notes: args.notes,
+      lines,
+    });
+    if (!res.ok) poError(res.error);
+    let order = res.order;
+    if (args.ordered === true) {
+      const moved = await movePurchaseOrder(deps, order.id, "ordered");
+      if (!moved.ok) poError(moved.error);
+      order = moved.order;
+    }
+    return {
+      text: `${order.number} saved as ${order.status}: ${order.lines.length} lines, ${order.unitsOrdered} units. ${adminUrl(ctx, `shop/purchase-orders/${order.id}`)}`,
+      structured: {
+        id: order.id,
+        number: order.number,
+        status: order.status,
+        units_ordered: order.unitsOrdered,
+        total_satang: order.totalSatang,
+      },
+    };
+  },
+};
+
+const receivePurchaseOrderTool: McpTool = {
+  name: "receive_purchase_order",
+  title: "Receive purchase order",
+  description:
+    "Book stock in from an ordered purchase order, at its location. Pass all: true for everything still to come, or lines with sku (or variant_id) and qty. Two steps: preview, then confirm.",
+  inputSchema: obj(
+    {
+      id: { type: "string", maxLength: 64 },
+      all: { type: "boolean" },
+      lines: {
+        type: "array",
+        maxItems: 200,
+        items: {
+          type: "object",
+          properties: {
+            sku: { type: "string" },
+            variant_id: { type: "string" },
+            qty: { type: "integer", minimum: 0, maximum: 1000000 },
+          },
+          required: ["qty"],
+          additionalProperties: false,
+        },
+      },
+      note: { type: "string", maxLength: 500 },
+      confirm: confirmProp,
+    },
+    ["id"],
+  ),
+  annotations: WRITE,
+  minRole: "admin",
+  keyScope: "inventory:write",
+  needsShop: true,
+  async run(ctx, args) {
+    const id = str(args, "id", { max: 64 })!;
+    const po = await getPurchaseOrder(ctx.d1, id);
+    if (!po) throw new ToolInputError("no such purchase order");
+    let lines = remainingLines(po);
+    if (args.all !== true) {
+      if (!Array.isArray(args.lines) || args.lines.length === 0)
+        throw new ToolInputError('pass all: true or "lines"');
+      lines = (args.lines as Array<Record<string, unknown>>).map((l) => {
+        const line = po.lines.find(
+          (x) =>
+            (typeof l.variant_id === "string" &&
+              x.variantId === l.variant_id) ||
+            (typeof l.sku === "string" && x.sku === l.sku),
+        );
+        if (!line) throw new ToolInputError("a line is not on this order");
+        return { lineId: line.id, qty: Number(l.qty) };
+      });
+    }
+    if (po.status !== "ordered" && po.status !== "partial")
+      throw new ToolInputError(
+        `${po.number} is ${po.status}; only an ordered purchase order can be received`,
+      );
+    const units = lines.reduce((a, l) => a + l.qty, 0);
+    if (units <= 0) throw new ToolInputError("nothing to receive");
+    const describe = lines
+      .map((l) => {
+        const line = po.lines.find((x) => x.id === l.lineId)!;
+        return `- ${line.title}${line.sku ? ` (${line.sku})` : ""}: +${l.qty} (${line.qtyReceived + l.qty}/${line.qtyOrdered})`;
+      })
+      .join("\n");
+    return twoStep(
+      ctx,
+      "receive_purchase_order",
+      args,
+      [po.id, po.status, po.unitsReceived, lines],
+      {
+        text: `${po.number}: receive ${units} units at ${po.locationName}.\n${describe}`,
+        structured: { id: po.id, number: po.number, units, lines },
+      },
+      async () => {
+        const res = await receiveStock(
+          {
+            d1: ctx.d1,
+            actorId: ctx.principal.user?.id ?? null,
+            via: "mcp",
+            env: (ctx.platform?.env ?? { DB: ctx.d1 }) as App.Platform["env"],
+            platform: ctx.platform,
+            content: ctx.content,
+          },
+          po.id,
+          lines,
+          str(args, "note", { max: 500 }) ?? null,
+        );
+        if (!res.ok) poError(res.error);
+        return {
+          text: `${res.order.number}: received ${res.units} units. Status: ${res.order.status}.`,
+          structured: {
+            id: res.order.id,
+            number: res.order.number,
+            status: res.order.status,
+            received_units: res.units,
+          },
+        };
+      },
+    );
+  },
+};
+
+// ─── Transfers and stock counts (#368 part 5) ───────────────
+
+const STOCK_OPS_ERROR_TEXT: Partial<
+  Record<TransferWriteError | CountWriteError, string>
+> = {
+  managed:
+    "stock is managed in Tonbab while it is connected; transfers and counts are read-only here",
+  unknown_variant: "a line names an unknown variant or SKU",
+  not_tracked: "a line's variant does not track stock",
+  bad_location: "locations must be active location ids",
+  same_location: "from and to must be different locations",
+  short: "the source does not have enough available stock",
+  bad_transition: "the transfer cannot do that in its current status",
+  conflict: "it changed at the same time; try again",
+  empty_scope: "no tracked items match",
+};
+
+function stockOpsError(e: TransferWriteError | CountWriteError): never {
+  throw new ToolInputError(STOCK_OPS_ERROR_TEXT[e] ?? e.replace(/_/g, " "));
+}
+
+async function variantIdBySku(ctx: ToolContext, l: Record<string, unknown>) {
+  if (typeof l.variant_id === "string") return l.variant_id;
+  if (typeof l.sku !== "string")
+    throw new ToolInputError("each line needs sku or variant_id");
+  const v = await drizzle(ctx.d1)
+    .select({ id: shopProductVariants.id })
+    .from(shopProductVariants)
+    .where(eq(shopProductVariants.sku, l.sku.trim()))
+    .get();
+  if (!v) throw new ToolInputError(`no variant has SKU ${l.sku}`);
+  return v.id;
+}
+
+function moveDepsFor(ctx: ToolContext) {
+  return {
+    d1: ctx.d1,
+    actorId: ctx.principal.user?.id ?? null,
+    via: "mcp" as const,
+    env: (ctx.platform?.env ?? { DB: ctx.d1 }) as App.Platform["env"],
+    platform: ctx.platform,
+    content: ctx.content,
+  };
+}
+
+const createTransferTool: McpTool = {
+  name: "create_transfer",
+  title: "Create stock transfer",
+  description:
+    "Create a stock transfer between two locations as a draft (no stock moves). Lines name a variant by sku or variant_id with a qty. Ship it with move_transfer.",
+  inputSchema: obj(
+    {
+      from: { type: "string", maxLength: 64, description: "location id" },
+      to: { type: "string", maxLength: 64, description: "location id" },
+      reference: { type: "string", maxLength: 120 },
+      notes: { type: "string", maxLength: 2000 },
+      lines: {
+        type: "array",
+        maxItems: 200,
+        items: {
+          type: "object",
+          properties: {
+            sku: { type: "string" },
+            variant_id: { type: "string" },
+            qty: { type: "integer", minimum: 1, maximum: 1000000 },
+          },
+          required: ["qty"],
+          additionalProperties: false,
+        },
+      },
+    },
+    ["from", "to", "lines"],
+  ),
+  annotations: WRITE,
+  minRole: "admin",
+  keyScope: "inventory:write",
+  needsShop: true,
+  async run(ctx, args) {
+    const rawLines = Array.isArray(args.lines) ? args.lines : [];
+    const lines: Array<Record<string, unknown>> = [];
+    for (const l of rawLines as Array<Record<string, unknown>>) {
+      lines.push({ variantId: await variantIdBySku(ctx, l), qty: l.qty });
+    }
+    const res = await saveTransfer(
+      { d1: ctx.d1, actorId: ctx.principal.user?.id ?? null, via: "mcp" },
+      null,
+      {
+        fromLocationId: args.from,
+        toLocationId: args.to,
+        reference: args.reference,
+        notes: args.notes,
+        lines,
+      },
+    );
+    if (!res.ok) stockOpsError(res.error);
+    const t = res.transfer;
+    return {
+      text: `${t.number} saved as a draft: ${t.fromLocationName} → ${t.toLocationName}, ${t.lines.length} lines, ${t.units} units. ${adminUrl(ctx, `shop/transfers/${t.id}`)}`,
+      structured: {
+        id: t.id,
+        number: t.number,
+        status: t.status,
+        units: t.units,
+      },
+    };
+  },
+};
+
+const moveTransferTool: McpTool = {
+  name: "move_transfer",
+  title: "Ship, receive or cancel a transfer",
+  description:
+    "Move a stock transfer on: in_transit (ship: stock leaves the source), received (stock arrives at the destination) or cancelled (in transit: stock goes back to the source). Two steps: preview, then confirm.",
+  inputSchema: obj(
+    {
+      id: { type: "string", maxLength: 64 },
+      to: { type: "string", enum: ["in_transit", "received", "cancelled"] },
+      note: { type: "string", maxLength: 500 },
+      confirm: confirmProp,
+    },
+    ["id", "to"],
+  ),
+  annotations: WRITE,
+  minRole: "admin",
+  keyScope: "inventory:write",
+  needsShop: true,
+  async run(ctx, args) {
+    const id = str(args, "id", { max: 64 })!;
+    const to = oneOf(args, "to", [
+      "in_transit",
+      "received",
+      "cancelled",
+    ] as const);
+    if (!to) throw new ToolInputError('pass "to"');
+    const t = await getTransfer(ctx.d1, id);
+    if (!t) throw new ToolInputError("no such transfer");
+    const verb = {
+      in_transit: `ship from ${t.fromLocationName}`,
+      received: `receive at ${t.toLocationName}`,
+      cancelled:
+        t.status === "in_transit"
+          ? `cancel and return to ${t.fromLocationName}`
+          : "cancel (no stock moves)",
+    }[to];
+    const describe = t.lines
+      .map(
+        (l) =>
+          `- ${l.title}${l.sku ? ` (${l.sku})` : ""}: ${l.qty}${to === "in_transit" ? ` (available ${l.availableAtSource})` : ""}`,
+      )
+      .join("\n");
+    return twoStep(
+      ctx,
+      "move_transfer",
+      args,
+      [t.id, t.status, t.updatedAt, to],
+      {
+        text: `${t.number} (${t.status}): ${verb}, ${t.units} units.\n${describe}`,
+        structured: { id: t.id, number: t.number, from: t.status, to },
+      },
+      async () => {
+        const res = await moveTransfer(
+          moveDepsFor(ctx),
+          t.id,
+          to,
+          str(args, "note", { max: 500 }) ?? null,
+        );
+        if (!res.ok) {
+          if (res.error === "short" && res.lines?.length)
+            throw new ToolInputError(
+              `the source does not have enough available stock for: ${res.lines.join(", ")}`,
+            );
+          stockOpsError(res.error);
+        }
+        return {
+          text: `${res.transfer.number}: ${res.transfer.status}, ${res.units} units moved.`,
+          structured: {
+            id: res.transfer.id,
+            number: res.transfer.number,
+            status: res.transfer.status,
+            moved_units: res.units,
+          },
+        };
+      },
+    );
+  },
+};
+
+const recordStockCountTool: McpTool = {
+  name: "record_stock_count",
+  title: "Record a stock count",
+  description:
+    "Record what was counted at one location (lines by sku or variant_id with counted qty) and set on hand to it as count movements. Shows the variance first. Two steps: preview, then confirm.",
+  inputSchema: obj(
+    {
+      location: { type: "string", maxLength: 64 },
+      lines: {
+        type: "array",
+        minItems: 1,
+        maxItems: 500,
+        items: {
+          type: "object",
+          properties: {
+            sku: { type: "string" },
+            variant_id: { type: "string" },
+            counted: { type: "integer", minimum: 0, maximum: 1000000 },
+          },
+          required: ["counted"],
+          additionalProperties: false,
+        },
+      },
+      note: { type: "string", maxLength: 500 },
+      confirm: confirmProp,
+    },
+    ["location", "lines"],
+  ),
+  annotations: WRITE,
+  minRole: "admin",
+  keyScope: "inventory:write",
+  needsShop: true,
+  async run(ctx, args) {
+    const locationId = str(args, "location", { max: 64 })!;
+    const loc = await getLocation(ctx.d1, locationId);
+    if (!loc || !loc.active)
+      throw new ToolInputError("location must be an active location id");
+    const counted = new Map<string, number>();
+    for (const l of (Array.isArray(args.lines) ? args.lines : []) as Array<
+      Record<string, unknown>
+    >) {
+      const n = Number(l.counted);
+      if (!Number.isInteger(n) || n < 0)
+        throw new ToolInputError("counted must be a whole number of 0 or more");
+      counted.set(await variantIdBySku(ctx, l), n);
+    }
+    if (counted.size === 0) throw new ToolInputError('pass "lines"');
+    const ids = [...counted.keys()];
+    const now = await ctx.d1
+      .prepare(
+        `SELECT v.id, v.sku, COALESCE(l.on_hand, 0) AS onHand
+         FROM shop_product_variants v
+         LEFT JOIN shop_inventory_items i ON i.variant_id = v.id
+         LEFT JOIN shop_inventory_levels l ON l.item_id = i.id AND l.location_id = ?1
+         WHERE v.id IN (${ids.map((_, i) => `?${i + 2}`).join(", ")})`,
+      )
+      .bind(locationId, ...ids)
+      .all<{ id: string; sku: string | null; onHand: number }>();
+    const rows = now.results ?? [];
+    const describe = rows
+      .map((r) => {
+        const c = counted.get(r.id)!;
+        const d = c - r.onHand;
+        return `- ${r.sku ?? r.id}: on hand ${r.onHand} → ${c}${d ? ` (${d > 0 ? "+" : ""}${d})` : " (no change)"}`;
+      })
+      .join("\n");
+    return twoStep(
+      ctx,
+      "record_stock_count",
+      args,
+      [locationId, rows.map((r) => [r.id, r.onHand])],
+      {
+        text: `Stock count at ${loc.name}: ${rows.length} items.\n${describe}`,
+        structured: {
+          location: locationId,
+          lines: rows.map((r) => ({
+            variant_id: r.id,
+            sku: r.sku,
+            on_hand: r.onHand,
+            counted: counted.get(r.id),
+          })),
+        },
+      },
+      async () => {
+        const deps = moveDepsFor(ctx);
+        const started = await startStockCount(deps, {
+          locationId,
+          scope: { kind: "variants", variantIds: ids },
+          notes: "MCP",
+        });
+        if (!started.ok) stockOpsError(started.error);
+        const saved = await saveCounts(
+          deps,
+          started.count.id,
+          started.count.lines.map((l) => ({
+            lineId: l.id,
+            counted: counted.get(l.variantId) ?? null,
+          })),
+        );
+        if (!saved.ok) stockOpsError(saved.error);
+        const res = await applyCount(
+          deps,
+          started.count.id,
+          str(args, "note", { max: 500 }) ?? null,
+        );
+        if (!res.ok) stockOpsError(res.error);
+        return {
+          text: `${res.count.number} applied at ${loc.name}: ${res.changed} items changed, ${res.units} units moved. ${adminUrl(ctx, `shop/stock-counts/${res.count.id}`)}`,
+          structured: {
+            id: res.count.id,
+            number: res.count.number,
+            status: res.count.status,
+            changed_lines: res.changed,
+            moved_units: res.units,
+          },
+        };
+      },
+    );
+  },
+};
+
+// ─── Reorder points and cost method (#368 part 6) ────────────
+
+const setReorderPointTool: McpTool = {
+  name: "set_reorder_point",
+  title: "Set reorder points",
+  description:
+    "Set the reorder point (low stock at or below it) and the optional reorder qty (what to order) for up to 100 variants, by sku or variant_id. null clears a value, so the store's low-stock line applies. Planning data only: no stock moves, so one step.",
+  inputSchema: obj(
+    {
+      items: {
+        type: "array",
+        minItems: 1,
+        maxItems: 100,
+        items: {
+          type: "object",
+          properties: {
+            sku: { type: "string" },
+            variant_id: { type: "string" },
+            reorder_point: {
+              type: ["integer", "null"],
+              minimum: 0,
+              maximum: 1000000,
+            },
+            reorder_qty: {
+              type: ["integer", "null"],
+              minimum: 0,
+              maximum: 1000000,
+            },
+          },
+          additionalProperties: false,
+        },
+      },
+    },
+    ["items"],
+  ),
+  annotations: WRITE,
+  minRole: "admin",
+  keyScope: "inventory:write",
+  needsShop: true,
+  async run(ctx, args) {
+    const raw = Array.isArray(args.items) ? args.items.slice(0, 100) : [];
+    if (!raw.length)
+      throw new ToolInputError('"items" must be a non-empty array');
+    const updates: ReorderUpdate[] = [];
+    for (const it of raw) {
+      if (!it || typeof it !== "object")
+        throw new ToolInputError("each item must be an object");
+      const o = it as Record<string, unknown>;
+      if (!("reorder_point" in o) && !("reorder_qty" in o))
+        throw new ToolInputError(
+          "each item needs reorder_point and/or reorder_qty",
+        );
+      const point = parseReorderValue(o.reorder_point);
+      const qty = parseReorderValue(o.reorder_qty);
+      if (!point.ok || !qty.ok)
+        throw new ToolInputError(
+          "reorder_point and reorder_qty must be whole numbers from 0 to 1000000, or null",
+        );
+      updates.push({
+        variantId: await variantIdBySku(ctx, o),
+        reorderPoint: point.value,
+        reorderQty: qty.value,
+      });
+    }
+    const res = await saveReorderSettings(
+      { d1: ctx.d1, actorId: ctx.principal.user?.id ?? null, via: "mcp" },
+      updates,
+    );
+    const text = res
+      .map((r) =>
+        r.ok
+          ? `- ${r.sku ?? r.variantId}: reorder point ${r.reorderPoint ?? "store default"}${r.reorderQty !== null ? `, order ${r.reorderQty}` : ""}${r.changed ? "" : " (no change)"}`
+          : `- ${r.variantId}: ${r.error === "managed" ? "stock is managed in Tonbab; change it there" : r.error === "not_found" ? "not tracked" : "bad value"}`,
+      )
+      .join("\n");
+    return {
+      text,
+      structured: {
+        updated: res.filter((r) => r.ok && r.changed).length,
+        items: res.map((r) =>
+          r.ok
+            ? {
+                variant_id: r.variantId,
+                sku: r.sku,
+                reorder_point: r.reorderPoint,
+                reorder_qty: r.reorderQty,
+                changed: r.changed,
+              }
+            : { variant_id: r.variantId, error: r.error },
+        ),
+      },
+    };
+  },
+};
+
+const setCostMethodTool: McpTool = {
+  name: "set_cost_method",
+  title: "Set cost method",
+  description:
+    "Choose how receiving a purchase order updates cost per item: average (moving average) or last (the latest unit cost). Changes future margins and inventory value, so two steps: preview, then confirm.",
+  inputSchema: obj(
+    {
+      method: { type: "string", enum: ["average", "last"] },
+      confirm: confirmProp,
+    },
+    ["method"],
+  ),
+  annotations: WRITE,
+  minRole: "admin",
+  keyScope: "inventory:write",
+  needsShop: true,
+  async run(ctx, args) {
+    const method = oneOf(args, "method", ["average", "last"] as const)!;
+    if (!method) throw new ToolInputError('"method" is required');
+    const before = await getCostMethod(ctx.d1);
+    const label = (m: string) =>
+      m === "last" ? "last cost" : "moving average";
+    if (before === method)
+      return {
+        text: `The cost method is already ${label(method)}.`,
+        structured: { method, changed: false },
+      };
+    return twoStep(
+      ctx,
+      "set_cost_method",
+      args,
+      [before, method],
+      {
+        text: `Cost method: ${label(before)} → ${label(method)}. Applies to purchase orders received from now on; costs already stored stay.`,
+        structured: { from: before, to: method },
+      },
+      async () => {
+        const res = await saveCostMethod(
+          {
+            d1: ctx.d1,
+            actorId: ctx.principal.user?.id ?? null,
+            via: "mcp",
+          },
+          method,
+        );
+        if (!res.ok) throw new ToolInputError("bad method");
+        return {
+          text: `Cost method is now ${label(res.method)}.`,
+          structured: {
+            id: "shopCostMethod",
+            method: res.method,
+            changed: true,
+          },
+        };
+      },
+    );
+  },
+};
+
 export const WRITE_TOOLS: McpTool[] = [
   createArticleDraft,
   updateArticle,
@@ -820,4 +1512,11 @@ export const WRITE_TOOLS: McpTool[] = [
   updateVariantPrice,
   addOrderNote,
   fulfillOrder,
+  createPurchaseOrderTool,
+  receivePurchaseOrderTool,
+  createTransferTool,
+  moveTransferTool,
+  recordStockCountTool,
+  setReorderPointTool,
+  setCostMethodTool,
 ];
