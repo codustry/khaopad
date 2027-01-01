@@ -93,5 +93,10 @@
   },
   "optionalDependencies": {
     "@opentelemetry/api": "^1.10.0"
+  },
+  "pnpm": {
+    "neverBuiltDependencies": [
+      "better-sqlite3"
+    ]
   }
 }

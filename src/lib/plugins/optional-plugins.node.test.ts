@@ -113,6 +113,7 @@ describe("the manifest declares optionality (not a downstream sidebar edit)", ()
 
 describe("nav registration is gated at RENDER, not at registration", () => {
   const nav = read("../components/admin/sidebar-nav.ts");
+  const registry = read("../components/admin/nav-registry.ts");
 
   it("still registers plugin nav at module load", () => {
     // Making registration conditional on a DB read would require it to
@@ -124,25 +125,25 @@ describe("nav registration is gated at RENDER, not at registration", () => {
   });
 
   it("filters the snapshot by the enabled set instead", () => {
-    expect(nav).toMatch(
+    expect(registry).toMatch(
       /export function listNavGroups\(\s*\n?\s*enabledPlugins/,
     );
-    expect(nav).toContain("isPluginEnabled");
+    expect(registry).toContain("isPluginEnabled");
   });
 
   it("treats an omitted argument as 'do not gate', distinct from []", () => {
     // Structural: `undefined` must not collapse to "nothing enabled",
     // or callers wanting the installed set would get an empty nav.
-    expect(nav).toMatch(/enabledPlugins === undefined/);
+    expect(registry).toMatch(/enabledPlugins === undefined/);
   });
 
   it("keeps the registry lazily constructed with `var` (TDZ guard intact)", () => {
     // This change touched the module the two production outages lived
     // in. Re-pin the invariants here so a future edit to the gate
     // cannot quietly undo them.
-    expect(nav).toMatch(/var _registry:/);
-    expect(nav).not.toMatch(/let _registry:/);
-    expect(nav).not.toMatch(/^const registry\s*=\s*new Map/m);
+    expect(registry).toMatch(/var _registry:/);
+    expect(registry).not.toMatch(/let _registry:/);
+    expect(registry).not.toMatch(/^const registry\s*=\s*new Map/m);
   });
 });
 

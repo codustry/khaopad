@@ -62,6 +62,12 @@ Switching that capability off hands stock back to Khao Pad.
 pushes) carry `origin_connector` and are never delivered to Tonbab's own
 subscription. POS orders never emit `order.created`.
 
+**Tax invoices:** when a shopper asks for a tax invoice at checkout (the
+tax ID is filled in), Khao Pad sends `order.tax_invoice_requested` once,
+right after `order.created`. Like every order event it carries only ids
+and states. Read the details from `tax_invoice_request` on
+`GET /api/v1/admin/orders/{id}` (needs `customers:read`).
+
 The manual pairing below still works for installs that paste the secrets
 by hand.
 

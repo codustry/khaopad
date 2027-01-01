@@ -12,7 +12,7 @@ import {
   sql,
 } from "drizzle-orm";
 import { nanoid } from "nanoid";
-import { generateSlugFromTitle, slugify } from "$lib/utils";
+import { generateSlugFromTitle, slugify, slugifyPath } from "$lib/utils";
 import { safeNavUrl } from "$lib/safe-url";
 import { QueryCache } from "../query/cache";
 import * as schema from "../schema";
@@ -1451,8 +1451,10 @@ export class D1ContentProvider implements ContentProvider {
 
   async createPage(data: PageCreateInput): Promise<PageRecord> {
     const id = nanoid();
+    // Page slugs may be nested ("about/team"), so they are normalised
+    // per segment (slugifyPath), unlike article/product slugs.
     const slug = data.slug
-      ? slugify(data.slug)
+      ? slugifyPath(data.slug)
       : generateSlugFromTitle(data.localizations.en.title);
     if (!slug) {
       throw new Error("Slug must be derivable from EN title or supplied.");
@@ -1492,7 +1494,7 @@ export class D1ContentProvider implements ContentProvider {
     // Pre-rename slug, so a changed URL can leave a 301 behind.
     let previousSlug: string | null = null;
     if (data.slug !== undefined) {
-      const normalized = slugify(data.slug);
+      const normalized = slugifyPath(data.slug);
       if (!normalized) throw new Error("Empty slug");
       updateFields.slug = normalized;
       previousSlug = (await this.getPage(id))?.slug ?? null;

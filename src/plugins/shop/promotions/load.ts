@@ -6,6 +6,7 @@
  * Queries are grouped (one per kind of fact), so a cart with no
  * automatic promotions and no typed code costs one indexed query.
  */
+import { FULFILMENT_LOCATION_SQL } from "../locations";
 import { normalizePhone } from "$lib/shop/phone";
 import type {
   ShopDiscountCode,
@@ -373,7 +374,8 @@ async function resolveLookups(
       `SELECT v.sku, v.id, v.price_satang, ii.tracked AS tracked,
               ii.continue_selling_when_out_of_stock AS oversell,
               (SELECT COALESCE(SUM(il.on_hand - il.reserved), 0)
-                 FROM shop_inventory_levels il WHERE il.item_id = ii.id) AS available
+                 FROM shop_inventory_levels il WHERE il.item_id = ii.id
+                  AND il.location_id = ${FULFILMENT_LOCATION_SQL}) AS available
        FROM shop_product_variants v
        JOIN shop_products p ON p.id = v.product_id AND p.status = 'active'
        LEFT JOIN shop_inventory_items ii ON ii.variant_id = v.id
