@@ -11,6 +11,7 @@ import { dbErrorMessage } from "$lib/db-error";
  * modes are debuggable. Every write is a single db.batch() where
  * possible (single D1 round-trip + atomic).
  */
+import { atFulfilmentLocation, fulfilmentLocationId } from "./locations";
 import {
   markProductChanged,
   markProductSlugChanged,
@@ -26,6 +27,7 @@ import {
   shopCollections,
   shopInventoryItems,
   shopInventoryLevels,
+  shopInventoryMovements,
   shopProductLocalizations,
   shopProductOptionValues,
   shopProductOptions,
@@ -36,6 +38,7 @@ import {
   type ShopProduct,
 } from "./schema";
 import { type Satang } from "./money";
+import { applyMovement, type MovementMeta } from "./inventory-movements";
 import { refreshProductIndex } from "./search";
 // #165. Note the import cycle with bundles.ts (which imports
 // ShopValidationError from here): benign under ESM because neither
@@ -307,7 +310,12 @@ export class ShopService {
       ? await this.db
           .select()
           .from(shopInventoryLevels)
-          .where(inArray(shopInventoryLevels.itemId, itemIds))
+          .where(
+            and(
+              inArray(shopInventoryLevels.itemId, itemIds),
+              atFulfilmentLocation(shopInventoryLevels.locationId),
+            ),
+          )
           .all()
       : [];
     const itemByVariant = new Map(items.map((i) => [i.variantId, i]));
@@ -460,7 +468,10 @@ export class ShopService {
                   )
                   .leftJoin(
                     shopInventoryLevels,
-                    eq(shopInventoryLevels.itemId, shopInventoryItems.id),
+                    and(
+                      eq(shopInventoryLevels.itemId, shopInventoryItems.id),
+                      atFulfilmentLocation(shopInventoryLevels.locationId),
+                    ),
                   )
                   .where(
                     inArray(
@@ -725,6 +736,8 @@ export class ShopService {
     const inventoryLevelInserts: Array<
       typeof shopInventoryLevels.$inferInsert
     > = [];
+    // New stock starts at the location checkout sells from (0077).
+    const fulfilmentLocation = await fulfilmentLocationId(this.d1);
 
     input.variants.forEach((v, vi) => {
       const variantId = v.id ?? nanoid();
@@ -762,7 +775,7 @@ export class ShopService {
       });
       inventoryLevelInserts.push({
         itemId,
-        locationId: "default",
+        locationId: fulfilmentLocation,
         onHand: v.initialOnHand ?? 0,
         reserved: 0,
       });
@@ -834,6 +847,26 @@ export class ShopService {
     }
     if (inventoryLevelInserts.length) {
       await this.db.insert(shopInventoryLevels).values(inventoryLevelInserts);
+      // Ledger (0076): initial stock is a movement too, so the level
+      // and its history balance from the first unit.
+      const opening = inventoryItemInserts
+        .map((it, i) => ({
+          variantId: it.variantId,
+          onHand: inventoryLevelInserts[i]?.onHand ?? 0,
+        }))
+        .filter((o) => o.onHand !== 0)
+        .map((o) => ({
+          id: nanoid(),
+          variantId: o.variantId,
+          locationId: fulfilmentLocation,
+          delta: o.onHand,
+          reason: "adjust_received",
+          note: "Initial stock",
+          createdAt: now,
+        }));
+      if (opening.length) {
+        await this.db.insert(shopInventoryMovements).values(opening);
+      }
     }
     // Gallery (0057): the featured image is the first gallery image.
     if (input.featuredMediaId) {
@@ -1152,9 +1185,12 @@ export class ShopService {
           .select()
           .from(shopInventoryLevels)
           .where(
-            inArray(
-              shopInventoryLevels.itemId,
-              trackedItems.map((i) => i.id),
+            and(
+              inArray(
+                shopInventoryLevels.itemId,
+                trackedItems.map((i) => i.id),
+              ),
+              atFulfilmentLocation(shopInventoryLevels.locationId),
             ),
           )
           .all()
@@ -1449,12 +1485,14 @@ export class ShopService {
    * negative = stock out (e.g. spoilage, damage — not fulfilled orders,
    * which run through the reservation flow in v3.2).
    *
-   * Guards against dropping on_hand below 0 (rejects the write).
+   * Guards against dropping on_hand below 0 (rejects the write). Writes
+   * one ledger movement (reason defaults to `adjust_correction`).
    */
   async adjustInventory(
     variantId: string,
     delta: number,
-  ): Promise<{ onHand: number; reserved: number }> {
+    meta: Partial<MovementMeta> & { locationId?: string } = {},
+  ): Promise<{ onHand: number; reserved: number; movementId: string | null }> {
     markVariantChanged(variantId);
     const item = await this.db
       .select()
@@ -1467,38 +1505,28 @@ export class ShopService {
         `No inventory item for variant ${variantId}`,
       );
     }
-    const level = await this.db
-      .select()
-      .from(shopInventoryLevels)
-      .where(
-        and(
-          eq(shopInventoryLevels.itemId, item.id),
-          eq(shopInventoryLevels.locationId, "default"),
-        ),
-      )
-      .limit(1)
-      .get();
-    if (!level) {
+    const result = await applyMovement(this.d1, {
+      ...meta,
+      reason: meta.reason ?? "adjust_correction",
+      variantId,
+      locationId: meta.locationId ?? (await fulfilmentLocationId(this.d1)),
+      change: { delta: Math.trunc(delta) },
+    });
+    if (result.reason === "no_level") {
       throw new ShopValidationError(
         `No inventory level for variant ${variantId} at default location`,
       );
     }
-    const newOnHand = level.onHand + delta;
-    if (newOnHand < 0) {
+    if (result.reason === "below_zero") {
       throw new ShopValidationError(
-        `Adjustment would drop on_hand below zero (currently ${level.onHand}, delta ${delta})`,
+        `Adjustment would drop on_hand below zero (currently ${result.previousOnHand}, delta ${delta})`,
       );
     }
-    await this.db
-      .update(shopInventoryLevels)
-      .set({ onHand: newOnHand })
-      .where(
-        and(
-          eq(shopInventoryLevels.itemId, item.id),
-          eq(shopInventoryLevels.locationId, "default"),
-        ),
-      );
-    return { onHand: newOnHand, reserved: level.reserved };
+    return {
+      onHand: result.onHand,
+      reserved: result.reserved,
+      movementId: result.movementId,
+    };
   }
 
   // ── Collections ────────────────────────────────────────

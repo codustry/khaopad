@@ -13,9 +13,15 @@
 		};
 		/** Current page locale (used as ogLocale fallback when seo.locale is missing). */
 		locale: Locale;
+		/**
+		 * The RSS feed has items. The auto-discovery link is emitted only
+		 * then: on a site with no published articles /feed.xml is an empty
+		 * feed, and advertising it only sends readers and crawlers to it.
+		 */
+		hasFeed?: boolean;
 	};
 
-	let { seo, defaults, locale }: Props = $props();
+	let { seo, defaults, locale, hasFeed = false }: Props = $props();
 
 	const title = $derived(seo?.title ?? defaults.siteName);
 	const description = $derived(seo?.description ?? defaults.description ?? '');
@@ -100,6 +106,8 @@
 		{@html '<script type="application/ld+json">' + safeJson + '<' + '/script>'}
 	{/each}
 
-	<!-- RSS auto-discovery -->
-	<link rel="alternate" type="application/rss+xml" title={defaults.siteName} href="/feed.xml" />
+	<!-- RSS auto-discovery, only when the feed has items -->
+	{#if hasFeed}
+		<link rel="alternate" type="application/rss+xml" title={defaults.siteName} href="/feed.xml" />
+	{/if}
 </svelte:head>
