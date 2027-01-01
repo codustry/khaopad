@@ -20,6 +20,7 @@
  * refs that already appear inline. Editors can override via the
  * article editor's "Related products" panel.
  */
+import { atFulfilmentLocation } from "./locations";
 import { drizzle } from "drizzle-orm/d1";
 import { and, eq, inArray, asc } from "drizzle-orm";
 import {
@@ -451,7 +452,12 @@ async function hydrateProductSummaries(
     ? await db
         .select()
         .from(shopInventoryLevels)
-        .where(inArray(shopInventoryLevels.itemId, itemIds))
+        .where(
+          and(
+            inArray(shopInventoryLevels.itemId, itemIds),
+            atFulfilmentLocation(shopInventoryLevels.locationId),
+          ),
+        )
         .all()
     : [];
   const levelByItem = new Map(levels.map((l) => [l.itemId, l]));

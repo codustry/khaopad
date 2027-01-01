@@ -11,6 +11,7 @@
  * parameters per statement (same constraint listCollectionsForAdmin
  * documents).
  */
+import { atFulfilmentLocation } from "$plugins/shop/locations";
 import { drizzle } from "drizzle-orm/d1";
 import { and, eq, inArray } from "drizzle-orm";
 import {
@@ -161,7 +162,12 @@ export async function loadBrowseProducts(
       db
         .select()
         .from(shopInventoryLevels)
-        .where(inArray(shopInventoryLevels.itemId, c))
+        .where(
+          and(
+            inArray(shopInventoryLevels.itemId, c),
+            atFulfilmentLocation(shopInventoryLevels.locationId),
+          ),
+        )
         .all(),
   );
 

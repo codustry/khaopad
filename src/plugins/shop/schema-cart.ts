@@ -159,6 +159,9 @@ export const shopInventoryReservations = sqliteTable(
     // markPaid tell a still-held unit from one whose hold already
     // lapsed — the latter must not decrement `reserved` again.
     orderId: text("order_id"),
+    // Where the hold was taken (0077): release and commit move this
+    // location's counters, even if the default location changed since.
+    locationId: text("location_id").notNull().default("default"),
   },
   (t) => ({
     orderIdx: index("shop_inventory_reservations_order_idx").on(t.orderId),

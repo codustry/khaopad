@@ -35,7 +35,7 @@
 	import { adminBrand } from '$lib/components/admin/admin-title';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { Badge } from '$lib/components/ui';
-	import { CircleCheck, ShoppingCart } from '@lucide/svelte';
+	import { CircleCheck, ClipboardList, ShoppingCart } from '@lucide/svelte';
 	import { TrendChart, Sparkline } from '$lib/components/admin';
 	import { Badge as StatusBadge, Banner, Card, EmptyState, LinkAction, List, ListRow, Page, Stack, StatCard, Button } from '$lib/components/admin/kit';
 	import { formatMoney, formatNumber, formatRelativeTime } from '$lib/i18n/format';
@@ -429,22 +429,43 @@
 						{/if}
 
 						{#if data.shop.lowStock.length > 0}
-						<Card title={m.shop_dashboard_low_stock()} flush>
+						<!-- #368 part 6: variants at or below their reorder point. -->
+						<Card
+							title={m.shop_dashboard_low_stock()}
+							description={m.shop_home_low_count({ count: num(data.shop.lowStockTotal) })}
+							flush
+						>
+							{#snippet action()}{@render viewAll(`${resolve('/(admin)/admin/shop/inventory')}?stock=low`)}{/snippet}
 								<List>
 									{#each data.shop.lowStock as row (row.variantId)}
+										{@const variant = row.productTitle ? variantLabel(row.variantTitle) : ''}
 										<ListRow
 											href={resolve('/(admin)/admin/shop/products/[id]', { id: row.productId })}
 											title={row.productTitle ?? row.variantTitle}
-											meta={row.productTitle ? variantLabel(row.variantTitle) || undefined : undefined}
+											meta={variant
+												? `${variant} · ${m.shop_home_low_point({ count: num(row.point) })}`
+												: m.shop_home_low_point({ count: num(row.point) })}
 										>
 											{#snippet trailing()}
-												<span class={row.available <= 0 ? 'ink-critical' : 'ink-subdued'}>
-													{row.available}
+												<span class="tabular-nums {row.available <= 0 ? 'ink-critical' : 'ink-subdued'}">
+													{m.shop_home_low_left({ count: num(row.available) })}
 												</span>
 											{/snippet}
 										</ListRow>
 									{/each}
 								</List>
+							{#snippet footer()}
+								{#if data.shop?.lowStockPoLines}
+									<Button
+										variant="outline"
+										size="sm"
+										href={`${resolve('/(admin)/admin/shop/purchase-orders/new')}?lines=${encodeURIComponent(data.shop.lowStockPoLines)}`}
+									>
+										<ClipboardList aria-hidden="true" />
+										{m.inv_reorder_create()}
+									</Button>
+								{/if}
+							{/snippet}
 						</Card>
 						{/if}
 					</div>

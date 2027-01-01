@@ -762,7 +762,9 @@ export const navGroups = new Proxy([] as NavGroup[], {
  * each href in this file. Hoisted, so callable from anywhere.
  */
 export function settingsHubSection(href: string): SettingsHubSection {
-  if (href.startsWith("/admin/shop/")) return "store";
+  if (href.startsWith("/admin/shop/") || href === "/admin/settings/locations") {
+    return "store";
+  }
   if (href === "/admin/users") return "people";
   if (href === "/admin/content" || href === "/admin/specs") {
     return "content_model";
