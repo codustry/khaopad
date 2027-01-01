@@ -70,6 +70,8 @@ registerWebhookEvent("order.fulfilled");
 registerWebhookEvent("order.delivered");
 registerWebhookEvent("order.cancelled");
 registerWebhookEvent("order.refunded");
+// #406: the buyer asked for a tax invoice at checkout.
+registerWebhookEvent("order.tax_invoice_requested");
 // Promotions v2 (0071): uses of connector-managed codes, and local
 // pauses of connector-managed promotions.
 registerWebhookEvent("discount.reserved");
