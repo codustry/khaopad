@@ -11,6 +11,7 @@ export type AdminApiErrorCode =
   | "not_found"
   | "sku_not_found"
   | "not_tracked"
+  | "below_zero"
   | "conflict"
   | "unsupported_feature"
   | "too_large"

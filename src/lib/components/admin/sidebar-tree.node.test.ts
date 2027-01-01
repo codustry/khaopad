@@ -23,6 +23,11 @@ vi.mock("@lucide/svelte", () => {
 });
 vi.mock("$lib/plugins/registrations", () => ({ _pluginModules: [] }));
 
+/** Every href in the tree, entries and sub-items. */
+function treeHrefs(nodes: ReadonlyArray<SidebarNode>): string[] {
+  return nodes.flatMap((n) => [n.href, ...n.children.map((c) => c.href)]);
+}
+
 /** The tree as plain hrefs: "entry" or "entry > child, child". */
 function shape(nodes: ReadonlyArray<SidebarNode>): string[] {
   return nodes.map((n) => {
@@ -46,11 +51,11 @@ describe("buildSidebarTree on the real registry", async () => {
     expect(shape(buildSidebarTree(store, "store", "super_admin"))).toEqual([
       "/admin/dashboard",
       "/admin/shop/orders > /admin/shop/payments/slips",
-      "/admin/shop/products > /admin/shop/collections, /admin/reviews",
+      "/admin/shop/products > /admin/shop/inventory, /admin/shop/purchase-orders, /admin/shop/collections, /admin/reviews",
       "/admin/shop/customers",
       "/admin/shop/discounts",
-      "group:content > /admin/articles, /admin/pages, /admin/media, /admin/categories, /admin/comments, /admin/forms, /admin/subscribers, /admin/navigation, /admin/blocks, /admin/redirects",
-      "/admin/reports > /admin/reports/marketing, /admin/analytics",
+      "group:content > /admin/articles, /admin/pages, /admin/media, /admin/categories, /admin/comments, /admin/forms, /admin/subscribers, /admin/navigation, /admin/blocks, /admin/redirects, /admin/content",
+      "/admin/reports > /admin/reports/marketing, /admin/reports/stock, /admin/analytics",
     ]);
   });
 
@@ -59,7 +64,7 @@ describe("buildSidebarTree on the real registry", async () => {
     expect(shape(tree)).toEqual([
       "/admin/dashboard",
       "/admin/articles > /admin/categories, /admin/comments",
-      "/admin/pages > /admin/navigation, /admin/blocks, /admin/redirects",
+      "/admin/pages > /admin/navigation, /admin/blocks, /admin/redirects, /admin/content",
       "/admin/media",
       "/admin/forms",
       "/admin/subscribers",
@@ -101,9 +106,13 @@ describe("buildSidebarTree on the real registry", async () => {
     expect(shape(buildSidebarTree(store, "store", "editor"))).toEqual([
       "/admin/dashboard",
       "/admin/shop/products > /admin/shop/collections, /admin/reviews",
-      "group:content > /admin/articles, /admin/pages, /admin/media, /admin/categories, /admin/comments, /admin/forms, /admin/navigation, /admin/blocks, /admin/redirects",
+      "group:content > /admin/articles, /admin/pages, /admin/media, /admin/categories, /admin/comments, /admin/forms, /admin/navigation, /admin/blocks, /admin/redirects, /admin/content",
       "/admin/analytics",
     ]);
+    // Editors cannot open Settings; Content types must still be reachable.
+    expect(shape(buildSidebarTree(website, "website", "editor"))).toContain(
+      "/admin/pages > /admin/navigation, /admin/blocks, /admin/redirects, /admin/content",
+    );
     // Authors: no Pages, so nothing under it either.
     expect(shape(buildSidebarTree(website, "website", "author"))).toEqual([
       "/admin/dashboard",
@@ -143,6 +152,10 @@ describe("buildSidebarTree on the real registry", async () => {
       "/admin/reports/marketing",
     ]);
     expect(at("/admin/reports")).toEqual(["/admin/reports", null]);
+    expect(at("/admin/reports/stock/movements")).toEqual([
+      "/admin/reports",
+      "/admin/reports/stock",
+    ]);
     // Payments belongs to the Settings hub now; not a sidebar page.
     expect(at("/admin/shop/payments")).toBeNull();
     expect(at("/admin/settings")).toBeNull();
@@ -275,9 +288,10 @@ describe("buildDrawerTree: every screen two taps from More (#367)", async () => 
     const settings = tree.at(-1)!;
     expect(settings.href).toBe("/admin/settings");
     const kids = settings.children.map((c) => c.href);
-    expect(kids.slice(0, 3)).toEqual([
+    expect(kids.slice(0, 4)).toEqual([
       "/admin/shop/payments",
       "/admin/shop/shipping",
+      "/admin/settings/locations",
       "/admin/users",
     ]);
     expect(kids).toContain("/admin/settings/seo");
@@ -288,7 +302,8 @@ describe("buildDrawerTree: every screen two taps from More (#367)", async () => 
     const tree = buildDrawerTree(listNavGroups([]), "website", "editor");
     const hrefs = tree.map((n) => n.href);
     expect(hrefs).not.toContain("/admin/settings");
-    expect(hrefs).toContain("/admin/content");
+    // Content types sits under Pages (sidebar tree); Specs is promoted.
+    expect(treeHrefs(tree)).toContain("/admin/content");
     expect(hrefs).toContain("/admin/specs");
   });
 

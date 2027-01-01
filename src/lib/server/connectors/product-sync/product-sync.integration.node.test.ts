@@ -17,6 +17,7 @@ import { listProductMedia } from "$plugins/shop/product-media";
 import {
   createTonbabPairing,
   decodePairingCode,
+  disconnectConnector,
   drainSyncJobs,
   getActiveConnectorByKind,
   setCapabilities,
@@ -197,6 +198,11 @@ beforeEach(async () => {
       return new Response("ok", { status: 200 });
     }),
   );
+  await pair();
+});
+
+/** Pair Tonbab and activate it; sets secret, apiKey and connectorId. */
+async function pair() {
   const pairing = await createTonbabPairing(
     { env, content },
     {
@@ -224,7 +230,7 @@ beforeEach(async () => {
     platform: { env },
     locals: { content },
   } as never);
-});
+}
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -523,6 +529,131 @@ describe("existing products: link by SKU and ownership", () => {
     ]);
     const p = (await new ShopService(d1).getProduct(pid))!;
     expect(p.variants.map((v) => v.sku)).toEqual(["EX-1-NEW"]);
+  });
+});
+
+describe("re-pair (#404)", () => {
+  async function disconnectAndPairAgain() {
+    const old = (await getActiveConnectorByKind(d1, "tonbab"))!;
+    await disconnectConnector({ env, content }, old, "admin1");
+    await pair();
+    await enableSync();
+    return old.id;
+  }
+
+  it("the same Tonbab products link again after disconnect and re-pair", async () => {
+    await enableSync();
+    const pid = await seedProduct("EX-1");
+    expect((await push([item()])).body.results[0].result).toBe("linked");
+    const oldId = await disconnectAndPairAgain();
+    expect(connectorId).not.toBe(oldId);
+
+    const res = await push([item()]);
+    expect(res.body.results[0]).toMatchObject({
+      result: "linked",
+      product_id: pid,
+    });
+    // One link per connector: the old one stays as history.
+    const links = sqlite
+      .prepare(
+        "SELECT connector_id FROM connector_variant_links ORDER BY created_at, connector_id",
+      )
+      .all() as Json[];
+    expect(links.map((l) => l.connector_id).sort()).toEqual(
+      [oldId, connectorId].sort(),
+    );
+    expect(row("SELECT count(*) AS n FROM shop_products").n).toBe(1);
+  });
+
+  it("a different Tonbab account can link the same SKU (no SKU_TAKEN from history)", async () => {
+    await enableSync();
+    const pid = await seedProduct("EX-1");
+    await push([item()]);
+    await disconnectAndPairAgain();
+    const res = await push([
+      item({
+        tonbab_product_id: "other-tp",
+        variants: [
+          variant({ tonbab_variant_id: "other-tv", price_satang: 31000 }),
+        ],
+      }),
+    ]);
+    expect(res.body.results[0]).toMatchObject({
+      result: "linked",
+      product_id: pid,
+    });
+    const p = (await new ShopService(d1).getProduct(pid))!;
+    expect(p.variants[0].priceSatang).toBe(31000);
+  });
+
+  it("old sources do not block title sync or show as live sources", async () => {
+    await enableSync();
+    const pid = await seedProduct("EX-1");
+    await push([item()]);
+    await disconnectAndPairAgain();
+    await push([item()]);
+    await setTitleSyncOverride(d1, pid, true);
+    const info = await productSyncInfo(d1, pid);
+    expect(info.titleSync).toBe(true);
+    expect(info.linkedVariantIds).toHaveLength(1);
+
+    await push([item({ revision: 2, name: { th: "ใหม่", en: "New name" } })]);
+    const p = (await new ShopService(d1).getProduct(pid))!;
+    expect(p.localizations.en.title).toBe("New name");
+
+    const url = new URL("https://shop.example.com/api/v1/admin/products");
+    const list = await listProductsRoute({
+      request: new Request(url, {
+        headers: { authorization: `Bearer ${apiKey}` },
+      }),
+      url,
+      params: {},
+      platform: { env },
+      locals: { content },
+    } as never);
+    const body = (await list.json()) as Json;
+    const out = body.data.find((x: Json) => x.id === pid);
+    expect(out.source.tonbab_product_ids).toEqual(["tp1"]);
+    expect(out.variants[0].tonbab_variant_id).toBe("tv1");
+  });
+
+  it("a variant still linked by the live connector is SKU_TAKEN for another Tonbab product", async () => {
+    await enableSync();
+    await seedProduct("EX-1");
+    await push([item()]);
+    const res = await push([
+      item({
+        tonbab_product_id: "tp2",
+        variants: [variant({ tonbab_variant_id: "tv2" })],
+      }),
+    ]);
+    expect(res.body.results[0]).toMatchObject({
+      result: "error",
+      code: "SKU_TAKEN",
+    });
+  });
+
+  it("links are unique per connector and variant (0082)", async () => {
+    const pid = await seedProduct("EX-1");
+    const variantId = (await new ShopService(d1).getProduct(pid))!.variants[0]
+      .id;
+    sqlite
+      .prepare(
+        `INSERT INTO connectors (id, kind, status, capabilities, config, created_at, updated_at)
+         VALUES ('c-old', 'tonbab', 'disconnected', '[]', '{}', '2026-01-01', '2026-01-01')`,
+      )
+      .run();
+    const insert = (connector: string, ext: string) =>
+      sqlite
+        .prepare(
+          `INSERT INTO connector_variant_links
+             (connector_id, external_variant_id, external_product_id, variant_id, created_at)
+           VALUES (?, ?, 'p', ?, '2026-01-01')`,
+        )
+        .run(connector, ext, variantId);
+    insert("c-old", "x1");
+    insert(connectorId, "x1");
+    expect(() => insert(connectorId, "x2")).toThrow(/UNIQUE/);
   });
 });
 

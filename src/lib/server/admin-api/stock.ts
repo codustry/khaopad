@@ -44,10 +44,16 @@ export async function applyStock(
       { stock_owner: owner.name.toLowerCase(), sku: input.sku },
     );
   }
-  const result = await setOnHand(deps.env.DB, input);
-  const originConnector = result.applied
-    ? ((await getConnectorByApiKey(deps.env.DB, deps.apiKey.id))?.id ?? null)
-    : null;
+  // Ledger reason: a paired connector (the stock master) syncs; any
+  // other key is a manual correction made from outside the admin.
+  const connector = await getConnectorByApiKey(deps.env.DB, deps.apiKey.id);
+  const result = await setOnHand(deps.env.DB, input, {
+    reason: connector || owner ? "sync" : "adjust_correction",
+    refType: connector ? "connector" : "api_key",
+    refId: connector?.id ?? deps.apiKey.id,
+    note: sourceRef,
+  });
+  const originConnector = result.applied ? (connector?.id ?? null) : null;
   if (result.applied && result.on_hand !== result.previous_on_hand) {
     await logAudit(deps.env.DB, null, "inventory.adjusted", result.variant_id, {
       via: "admin_api",

@@ -49,6 +49,12 @@ import {
   type VariantFields,
 } from "$lib/server/shop/product-form";
 import { parseBahtToSatang } from "$plugins/shop/money";
+import {
+  LOW_STOCK_THRESHOLD,
+  parseReorderValue,
+  saveReorderSettings,
+  type ReorderUpdate,
+} from "$lib/server/shop/reorder";
 import { isDeletable } from "$plugins/shop/variant-editing";
 import { shopProducts } from "$plugins/shop/schema";
 import type { Actions, PageServerLoad } from "./$types";
@@ -173,6 +179,7 @@ export const load: PageServerLoad = async ({
     },
     bundleCandidates,
     stockOwner: owner?.name ?? null,
+    lowStockLine: LOW_STOCK_THRESHOLD,
     collections,
     collectionIds: memberOf,
     vendors: distinctValues(facets, "vendor"),
@@ -187,6 +194,10 @@ export const load: PageServerLoad = async ({
           {
             costSatang: inv?.costSatang ?? null,
             continueSelling: inv?.continueSellingWhenOutOfStock ?? false,
+            // #368 part 6: admin-only, like the Inventory page.
+            tracked: inv?.tracked ?? false,
+            reorderPoint: inv?.reorderPoint ?? null,
+            reorderQty: inv?.reorderQty ?? null,
             deletable: isDeletable(usage.get(id)),
             orders: usage.get(id)?.orders ?? 0,
           },
@@ -307,7 +318,12 @@ async function applyAdjustment(
     }
   }
   try {
-    const result = await svc.adjustInventory(variantId, Math.trunc(delta));
+    const result = await svc.adjustInventory(variantId, Math.trunc(delta), {
+      reason: delta > 0 ? "adjust_received" : "adjust_correction",
+      refType: "product",
+      refId: productId,
+      actorId: userId,
+    });
     await logAudit(env.DB, userId, "inventory.adjusted", variantId, {
       delta,
       productId,
@@ -384,6 +400,7 @@ export const actions: Actions = {
       VariantFields & { id: string; extras: VariantExtras }
     > = [];
     const adjustments: Array<{ id: string; delta: number }> = [];
+    const reorderUpdates: ReorderUpdate[] = [];
     for (const id of existingVariantIds(fd)) {
       const fields = parseVariantFields(fd, `variant_${id}`);
       if ("error" in fields) return fail(400, fields);
@@ -401,6 +418,30 @@ export const actions: Actions = {
         });
       }
       if (delta !== 0) adjustments.push({ id, delta });
+      // #368 part 6: reorder point and qty. Admin only (the editor role
+      // may save the rest of the product); ignored otherwise.
+      if (
+        fd.has(`variant_${id}_reorder_present`) &&
+        hasRole(locals.user, "admin")
+      ) {
+        const point = parseReorderValue(
+          fd.get(`variant_${id}_reorder_point`) ?? "",
+        );
+        const qty = parseReorderValue(
+          fd.get(`variant_${id}_reorder_qty`) ?? "",
+        );
+        if (!point.ok || !qty.ok) {
+          return fail(400, {
+            error: m.inv_reorder_err_bad(),
+            field: `variant_${id}_${point.ok ? "reorder_qty" : "reorder_point"}`,
+          });
+        }
+        reorderUpdates.push({
+          variantId: id,
+          reorderPoint: point.value ?? null,
+          reorderQty: qty.value ?? null,
+        });
+      }
     }
 
     // ── Bundle components (#165) ──
@@ -587,6 +628,14 @@ export const actions: Actions = {
           inventory.continueSellingWhenOutOfStock = v.extras.continueSelling;
         }
         await svc.updateInventorySettings(v.id, inventory);
+      }
+      // Only changed, tracked, locally managed variants are written (and
+      // audited as inventory.reorder_updated); the rest are left alone.
+      if (reorderUpdates.length) {
+        await saveReorderSettings(
+          { d1: env.DB, actorId: locals.user.id, via: "admin" },
+          reorderUpdates,
+        );
       }
       await setProductCollections(drizzle(env.DB), params.id, collectionIds);
       if (statusChanged && status) {
