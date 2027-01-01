@@ -43,7 +43,7 @@ export default defineKhaopadPlugin({
 Do registrations at **module load** (top of `index.ts`), not inside `onInit`. This ensures the sidebar and webhook picker see plugin entries on the very first render — before any request.
 
 ```ts
-import { registerNavGroup } from "$lib/components/admin/sidebar-nav";
+import { registerNavGroup } from "$lib/components/admin/nav-registry";
 import { registerWebhookEvent } from "$lib/server/content/types";
 import { CircleHelp } from "@lucide/svelte";
 
@@ -60,6 +60,8 @@ registerWebhookEvent("hello.pinged");
 
 export default defineKhaopadPlugin({ slug: "hello", ... });
 ```
+
+Import `registerNavGroup` / `registerNavItem` from `$lib/components/admin/nav-registry`, not `sidebar-nav`. Plugins are loaded by the storefront client bundle too (through `$lib/plugins/registrations`), and `sidebar-nav` carries the whole core admin nav: importing it from a plugin adds dozens of admin icon and label chunks, with a modulepreload link each, to every public page. `sidebar-nav` still re-exports both functions, so older plugins keep working.
 
 All registries are **idempotent** — safe to import a plugin twice (won't happen in practice, but the belt-and-braces matters for HMR + test setups).
 

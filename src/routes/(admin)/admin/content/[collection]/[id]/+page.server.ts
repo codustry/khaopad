@@ -473,6 +473,7 @@ function coerceForField(type: string, value: string): unknown {
     case "boolean":
       return value === "true";
     case "json":
+    case "keyvalue":
       try {
         return JSON.parse(value);
       } catch {

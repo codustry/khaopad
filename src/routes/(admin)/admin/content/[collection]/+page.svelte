@@ -4,6 +4,7 @@
 		Page,
 		Card,
 		DataTable,
+		IndexTable,
 		FormField,
 		TextInput,
 		Select,
@@ -21,7 +22,12 @@
 	import { resolve } from '$app/paths';
 	import { Pencil, Plus, Star, Trash2 } from '@lucide/svelte';
 	import { Badge } from '$lib/components/ui';
-	import { confirmAction, type Column, type MenuAction } from '$lib/components/admin';
+	import {
+		confirmAction,
+		type Column,
+		type IndexView,
+		type MenuAction
+	} from '$lib/components/admin';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { formatDate, formatDateTime } from '$lib/i18n/format';
 	import {
@@ -62,7 +68,7 @@
 	);
 	/** Only document scalars can be promoted to an indexed column. */
 	const canPromote = $derived(
-		!['relation', 'component', 'json', 'richtext', 'media'].includes(newType)
+		!['relation', 'component', 'json', 'keyvalue', 'richtext', 'media'].includes(newType)
 	);
 
 	const componentTargets = $derived(
@@ -91,12 +97,34 @@
 			: []),
 	]);
 
-	const entryColumns: Column<Entry>[] = [
-		{ key: 'slug', header: m.cms_slug(), cell: entrySlugCell },
+	const entryColumns: Column<Entry>[] = $derived([
+		{
+			key: 'title',
+			header: data.displayField ? m.col_title() : m.cms_slug(),
+			cell: entryTitleCell,
+		},
 		{ key: 'status', header: m.admin_reg_status(), cell: entryStatusCell },
 		{ key: 'updatedAt', header: m.admin_reg_updated(), cell: entryUpdatedCell, priority: 2 },
-		{ key: 'actions', header: m.col_actions(), align: 'right', cell: entryActionsCell },
-	];
+		{
+			key: 'actions',
+			header: m.col_actions(),
+			align: 'right',
+			cell: entryActionsCell,
+			mobile: 'end',
+		},
+	]);
+
+	// Status tabs with counts; the counts follow the search box.
+	const entryViews = $derived<IndexView[]>([
+		{ label: m.admin_view_all(), value: '', count: data.entryCounts.all },
+		{ label: m.status_draft(), value: 'draft', count: data.entryCounts.draft },
+		{ label: m.status_published(), value: 'published', count: data.entryCounts.published },
+		{ label: m.status_archived(), value: 'archived', count: data.entryCounts.archived },
+	]);
+
+	/** The entry's name in lists and dialogs: title, else slug, else id. */
+	const entryName = (e: Entry) => e.title ?? e.slug ?? e.id;
+	let reindexing = $state(false);
 
 	const entryHref = (e: Entry) =>
 		resolve('/(admin)/admin/content/[collection]/[id]', { collection: c.apiId, id: e.id });
@@ -113,7 +141,7 @@
 
 	async function deleteEntry(e: Entry) {
 		const ok = await confirmAction({
-			title: m.admin_delete_named_confirm({ name: e.slug ?? e.id }),
+			title: m.admin_delete_named_confirm({ name: entryName(e) }),
 			body: m.admin_delete_cannot_undo(),
 			confirmLabel: m.cms_delete(),
 			tone: 'critical',
@@ -162,8 +190,15 @@
 	/>
 {/snippet}
 
-{#snippet entrySlugCell(e: Entry)}
-	<code class="font-mono">{e.slug ?? e.id}</code>
+{#snippet entryTitleCell(e: Entry)}
+	{#if e.title}
+		<span class="block">{e.title}</span>
+		{#if e.slug}
+			<code class="type-help type-regular ink-subdued block font-mono">{e.slug}</code>
+		{/if}
+	{:else}
+		<code class="font-mono">{e.slug ?? e.id}</code>
+	{/if}
 {/snippet}
 
 {#snippet entryStatusCell(e: Entry)}
@@ -179,7 +214,7 @@
 {#snippet entryActionsCell(e: Entry)}
 	<ActionMenu
 		items={entryActions(e)}
-		label={m.admin_row_actions({ name: e.slug ?? e.id })}
+		label={m.admin_row_actions({ name: entryName(e) })}
 		iconOnly
 		variant="ghost"
 		size="sm"
@@ -248,19 +283,26 @@
 		{/if}
 
 		<!-- ── Entries ──────────────────────────────────────────── -->
-		<Card flush title={m.admin_content_col_entries()}>
-			<DataTable
-				bare
+		<section aria-labelledby="entries-heading" class="space-y-3">
+			<h2 id="entries-heading" class="type-heading">{m.admin_content_col_entries()}</h2>
+			<IndexTable
+				caption={m.admin_content_col_entries()}
 				columns={entryColumns}
 				rows={data.entries}
 				getKey={(e) => e.id}
 				rowHref={entryHref}
-				caption={m.admin_content_col_entries()}
+				rowLabel={entryName}
+				views={entryViews}
+				searchPlaceholder={data.displayField ? m.admin_entries_search() : m.cms_slug()}
+				page={data.entryPage}
+				pageSize={data.entryPageSize}
+				total={data.entryTotal}
 			>
 				{#snippet empty()}
 					{#if c.fields.length === 0}
 						<EmptyState
 							size="sm"
+							class="border-0"
 							title={m.admin_reg_no_entries_title()}
 							description={m.admin_reg_add_field_first()}
 						>
@@ -273,6 +315,7 @@
 					{:else}
 						<EmptyState
 							size="sm"
+							class="border-0"
 							title={m.admin_reg_no_entries_title()}
 							description={m.admin_reg_no_entries()}
 						>
@@ -289,13 +332,27 @@
 						</EmptyState>
 					{/if}
 				{/snippet}
-			</DataTable>
-			{#if data.entries.length > 0 && data.entries.length === data.entryPageSize}
-				<p class="type-help ink-subdued border-t border-border px-[var(--admin-space-card)] py-3">
-					{m.admin_reg_showing_recent({ count: data.entryPageSize })}
-				</p>
+			</IndexTable>
+			{#if data.displayField && (data.entryCounts.all > 0 || data.entryQuery)}
+				<form
+					method="POST"
+					action="?/rebuildSearchIndex"
+					class="flex flex-wrap items-center gap-x-3 gap-y-1"
+					use:enhance={() => {
+						reindexing = true;
+						return async ({ update }) => {
+							await update({ reset: false });
+							reindexing = false;
+						};
+					}}
+				>
+					<p class="type-help ink-subdued min-w-0 flex-1 basis-64">{m.admin_entries_reindex_help()}</p>
+					<Button type="submit" variant="outline" size="sm" disabled={reindexing}>
+						{reindexing ? m.admin_entries_reindexing() : m.admin_entries_reindex()}
+					</Button>
+				</form>
 			{/if}
-		</Card>
+		</section>
 
 		<!-- ── Fields ───────────────────────────────────────────── -->
 		<Card flush title={`${m.admin_content_col_fields()} (${c.fields.length})`}>

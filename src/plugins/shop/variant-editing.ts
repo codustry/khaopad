@@ -20,6 +20,8 @@
  * Writes that touch more than one row run in one `d1.batch()`, which D1
  * executes as a single transaction.
  */
+import { openingMovementStatement } from "./inventory-movements";
+import { fulfilmentLocationId } from "./locations";
 import { drizzle } from "drizzle-orm/d1";
 import { and, eq, inArray } from "drizzle-orm";
 import { nanoid } from "nanoid";
@@ -393,6 +395,8 @@ export async function addVariant(
     true,
   );
   const onHand = input.initialOnHand ?? 0;
+  // New stock starts at the location checkout sells from (0077).
+  const location = await fulfilmentLocationId(d1);
   if (!Number.isSafeInteger(onHand) || onHand < 0 || onHand > 1_000_000) {
     throw new ShopValidationError(
       "Stock must be a whole number of 0 or more",
@@ -457,9 +461,13 @@ export async function addVariant(
       .bind(itemId, variantId, costSatang),
     d1
       .prepare(
-        `INSERT INTO shop_inventory_levels (item_id, location_id, on_hand, reserved) VALUES (?1, 'default', ?2, 0)`,
+        `INSERT INTO shop_inventory_levels (item_id, location_id, on_hand, reserved) VALUES (?1, ?3, ?2, 0)`,
       )
-      .bind(itemId, onHand),
+      .bind(itemId, onHand, location),
+    // Ledger (0076): the new variant's starting stock is a movement.
+    ...[
+      openingMovementStatement(d1, { variantId, onHand, locationId: location }),
+    ].filter((st): st is D1PreparedStatement => st !== null),
     d1
       .prepare(`UPDATE shop_products SET updated_at = ?1 WHERE id = ?2`)
       .bind(new Date().toISOString(), productId),
@@ -689,6 +697,9 @@ export type InventorySettings = {
   costSatang: number | null;
   continueSellingWhenOutOfStock: boolean;
   tracked: boolean;
+  /** 0080 (#368 part 6). Written by $lib/server/shop/reorder. */
+  reorderPoint: number | null;
+  reorderQty: number | null;
 };
 
 /**
@@ -714,6 +725,8 @@ export async function getInventorySettings(
         costSatang: r.costSatang ?? null,
         continueSellingWhenOutOfStock: Boolean(r.continueSellingWhenOutOfStock),
         tracked: Boolean(r.tracked),
+        reorderPoint: r.reorderPoint ?? null,
+        reorderQty: r.reorderQty ?? null,
       });
     }
   }

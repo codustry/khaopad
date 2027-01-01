@@ -35,6 +35,8 @@
 	const buyable = (v: { available: number; sellsWithoutStock?: boolean }) =>
 		v.available > 0 || Boolean(v.sellsWithoutStock);
 	const selectedBuyable = $derived(selectedVariant ? buyable(selectedVariant) : false);
+	// #386: spec rows follow the chosen variant.
+	const selectedSpecs = $derived(selectedVariant ? (data.specsByVariant[selectedVariant.id] ?? []) : []);
 
 	// v5.1 SF-15: on phones a bar with the price and Add to cart sticks
 	// to the bottom once the page's own button scrolls out of view.
@@ -472,6 +474,20 @@
 		<section class="prose prose-sm max-w-none dark:prose-invert">
 			<!-- eslint-disable-next-line svelte/no-at-html-tags -- admin-authored markdown rendered server-side by renderMarkdown ($lib/markdown), which reduces raw HTML to an allowlist. -->
 			{@html data.descriptionHtml}
+		</section>
+	{/if}
+	<!-- Specs (#386): the chosen variant's values, the product's where it has none. -->
+	{#if selectedSpecs.length > 0}
+		<section class="mt-8" aria-labelledby="product-specs-heading" data-testid="product-specs">
+			<h2 id="product-specs-heading" class="mb-3 text-lg font-semibold">{m.shop_product_specifications()}</h2>
+			<dl class="divide-y divide-border border-y border-border text-sm">
+				{#each selectedSpecs as row (row.id)}
+					<div class="grid grid-cols-2 gap-4 py-2">
+						<dt class="text-muted-foreground">{row.label}</dt>
+						<dd class="break-words tabular-nums">{row.value}</dd>
+					</div>
+				{/each}
+			</dl>
 		</section>
 	{/if}
 

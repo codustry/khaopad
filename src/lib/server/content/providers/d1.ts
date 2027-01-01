@@ -12,7 +12,7 @@ import {
   sql,
 } from "drizzle-orm";
 import { nanoid } from "nanoid";
-import { generateSlugFromTitle, slugify } from "$lib/utils";
+import { generateSlugFromTitle, slugify, slugifyPath } from "$lib/utils";
 import { safeNavUrl } from "$lib/safe-url";
 import { QueryCache } from "../query/cache";
 import * as schema from "../schema";
@@ -1451,8 +1451,10 @@ export class D1ContentProvider implements ContentProvider {
 
   async createPage(data: PageCreateInput): Promise<PageRecord> {
     const id = nanoid();
+    // Page slugs may be nested ("about/team"), so they are normalised
+    // per segment (slugifyPath), unlike article/product slugs.
     const slug = data.slug
-      ? slugify(data.slug)
+      ? slugifyPath(data.slug)
       : generateSlugFromTitle(data.localizations.en.title);
     if (!slug) {
       throw new Error("Slug must be derivable from EN title or supplied.");
@@ -1492,7 +1494,7 @@ export class D1ContentProvider implements ContentProvider {
     // Pre-rename slug, so a changed URL can leave a 301 behind.
     let previousSlug: string | null = null;
     if (data.slug !== undefined) {
-      const normalized = slugify(data.slug);
+      const normalized = slugifyPath(data.slug);
       if (!normalized) throw new Error("Empty slug");
       updateFields.slug = normalized;
       previousSlug = (await this.getPage(id))?.slug ?? null;
@@ -2372,9 +2374,39 @@ export class D1ContentProvider implements ContentProvider {
       .from(schema.webhooks)
       .where(eq(schema.webhooks.enabled, true))
       .all();
-    return rows
+    const hooks = rows
       .map((r) => this.toWebhook(r))
       .filter((w) => w.events.includes(event));
+    // #407: connector-owned subscriptions carry their connector's
+    // capabilities, so the dispatcher can skip events a switched-off
+    // capability names (e.g. order.* without orders.export).
+    const ids = [
+      ...new Set(hooks.map((w) => w.connectorId).filter(Boolean)),
+    ] as string[];
+    if (ids.length === 0) return hooks;
+    const owners = await this.db
+      .select({
+        id: schema.connectors.id,
+        capabilities: schema.connectors.capabilities,
+      })
+      .from(schema.connectors)
+      .where(inArray(schema.connectors.id, ids))
+      .all();
+    const caps = new Map(
+      owners.map((o) => {
+        try {
+          const parsed = JSON.parse(o.capabilities);
+          return [o.id, Array.isArray(parsed) ? parsed.map(String) : []];
+        } catch {
+          return [o.id, [] as string[]];
+        }
+      }),
+    );
+    return hooks.map((w) =>
+      w.connectorId
+        ? { ...w, connectorCapabilities: caps.get(w.connectorId) ?? null }
+        : w,
+    );
   }
 
   async createWebhook(data: WebhookCreateInput): Promise<WebhookRecord> {

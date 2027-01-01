@@ -246,6 +246,12 @@ export const shopInventoryItems = sqliteTable("shop_inventory_items", {
   })
     .notNull()
     .default(false),
+  // 0080 (#368 part 6): low stock when available (all locations) is at
+  // or below this. NULL = the store's low-stock line. See reorder.ts.
+  reorderPoint: integer("reorder_point"),
+  // What "Create PO for these" suggests ordering. NULL = worked out
+  // from the reorder point.
+  reorderQty: integer("reorder_qty"),
 });
 
 export const shopInventoryLevels = sqliteTable(
@@ -274,6 +280,289 @@ export const shopInventoryLevels = sqliteTable(
   (t) => ({
     pk: primaryKey({ columns: [t.itemId, t.locationId] }),
     updatedIdx: index("shop_inventory_levels_updated_at_idx").on(t.updatedAt),
+  }),
+);
+
+/**
+ * Stock locations (0077, #368). `shop_inventory_levels.location_id`
+ * and the ledger's `location_id` point here. Exactly one row is the
+ * default (partial unique index); checkout reserves from it. The seeded
+ * row keeps the id `default`. See locations.ts.
+ */
+export const shopLocations = sqliteTable("shop_locations", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  addressJson: text("address_json").notNull().default("{}"),
+  isDefault: integer("is_default", { mode: "boolean" })
+    .notNull()
+    .default(false),
+  fulfilsOnline: integer("fulfils_online", { mode: "boolean" })
+    .notNull()
+    .default(true),
+  active: integer("active", { mode: "boolean" }).notNull().default(true),
+  position: integer("position").notNull().default(0),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+});
+
+/**
+ * Stock movements ledger (0076, #368). One row per change to a level's
+ * `on_hand`, written in the same batch as the change by
+ * `applyMovement()` (inventory-movements.ts). Invariant: for every
+ * (variant, location), `on_hand` = SUM(delta). `reserved` changes are
+ * not movements: they never move stock.
+ */
+export const shopInventoryMovements = sqliteTable(
+  "shop_inventory_movements",
+  {
+    id: text("id").primaryKey(),
+    variantId: text("variant_id")
+      .notNull()
+      .references(() => shopProductVariants.id, { onDelete: "cascade" }),
+    locationId: text("location_id").notNull().default("default"),
+    delta: integer("delta").notNull(),
+    reason: text("reason").notNull(),
+    refType: text("ref_type"),
+    refId: text("ref_id"),
+    note: text("note"),
+    actorId: text("actor_id"),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => ({
+    variantIdx: index("shop_inventory_movements_variant_idx").on(
+      t.variantId,
+      t.locationId,
+      t.createdAt,
+    ),
+    refIdx: index("shop_inventory_movements_ref_idx").on(t.refType, t.refId),
+    createdIdx: index("shop_inventory_movements_created_idx").on(t.createdAt),
+  }),
+);
+
+/**
+ * Suppliers and purchase orders (0078, #368 part 4). See
+ * purchase-orders.ts. Lines copy the variant's title and SKU and have
+ * no FK on `variant_id`, so an order reads the same after a variant is
+ * renamed or deleted. Receipts carry a per-order `seq` (unique), so the
+ * same receive can't be booked twice.
+ */
+export const shopSuppliers = sqliteTable("shop_suppliers", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  taxId: text("tax_id"),
+  branch: text("branch"),
+  contactName: text("contact_name"),
+  email: text("email"),
+  phone: text("phone"),
+  addressJson: text("address_json").notNull().default("{}"),
+  paymentTerms: text("payment_terms"),
+  notes: text("notes"),
+  active: integer("active", { mode: "boolean" }).notNull().default(true),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+});
+
+export const shopPurchaseOrders = sqliteTable(
+  "shop_purchase_orders",
+  {
+    id: text("id").primaryKey(),
+    number: text("number").notNull(),
+    supplierId: text("supplier_id").references(() => shopSuppliers.id, {
+      onDelete: "set null",
+    }),
+    locationId: text("location_id").notNull().default("default"),
+    /** draft | ordered | partial | received | closed | cancelled */
+    status: text("status").notNull().default("draft"),
+    expectedAt: text("expected_at"),
+    currency: text("currency").notNull().default("THB"),
+    reference: text("reference"),
+    notes: text("notes"),
+    createdBy: text("created_by"),
+    orderedAt: text("ordered_at"),
+    receivedAt: text("received_at"),
+    closedAt: text("closed_at"),
+    cancelledAt: text("cancelled_at"),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => ({
+    numberIdx: uniqueIndex("shop_purchase_orders_number_idx").on(t.number),
+    statusIdx: index("shop_purchase_orders_status_idx").on(
+      t.status,
+      t.createdAt,
+    ),
+    supplierIdx: index("shop_purchase_orders_supplier_idx").on(t.supplierId),
+  }),
+);
+
+export const shopPurchaseOrderLines = sqliteTable(
+  "shop_purchase_order_lines",
+  {
+    id: text("id").primaryKey(),
+    purchaseOrderId: text("purchase_order_id")
+      .notNull()
+      .references(() => shopPurchaseOrders.id, { onDelete: "cascade" }),
+    variantId: text("variant_id").notNull(),
+    title: text("title").notNull(),
+    sku: text("sku"),
+    qtyOrdered: integer("qty_ordered").notNull(),
+    qtyReceived: integer("qty_received").notNull().default(0),
+    unitCostSatang: integer("unit_cost_satang"),
+    position: integer("position").notNull().default(0),
+  },
+  (t) => ({
+    variantIdx: uniqueIndex("shop_purchase_order_lines_variant_idx").on(
+      t.purchaseOrderId,
+      t.variantId,
+    ),
+    variantOnlyIdx: index("shop_purchase_order_lines_variant_only_idx").on(
+      t.variantId,
+    ),
+  }),
+);
+
+export const shopPurchaseOrderReceipts = sqliteTable(
+  "shop_purchase_order_receipts",
+  {
+    id: text("id").primaryKey(),
+    purchaseOrderId: text("purchase_order_id")
+      .notNull()
+      .references(() => shopPurchaseOrders.id, { onDelete: "cascade" }),
+    seq: integer("seq").notNull(),
+    units: integer("units").notNull(),
+    note: text("note"),
+    actorId: text("actor_id"),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => ({
+    seqIdx: uniqueIndex("shop_purchase_order_receipts_seq_idx").on(
+      t.purchaseOrderId,
+      t.seq,
+    ),
+  }),
+);
+
+/**
+ * Transfers and stock counts (0079, #368 part 5). See transfers.ts and
+ * stock-counts.ts. Lines copy title and SKU (no FK on `variant_id`).
+ * `shop_stock_doc_events` has one row per step, unique per document and
+ * the status it left, so a double submit books once.
+ */
+export const shopStockTransfers = sqliteTable(
+  "shop_stock_transfers",
+  {
+    id: text("id").primaryKey(),
+    number: text("number").notNull(),
+    fromLocationId: text("from_location_id").notNull(),
+    toLocationId: text("to_location_id").notNull(),
+    status: text("status").notNull().default("draft"),
+    reference: text("reference"),
+    notes: text("notes"),
+    createdBy: text("created_by"),
+    shippedAt: text("shipped_at"),
+    receivedAt: text("received_at"),
+    cancelledAt: text("cancelled_at"),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => ({
+    numberIdx: uniqueIndex("shop_stock_transfers_number_idx").on(t.number),
+    statusIdx: index("shop_stock_transfers_status_idx").on(
+      t.status,
+      t.createdAt,
+    ),
+  }),
+);
+
+export const shopStockTransferLines = sqliteTable(
+  "shop_stock_transfer_lines",
+  {
+    id: text("id").primaryKey(),
+    transferId: text("transfer_id")
+      .notNull()
+      .references(() => shopStockTransfers.id, { onDelete: "cascade" }),
+    variantId: text("variant_id").notNull(),
+    title: text("title").notNull(),
+    sku: text("sku"),
+    qty: integer("qty").notNull(),
+    qtyShipped: integer("qty_shipped").notNull().default(0),
+    qtyReceived: integer("qty_received").notNull().default(0),
+    position: integer("position").notNull().default(0),
+  },
+  (t) => ({
+    variantIdx: uniqueIndex("shop_stock_transfer_lines_variant_idx").on(
+      t.transferId,
+      t.variantId,
+    ),
+    variantOnlyIdx: index("shop_stock_transfer_lines_variant_only_idx").on(
+      t.variantId,
+    ),
+  }),
+);
+
+export const shopStockCounts = sqliteTable(
+  "shop_stock_counts",
+  {
+    id: text("id").primaryKey(),
+    number: text("number").notNull(),
+    locationId: text("location_id").notNull(),
+    status: text("status").notNull().default("draft"),
+    scopeJson: text("scope_json").notNull().default("{}"),
+    notes: text("notes"),
+    createdBy: text("created_by"),
+    appliedAt: text("applied_at"),
+    cancelledAt: text("cancelled_at"),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => ({
+    numberIdx: uniqueIndex("shop_stock_counts_number_idx").on(t.number),
+    statusIdx: index("shop_stock_counts_status_idx").on(t.status, t.createdAt),
+  }),
+);
+
+export const shopStockCountLines = sqliteTable(
+  "shop_stock_count_lines",
+  {
+    id: text("id").primaryKey(),
+    countId: text("count_id")
+      .notNull()
+      .references(() => shopStockCounts.id, { onDelete: "cascade" }),
+    variantId: text("variant_id").notNull(),
+    title: text("title").notNull(),
+    sku: text("sku"),
+    expected: integer("expected").notNull().default(0),
+    counted: integer("counted"),
+    appliedDelta: integer("applied_delta"),
+    position: integer("position").notNull().default(0),
+  },
+  (t) => ({
+    variantIdx: uniqueIndex("shop_stock_count_lines_variant_idx").on(
+      t.countId,
+      t.variantId,
+    ),
+  }),
+);
+
+export const shopStockDocEvents = sqliteTable(
+  "shop_stock_doc_events",
+  {
+    id: text("id").primaryKey(),
+    docType: text("doc_type").notNull(),
+    docId: text("doc_id").notNull(),
+    step: text("step").notNull(),
+    kind: text("kind").notNull(),
+    units: integer("units").notNull().default(0),
+    note: text("note"),
+    actorId: text("actor_id"),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => ({
+    stepIdx: uniqueIndex("shop_stock_doc_events_step_idx").on(
+      t.docType,
+      t.docId,
+      t.step,
+    ),
   }),
 );
 
