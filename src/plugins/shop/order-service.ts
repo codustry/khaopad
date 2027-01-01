@@ -1536,7 +1536,7 @@ export class OrderService {
             this.d1,
             hold.variantId,
             hold.quantity,
-            { refType: "order", refId: order.id },
+            { refType: "order", refId: order.id, locationId: hold.locationId },
           );
         } else {
           for (const part of await expandVariantForInventory(
@@ -1548,7 +1548,12 @@ export class OrderService {
               this.d1,
               part.variantId,
               part.quantity,
-              { reason: "sale", refType: "order", refId: order.id },
+              {
+                reason: "sale",
+                refType: "order",
+                refId: order.id,
+                locationId: hold.locationId,
+              },
             );
             // The hold lapsed and the shelf no longer covers this sale:
             // the units were sold to someone else meanwhile. The money is
@@ -2047,6 +2052,7 @@ export class OrderService {
             this.d1,
             hold.variantId,
             hold.quantity,
+            hold.locationId,
           );
         } catch {
           /* variant may be gone */
@@ -2060,11 +2066,21 @@ export class OrderService {
             order.financialStatus === "paid" ||
             order.financialStatus === "partially_refunded"
           ) {
+            // Back to where the sale took it from (0077), when known.
+            const sold = await this.d1
+              .prepare(
+                `SELECT location_id AS loc FROM shop_inventory_movements
+                 WHERE ref_type = 'order' AND ref_id = ?1 AND variant_id = ?2 AND delta < 0
+                 ORDER BY created_at DESC LIMIT 1`,
+              )
+              .bind(order.id, item.variantId)
+              .first<{ loc: string }>();
             await restoreVariantOnHand(this.d1, item.variantId, item.quantity, {
               reason: "return",
               refType: "order",
               refId: order.id,
               note: "Order cancelled",
+              locationId: sold?.loc,
             });
           }
         } else {
