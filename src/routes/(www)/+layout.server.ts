@@ -121,6 +121,13 @@ export const load: LayoutServerLoad = async ({
   // would advertise a dead page on every install that doesn't recruit.
   const hasCareers = resolveFeedUrl(platform?.env) !== null;
 
+  // RSS auto-discovery link: only when /feed.xml has items. The feed lists
+  // published, already-live articles in the default locale; every article
+  // has that localization (it is required on create), so the published
+  // set loadNavigation already read (same filters) answers it with no
+  // extra query.
+  const hasFeed = nav.articleSlugById.size > 0;
+
   // v5.1 SF-06: the site's own one-line description for meta tags and
   // the home hero — the operator's hero subtitle (per locale, English
   // fallback). Null falls back to a neutral message, never engine copy.
@@ -137,6 +144,7 @@ export const load: LayoutServerLoad = async ({
     siteSettings: publicSiteSettings(siteSettings),
     hasPrivacyPage,
     hasCareers,
+    hasFeed,
     hasShop,
     // Resized shop images need Cloudflare Image Transformations on the
     // zone; opt-in per deployment (see $lib/shop/image).

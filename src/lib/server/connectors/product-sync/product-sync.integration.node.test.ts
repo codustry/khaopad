@@ -633,7 +633,7 @@ describe("re-pair (#404)", () => {
     });
   });
 
-  it("links are unique per connector and variant (0076)", async () => {
+  it("links are unique per connector and variant (0082)", async () => {
     const pid = await seedProduct("EX-1");
     const variantId = (await new ShopService(d1).getProduct(pid))!.variants[0]
       .id;

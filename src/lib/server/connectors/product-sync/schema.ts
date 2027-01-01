@@ -65,7 +65,7 @@ export const connectorVariantLinks = sqliteTable(
   },
   (t) => ({
     pk: primaryKey({ columns: [t.connectorId, t.externalVariantId] }),
-    // 0076: one link per variant per connector. Links of a disconnected
+    // 0082: one link per variant per connector. Links of a disconnected
     // connector are kept as history and ignored by the engine (#404).
     connectorVariantIdx: uniqueIndex(
       "connector_variant_links_connector_variant_idx",

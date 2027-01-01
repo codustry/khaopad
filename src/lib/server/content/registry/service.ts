@@ -49,6 +49,7 @@ import {
 } from "./types";
 import { validateFieldValue } from "./validate";
 import { PromotionService, type PromotionTarget } from "./promote";
+import { displayFieldOf } from "./display-field";
 
 /** D1 binds at most 100 parameters per statement. */
 const D1_MAX_BIND_PARAMS = 100;
@@ -1270,6 +1271,7 @@ export class RegistryService {
       });
     };
 
+    const displayId = displayFieldOf(collection.fields)?.id;
     for (const field of collection.fields) {
       // A promoted field has a real generated column, so it does NOT need
       // an index row to be *filterable* — but it does need one to be
@@ -1281,7 +1283,11 @@ export class RegistryService {
       //
       // The extra row is cheap and keeps uniqueness enforcement in one
       // place rather than forking on `promoted`.
-      if (field.promoted && !field.unique) continue;
+      //
+      // The display field (title/name) is the same kind of exception: the
+      // admin entry list and ⌘K search find entries through these rows,
+      // so promoting a title must not make it unsearchable.
+      if (field.promoted && !field.unique && field.id !== displayId) continue;
       if (field.localized) {
         for (const [locale, doc] of Object.entries(localizedDocs)) {
           push(field, locale, doc[field.apiId]);

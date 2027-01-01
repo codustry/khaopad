@@ -10,23 +10,34 @@ import { error, fail, redirect } from "@sveltejs/kit";
 import { hasRole } from "$lib/server/auth/permissions";
 import { logAudit } from "$lib/server/audit";
 import { drizzle } from "drizzle-orm/d1";
-import { desc, eq } from "drizzle-orm";
 import { createRegistryQuery } from "$lib/server/content/registry";
 import {
-  entries,
   FIELD_TYPES,
   type FieldType,
 } from "$lib/server/content/registry/schema";
+import {
+  ENTRY_STATUSES,
+  listEntries,
+  normaliseQuery,
+  rebuildDisplayIndex,
+  type EntryStatus,
+} from "$lib/server/content/registry/entry-list";
+import { parsePage } from "$lib/pagination";
 import { RegistryError } from "$lib/server/content/registry/types";
 import { createAttributeService } from "$lib/server/content/attributes";
 import { getLocale } from "$lib/paraglide/runtime";
 import * as m from "$lib/paraglide/messages";
 import type { Actions, PageServerLoad } from "./$types";
 
-/** Entries shown before paging; the list is a management aid, not a feed. */
+/** Entries per page. */
 const ENTRY_PAGE_SIZE = 50;
 
-export const load: PageServerLoad = async ({ params, locals, platform }) => {
+export const load: PageServerLoad = async ({
+  params,
+  locals,
+  platform,
+  url,
+}) => {
   if (!locals.user) throw redirect(302, "/admin/login");
   if (!hasRole(locals.user, "editor")) {
     throw error(
@@ -42,19 +53,31 @@ export const load: PageServerLoad = async ({ params, locals, platform }) => {
   if (!collection)
     throw error(404, `Unknown content type "${params.collection}"`);
 
-  const db = drizzle(env.DB);
-  const rows = await db
-    .select({
-      id: entries.id,
-      slug: entries.slug,
-      status: entries.status,
-      updatedAt: entries.updatedAt,
-    })
-    .from(entries)
-    .where(eq(entries.collectionId, collection.id))
-    .orderBy(desc(entries.updatedAt))
-    .limit(ENTRY_PAGE_SIZE)
-    .all();
+  // Search, status tab and page live in the URL (?q=&status=&page=), so
+  // a filtered view is linkable. All reads stay on indexes; see
+  // entry-list.ts for the query shapes.
+  const statusParam = url.searchParams.get("status");
+  const status = (ENTRY_STATUSES as readonly string[]).includes(
+    statusParam ?? "",
+  )
+    ? (statusParam as EntryStatus)
+    : null;
+  const query = normaliseQuery(url.searchParams.get("q"));
+  const page = parsePage(url.searchParams.get("page"));
+  const supported = (env.SUPPORTED_LOCALES ?? "en,th")
+    .split(",")
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const list = await listEntries(drizzle(env.DB), {
+    collectionId: collection.id,
+    fields: collection.fields,
+    query,
+    status,
+    page,
+    pageSize: ENTRY_PAGE_SIZE,
+    locale: getLocale(),
+    defaultLocale: env.DEFAULT_LOCALE ?? supported[0] ?? "en",
+  });
 
   // Only admins may change the schema; editors manage entries. Surfaced
   // to the UI so it can hide the field form rather than letting an
@@ -98,7 +121,12 @@ export const load: PageServerLoad = async ({ params, locals, platform }) => {
         configJson: f.configJson,
       })),
     },
-    entries: rows,
+    entries: list.rows,
+    entryTotal: list.total,
+    entryCounts: list.counts,
+    displayField: list.displayField,
+    entryQuery: query,
+    entryPage: page,
     specFamilies,
     entryPageSize: ENTRY_PAGE_SIZE,
     fieldTypes: FIELD_TYPES,
@@ -258,6 +286,50 @@ export const actions: Actions = {
       return fail(400, {
         error:
           err instanceof Error ? dbErrorMessage(err) : "Failed to remove field",
+      });
+    }
+  },
+
+  /**
+   * Fill in the search index for this type's display field. Entries
+   * saved in the admin are indexed on save; entries loaded by an import
+   * script may not be, so search can't find them by title until this
+   * runs. One pass over the collection, on demand.
+   */
+  rebuildSearchIndex: async ({ params, locals, platform }) => {
+    if (!locals.user) throw redirect(302, "/admin/login");
+    if (!hasRole(locals.user, "editor"))
+      return fail(403, { error: "Forbidden" });
+    const env = platform?.env;
+    if (!env) return fail(503, { error: "Platform not ready" });
+    try {
+      const registry = createRegistryQuery(env);
+      const collection = await registry.service.getCollection(
+        params.collection,
+      );
+      if (!collection) return fail(404, { error: "Unknown content type" });
+      const count = await rebuildDisplayIndex(
+        drizzle(env.DB),
+        collection.id,
+        collection.fields,
+      );
+      await logAudit(
+        env.DB,
+        locals.user.id,
+        "collection.update",
+        params.collection,
+        { rebuiltSearchIndex: count },
+      );
+      return {
+        success: true,
+        message: m.admin_entries_reindex_done({ count }),
+      };
+    } catch (err) {
+      return fail(400, {
+        error:
+          err instanceof Error
+            ? dbErrorMessage(err)
+            : "Failed to rebuild the search index",
       });
     }
   },

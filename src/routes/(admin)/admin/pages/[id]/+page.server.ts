@@ -2,7 +2,7 @@ import { dbErrorMessage } from "$lib/db-error";
 import { error, fail, redirect } from "@sveltejs/kit";
 import { canManageTaxonomy } from "$lib/server/auth/permissions";
 import { logAudit } from "$lib/server/audit";
-import { slugify } from "$lib/utils";
+import { slugifyPath } from "$lib/utils";
 import type { PageUpdateInput } from "$lib/server/content/types";
 import type { Actions, PageServerLoad } from "./$types";
 import {
@@ -143,7 +143,11 @@ export const actions: Actions = {
           : {}),
       },
     };
-    if (slugInput && slugify(slugInput) !== existing.slug) {
+    // Compare the NORMALISED input with the stored slug. Pages may be
+    // nested ("docs/getting-started"); plain slugify() strips the "/",
+    // so every save of a nested page looked like a rename, flattened
+    // the slug and left a 301 behind.
+    if (slugInput && slugifyPath(slugInput) !== existing.slug) {
       update.slug = slugInput;
     }
 
