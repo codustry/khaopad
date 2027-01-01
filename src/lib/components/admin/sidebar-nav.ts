@@ -1,5 +1,3 @@
-import type { LucideIcon } from "@lucide/svelte";
-import type { Pathname } from "$app/types";
 import {
   LayoutDashboard,
   FileText,
@@ -32,314 +30,27 @@ import {
   CloudDownload,
 } from "@lucide/svelte";
 import * as m from "$lib/paraglide/messages";
-import { isPluginEnabled } from "$lib/plugins/optional";
+import {
+  listNavGroups,
+  registerNavGroup,
+  type NavGroup,
+  type NavItem,
+} from "./nav-registry";
 
-export type NavItem = {
-  href: Pathname;
-  /** Localized label (called at render time) */
-  label: () => string;
-  icon: LucideIcon;
-  /** Roles that can see this item. Empty = visible to everyone signed in. */
-  roles?: ReadonlyArray<"super_admin" | "admin" | "editor" | "author">;
-  /**
-   * Owning plugin slug (#193). When the slug names an OPTIONAL plugin,
-   * the entry is hidden unless the site enabled it. Set this on items a
-   * plugin appends to a group it does not own — e.g. shop's
-   * `/admin/reports` in the core "main" group, which otherwise survives
-   * hiding the Shop group.
-   */
-  plugin?: string;
-  /**
-   * Other paths this entry stands for. The entry lights up on them too,
-   * e.g. "Categories & tags" on /admin/tags (one entry, two tab routes).
-   */
-  aliases?: ReadonlyArray<Pathname>;
-  /**
-   * `false` keeps the item in the registry (⌘K finds it) but out of the
-   * sidebar and the mobile tab bar, because another entry already
-   * covers it (Tags → "Categories & tags").
-   */
-  inSidebar?: false;
-  /**
-   * The sidebar entry this screen sits under (5.2 tree, sidebar-tree.ts),
-   * for screens the built-in layouts do not place, e.g. a plugin's
-   * Reviews under Products. Ignored when that entry is not shown.
-   */
-  parent?: Pathname;
-};
-
-export type NavGroup = {
-  /** Stable key used for localStorage open/close state */
-  id: string;
-  /** Localized group title (shown above items, hidden in collapsed mode) */
-  title: () => string;
-  items: ReadonlyArray<NavItem>;
-  /**
-   * Owning plugin slug (#193). Hides the whole group (title + items)
-   * while an optional plugin is switched off. Defaults to the group id
-   * on registration, which is the plugin slug by convention — so a
-   * plugin group needs no extra wiring to be gateable.
-   */
-  plugin?: string;
-  /**
-   * Sort key for the sidebar. Lower renders first; ties keep
-   * registration order. Core groups use 10/20/30; a group registered
-   * without an `order` gets `PLUGIN_GROUP_ORDER` (1000), so plugin
-   * groups always sort below core no matter which module evaluated
-   * first. A plugin may pass its own value to sit elsewhere on purpose.
-   */
-  order?: number;
-};
-
-/**
- * Default sort key for groups registered without an `order`. Exported
- * for tests and plugin authors. A function, not a top-level `const`,
- * because registration can run before this module's body (see the TDZ
- * notes on `_registry` below), and a hoisted function declaration is
- * the only module-level binding that is safe to read that early.
- */
-export function pluginGroupOrder(): number {
-  return 1000;
-}
-
-/**
- * Runtime nav registry.
- *
- * Core groups + items are seeded at module load (below). Plugins call
- * `registerNavGroup()` or `registerNavItem()` at boot to contribute
- * their own entries — plugin groups appear after core groups in the
- * sidebar; plugin items appended to an existing group appear after
- * that group's core items.
- *
- * ## Order does not depend on evaluation order
- *
- * The side-effect import of `$lib/plugins/registrations` at the bottom
- * of this file is hoisted like every ES import, and the
- * registrations → plugin → sidebar-nav cycle means plugin modules can
- * (and in the production bundle do) register BEFORE the core groups
- * below. So neither group order nor group existence may rely on who
- * ran first:
- *
- * - Groups are sorted by `order` in `listNavGroups()`; insertion order
- *   only breaks ties (plugin groups among themselves).
- * - `registerNavItem()` on a group that does not exist yet queues the
- *   item; `registerNavGroup()` drains the queue for its id, appending
- *   the queued items after the group's own items.
- *
- * `listNavGroups()` returns a fresh snapshot
- * on each call — do NOT hold onto the reference across plugin
- * registrations, or you'll miss late-registering plugins.
- */
-type RegistryEntry = {
-  title: () => string;
-  items: NavItem[];
-  /** Owning plugin slug — see NavGroup.plugin (#193). */
-  plugin?: string;
-  order: number;
-};
-
-/**
- * One nav registry: groups plus items queued for groups that do not
- * exist yet. The module keeps a single lazily-created instance (see
- * `registry()`); tests create their own through `createNavRegistry()`
- * so they can register in any order without the core seed.
- */
-export type NavRegistry = {
-  registerNavGroup(group: NavGroup): void;
-  registerNavItem(groupId: string, item: NavItem): void;
-  listNavGroups(
-    enabledPlugins?: ReadonlyArray<string> | null,
-  ): ReadonlyArray<NavGroup>;
-};
-
-/**
- * Build an empty registry. A hoisted function declaration, so plugin
- * registrations that run before this module's body can still call it.
- * All state lives in the closure, never at module scope.
- */
-export function createNavRegistry(): NavRegistry {
-  const groups = new Map<string, RegistryEntry>();
-  // Items targeting a group id nobody has registered yet, in call order.
-  const pending = new Map<string, NavItem[]>();
-
-  const addItem = (items: NavItem[], item: NavItem): void => {
-    if (!items.some((i) => i.href === item.href)) items.push(item);
-  };
-
-  return {
-    registerNavGroup(group) {
-      const existing = groups.get(group.id);
-      if (existing) {
-        existing.title = group.title;
-        if (group.order !== undefined) existing.order = group.order;
-        // Merge items — new ones appended, preserving core order.
-        for (const item of group.items) addItem(existing.items, item);
-        return;
-      }
-      const entry: RegistryEntry = {
-        title: group.title,
-        items: [],
-        // Default the owner to the group id: plugin groups are named
-        // after their slug by convention (`src/plugins/<slug>` → group
-        // id `<slug>`), so an optional plugin is gated without opting in
-        // to extra wiring. Core group ids ("main", "taxonomy", "admin")
-        // are not optional slugs, so this is inert for them.
-        plugin: group.plugin ?? group.id,
-        order: group.order ?? pluginGroupOrder(),
-      };
-      for (const item of group.items) addItem(entry.items, item);
-      // Items registered before the group existed land after its own.
-      for (const item of pending.get(group.id) ?? []) {
-        addItem(entry.items, item);
-      }
-      pending.delete(group.id);
-      groups.set(group.id, entry);
-    },
-
-    registerNavItem(groupId, item) {
-      const group = groups.get(groupId);
-      if (group) {
-        addItem(group.items, item);
-        return;
-      }
-      const queued = pending.get(groupId) ?? [];
-      addItem(queued, item);
-      pending.set(groupId, queued);
-    },
-
-    listNavGroups(enabledPlugins) {
-      const gate = (owner: string | undefined): boolean =>
-        // No argument at all = "don't gate", distinct from an empty
-        // array, which means "nothing optional is enabled".
-        enabledPlugins === undefined ||
-        isPluginEnabled(owner ?? "", enabledPlugins);
-
-      return (
-        Array.from(groups.entries())
-          // Array.prototype.sort is stable (ES2019), so equal `order`
-          // keeps insertion order.
-          .sort(([, a], [, b]) => a.order - b.order)
-          .filter(([, entry]) => gate(entry.plugin))
-          .map(([id, { title, items, plugin, order }]) => ({
-            id,
-            title,
-            plugin,
-            order,
-            // Items carry their own owner so a plugin that appends into
-            // a CORE group (shop's /admin/reports in "main") is gated
-            // too — hiding the Shop group alone would leave that entry
-            // behind.
-            items: items.filter((it) =>
-              gate(it.plugin),
-            ) as ReadonlyArray<NavItem>,
-          }))
-      );
-    },
-  };
-}
-
-/**
- * Lazily-initialized so registration cannot depend on module evaluation
- * ORDER.
- *
- * This file imports `$lib/plugins/registrations` at the bottom as a
- * side effect, so plugin `registerNavGroup()` calls run during this
- * module's own initialization. A bundler is free to hoist those calls
- * above a top-level `const registry = new Map()`, at which point every
- * request throws:
- *
- *   TypeError: Cannot read properties of undefined (reading 'get')
- *       at registerNavGroup (sidebar-nav.js)
- *
- * That is not hypothetical — it took the demo deployment down with a
- * Worker 1101 on every route, including /api/health, after an unrelated
- * icon import shifted the import graph enough to change the order.
- *
- * Reading through this accessor makes the order irrelevant: whoever
- * touches the registry first creates it.
- */
-// `var`, deliberately — NOT `let`. This is the one case where var is
-// correct and let is a bug.
-//
-// `let` is block-scoped and lives in the Temporal Dead Zone until its
-// declaration executes: touching it before then throws
-// `ReferenceError: Cannot access '_registry' before initialization`.
-// `var` is hoisted and initialized to `undefined`, so the guard below
-// simply sees undefined and creates the Map.
-//
-// That matters because this module imports `$lib/plugins/registrations`
-// as a side effect at the bottom of the file, and a bundler is free to
-// hoist those plugin registration calls ABOVE this declaration. It did:
-// production minified the shop plugin's registerPaymentProvider call
-// directly before `let pe;` (this variable), so every admin page threw
-// on hydration and rendered "500 Internal Error".
-//
-// The lazy accessor added after the earlier outage fixed the Map being
-// undefined, but not the TDZ on the binding itself — the accessor cannot
-// run at all if reaching the variable throws. `var` closes that gap.
-//
-// eslint-disable-next-line no-var
-var _registry: NavRegistry | undefined;
-function registry(): NavRegistry {
-  if (!_registry) _registry = createNavRegistry();
-  return _registry;
-}
-
-/**
- * Register a new nav group. Idempotent on id — a second call with the
- * same id updates the title (and `order`, when given; last write wins)
- * but preserves items. Plugins wanting to contribute to an existing
- * core group should use `registerNavItem()` instead.
- */
-export function registerNavGroup(group: NavGroup): void {
-  registry().registerNavGroup(group);
-}
-
-/**
- * Append a nav item to a group. If the group does not exist yet the
- * item is queued and attached when the group is registered, so a
- * plugin that evaluates before core (or before another plugin whose
- * group it targets) is not silently dropped. Queued items land after
- * the group's own items.
- *
- * Duplicate items (same href) are ignored — safe to call at every
- * plugin boot.
- */
-export function registerNavItem(groupId: string, item: NavItem): void {
-  registry().registerNavItem(groupId, item);
-}
-
-/**
- * Snapshot of current nav groups. Called by Sidebar.svelte on each
- * render (Svelte re-runs the derived that reads it whenever
- * dependencies change). Returns groups sorted by `order`, ties in
- * registration order.
- *
- * `enabledPlugins` (#193) is the operator's opt-in set, read from site
- * settings and threaded down through the admin layout's data. Groups
- * and items owned by an OPTIONAL plugin that is not in the set are
- * dropped from the snapshot.
- *
- * ## Why filter here rather than skip registration
- *
- * Registration happens at MODULE LOAD, in both bundles, before any
- * request — it cannot await a D1 read, and making it async would mean
- * the sidebar renders before plugin groups exist (the bug the
- * side-effect import at the bottom of this file exists to prevent).
- * Filtering a fully-populated registry at render time keeps
- * registration synchronous and order-independent, and — crucially —
- * makes SSR and hydration agree: both sides filter the same static
- * registry with the same set, delivered as page data.
- *
- * Omitting the argument returns everything, so callers that genuinely
- * want the installed set (structural tests, the future Plugins page)
- * are unaffected.
- */
-export function listNavGroups(
-  enabledPlugins?: ReadonlyArray<string> | null,
-): ReadonlyArray<NavGroup> {
-  return registry().listNavGroups(enabledPlugins);
-}
+// The registry lives in ./nav-registry; this module adds the core groups
+// below. Everything is re-exported so existing imports keep working, but
+// a PLUGIN should import from "$lib/components/admin/nav-registry":
+// importing this module from a plugin pulls the whole core admin nav into
+// every storefront page (see nav-registry.ts).
+export {
+  createNavRegistry,
+  listNavGroups,
+  pluginGroupOrder,
+  registerNavGroup,
+  registerNavItem,
+  shopGroupOrder,
+} from "./nav-registry";
+export type { NavGroup, NavItem, NavRegistry } from "./nav-registry";
 
 // ─── Core registration ─────────────────────────────────────────
 // Core groups + items registered at module load. Their explicit
@@ -508,11 +219,6 @@ export function quickCreateItems(): ReadonlyArray<NavItem> {
       plugin: "shop",
     },
   ];
-}
-
-/** Order for the Shop plugin group: between Content and Site. */
-export function shopGroupOrder(): number {
-  return 30;
 }
 
 registerNavGroup({

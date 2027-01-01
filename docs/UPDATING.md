@@ -19,6 +19,7 @@ deploy around it.
 - [Updating by hand](#updating-by-hand)
 - [Migration rule for releases (expand/contract)](#migration-rule-for-releases-expandcontract)
 - [Release notes for upgraders](#release-notes-for-upgraders)
+  - [5.3](#53)
   - [5.2](#52)
   - [5.1](#51)
 - [When something goes wrong](#when-something-goes-wrong)
@@ -382,6 +383,18 @@ its description which phase each statement belongs to.
 
 The GitHub release notes list what is new. This section lists only what
 you must do, or must know, when you move a site up to that release.
+
+### 5.3
+
+**Public pages load about a third as many JS files.** Nothing to do, and
+nothing looks different. If your site has its own plugin that imports
+`registerNavGroup` or `registerNavItem` from
+`$lib/components/admin/sidebar-nav`, change the import to
+`$lib/components/admin/nav-registry`. The old import still works, but it
+keeps the whole admin menu in your storefront's JavaScript.
+
+**The RSS `<link rel="alternate">` appears only when the site has
+published articles.** `/feed.xml` itself is unchanged.
 
 ### 5.2
 
