@@ -478,6 +478,18 @@ added its own workaround, remove it when you merge 5.3:
   merge conflict in `package.json` here is expected);
 - a workflow step that puts `node-gyp` on `PATH`: delete it.
 
+#### Public pages: fewer JS files
+
+**Public pages load about a third as many JS files.** Nothing to do, and
+nothing looks different. If your site has its own plugin that imports
+`registerNavGroup` or `registerNavItem` from
+`$lib/components/admin/sidebar-nav`, change the import to
+`$lib/components/admin/nav-registry`. The old import still works, but it
+keeps the whole admin menu in your storefront's JavaScript.
+
+**The RSS `<link rel="alternate">` appears only when the site has
+published articles.** `/feed.xml` itself is unchanged.
+
 ### 5.2
 
 **Migration `0075_collection_attribute_family`** adds a nullable
