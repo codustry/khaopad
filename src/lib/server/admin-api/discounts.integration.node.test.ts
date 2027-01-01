@@ -9,7 +9,15 @@
 import Database from "better-sqlite3";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { beforeEach, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { d1Shim, migratedDatabase } from "$lib/server/testing/sqlite-d1";
 import {
   finalizeRedemption,
@@ -34,6 +42,20 @@ import { POST as disableRoute } from "../../../routes/api/v1/admin/discounts/by-
 import { POST as statusRoute } from "../../../routes/api/v1/admin/discounts/by-external/[external_id]/status/+server";
 import { GET as feedRoute } from "../../../routes/api/v1/admin/discount-redemptions/+server";
 import { GET as collectionsRoute } from "../../../routes/api/v1/admin/collections/+server";
+
+// The shared contract fixtures carry fixed dates: discount-codes.post
+// codes expire at 2027-01-01T16:59:59Z and discounts.put ends at
+// 2027-01-31. Pin the clock before both, or these tests fail once the
+// real date passes them. Only Date is faked; timers and I/O run as usual.
+beforeAll(() => {
+  vi.useFakeTimers({
+    toFake: ["Date"],
+    now: new Date("2026-12-28T00:00:00.000Z"),
+  });
+});
+afterAll(() => {
+  vi.useRealTimers();
+});
 
 const FIXTURES = new URL(
   "../../../../contracts/connectors/fixtures/",
