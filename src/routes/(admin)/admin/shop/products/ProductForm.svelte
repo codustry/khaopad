@@ -3,6 +3,10 @@
 	export type VariantExtra = {
 		costSatang: number | null;
 		continueSelling: boolean;
+		/** #368 part 6: reorder settings (admin only; tracked variants). */
+		tracked?: boolean;
+		reorderPoint?: number | null;
+		reorderQty?: number | null;
 		/** False once an order, cart or bundle points at the variant. */
 		deletable: boolean;
 		orders: number;
@@ -139,6 +143,7 @@
 		formState = null,
 		gallery = [],
 		variantExtras = {},
+		lowStockLine = 5,
 		extraSnapshot,
 		onDiscard,
 		seo,
@@ -164,6 +169,8 @@
 		gallery?: GalleryImage[];
 		/** Cost, overselling and deletability per existing variant id. */
 		variantExtras?: Record<string, VariantExtra>;
+		/** The store's low-stock line: the reorder point when none is set. */
+		lowStockLine?: number;
 		/**
 		 * State the page keeps for the `seo` slot, serialised, so the
 		 * unsaved-changes guard and SaveBar include it.
@@ -214,6 +221,9 @@
 		weight: string;
 		weightUnit: WeightUnit;
 		continueSelling: boolean;
+		/** Reorder point / qty ("" = not set). Admin only, existing variants. */
+		reorderPoint: string;
+		reorderQty: string;
 	};
 	type OptionRow = { name: string; values: string };
 
@@ -228,7 +238,9 @@
 		cost: '',
 		weight: '',
 		weightUnit: 'g',
-		continueSelling: false
+		continueSelling: false,
+		reorderPoint: '',
+		reorderQty: ''
 	});
 
 	function initialValues() {
@@ -263,7 +275,9 @@
 									cost: extra?.costSatang != null ? toBaht(extra.costSatang) : '',
 									weight: weight.value,
 									weightUnit: weight.unit,
-									continueSelling: extra?.continueSelling ?? false
+									continueSelling: extra?.continueSelling ?? false,
+									reorderPoint: extra?.reorderPoint != null ? String(extra.reorderPoint) : '',
+									reorderQty: extra?.reorderQty != null ? String(extra.reorderQty) : ''
 								}
 							];
 						})
@@ -399,6 +413,8 @@
 		return Number.isInteger(n) ? n : 0;
 	};
 	const managedElsewhere = (v: Variant | null) => Boolean(stockOwner && v?.sku);
+	/** Reorder fields: admins, existing tracked variants. */
+	const showReorder = (v: Variant | null) => Boolean(isAdmin && !isNew && v && variantExtras[v.id]?.tracked);
 	/** True when Tonbab owns `field` (for a variant field: on a linked variant). */
 	const locked = (field: string, variantId?: string) =>
 		Boolean(
@@ -831,6 +847,54 @@
 	</label>
 {/snippet}
 
+<!--
+	Reorder point and qty (#368 part 6). `named` posts the inputs directly
+	(single-variant card); in the grid popover hidden inputs post them.
+	Read-only while Tonbab owns this variant's stock.
+-->
+{#snippet reorderFields(row: Row, named: boolean)}
+	{@const f = fields[row.key]}
+	{@const ro = managedElsewhere(row.variant)}
+	<div class="flex flex-wrap gap-x-[var(--admin-space-stack)] gap-y-2">
+		<label class="block w-40">
+			<span class="type-label">{m.inv_reorder_point()}</span>
+			<TextInput
+				name={named ? `${row.prefix}_reorder_point` : undefined}
+				inputmode="numeric"
+				pattern="[0-9]*"
+				autocomplete="off"
+				bind:value={f.reorderPoint}
+				placeholder={String(lowStockLine)}
+				width="short"
+				readonly={ro}
+				aria-describedby={ro ? 'reorder-managed-note' : undefined}
+				class="mt-1 tabular-nums {ro ? lockedClass : ''}"
+			/>
+		</label>
+		<label class="block w-40">
+			<span class="type-label">{m.inv_reorder_qty()}</span>
+			<TextInput
+				name={named ? `${row.prefix}_reorder_qty` : undefined}
+				inputmode="numeric"
+				pattern="[0-9]*"
+				autocomplete="off"
+				bind:value={f.reorderQty}
+				width="short"
+				readonly={ro}
+				aria-describedby={ro ? 'reorder-managed-note' : undefined}
+				class="mt-1 tabular-nums {ro ? lockedClass : ''}"
+			/>
+		</label>
+	</div>
+	{#if named}
+		<p class="type-help ink-subdued">
+			{#if ro}<span id="reorder-managed-note">{m.inv_reorder_managed({ app: stockOwner ?? 'Tonbab' })}</span>
+			{:else}{m.shop_prod_reorder_help({ count: String(lowStockLine) })}{/if}
+		</p>
+	{/if}
+	{#if named && !ro}<input type="hidden" name={`${row.prefix}_reorder_present`} value="1" />{/if}
+{/snippet}
+
 {#snippet weightField(row: Row, named: boolean)}
 	{@const f = fields[row.key]}
 	<div class="flex items-end gap-2">
@@ -888,6 +952,7 @@
 			</label>
 			{@render marginFigures(row.key)}
 			{@render weightField(row, false)}
+			{#if showReorder(row.variant)}{@render reorderFields(row, false)}{/if}
 			<label class="flex items-start gap-2 text-sm">
 				<input type="checkbox" bind:checked={f.continueSelling} class="mt-0.5 h-5 w-5 shrink-0 rounded border-input accent-primary sm:h-4 sm:w-4" />
 				<span class="font-medium">{m.shop_prod_continue_selling()}</span>
@@ -904,6 +969,11 @@
 	<input type="hidden" name={`${row.prefix}_weight_unit`} value={f.weightUnit} />
 	<input type="hidden" name={`${row.prefix}_continue_selling_present`} value="1" />
 	{#if f.continueSelling}<input type="hidden" name={`${row.prefix}_continue_selling`} value="on" />{/if}
+	{#if showReorder(row.variant) && !managedElsewhere(row.variant)}
+		<input type="hidden" name={`${row.prefix}_reorder_present`} value="1" />
+		<input type="hidden" name={`${row.prefix}_reorder_point`} value={f.reorderPoint} />
+		<input type="hidden" name={`${row.prefix}_reorder_qty`} value={f.reorderQty} />
+	{/if}
 {/snippet}
 
 {#snippet stockControl(row: Row)}
@@ -1298,6 +1368,11 @@
 								<div class="flex flex-wrap items-center justify-between gap-3">
 									<span class="text-sm font-medium">{m.shop_admin_col_stock()}</span>
 									{@render stockControl(row)}
+								</div>
+							{/if}
+							{#if showReorder(row.variant)}
+								<div class="space-y-2 border-t border-border pt-4">
+									{@render reorderFields(row, true)}
 								</div>
 							{/if}
 							{@render continueSellingField(row)}

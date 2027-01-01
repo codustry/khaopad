@@ -53,8 +53,10 @@ import {
   commitVariantSale,
   releaseVariant,
   reserveVariant,
+  type StockRef,
   type ReservationOutcome,
 } from "./inventory";
+import { atFulfilmentLocation, fulfilmentLocationId } from "./locations";
 import { ShopValidationError } from "./service";
 
 /**
@@ -383,28 +385,31 @@ export async function reserveVariantWithComponents(
   d1: D1Database,
   variantId: string,
   qty: number,
+  locationId?: string,
 ): Promise<ReservationOutcome> {
   const parts = await expandVariantForInventory(d1, variantId, qty);
 
   // Identity case — no bundle involved, no rollback bookkeeping.
   if (parts.length === 1 && parts[0].variantId === variantId) {
-    return reserveVariant(d1, variantId, qty);
+    return reserveVariant(d1, variantId, qty, locationId);
   }
+  // Every component comes from the same location (0077).
+  const loc = locationId ?? (await fulfilmentLocationId(d1));
 
   const reserved: Array<{ variantId: string; quantity: number }> = [];
   for (const part of parts) {
     let outcome: ReservationOutcome;
     try {
-      outcome = await reserveVariant(d1, part.variantId, part.quantity);
+      outcome = await reserveVariant(d1, part.variantId, part.quantity, loc);
     } catch (err) {
-      await rollback(d1, reserved);
+      await rollback(d1, reserved, loc);
       throw err;
     }
     if (!outcome.ok) {
       // Untracked / missing-inventory components hold no stock, so
       // they neither block the bundle nor need unwinding.
       if (outcome.reason === "NOT_TRACKED") continue;
-      await rollback(d1, reserved);
+      await rollback(d1, reserved, loc);
       return outcome;
     }
     reserved.push(part);
@@ -426,6 +431,7 @@ export async function reserveVariantWithComponents(
     onHand:
       remaining === null ? 0 : Math.min(remaining, Number.MAX_SAFE_INTEGER),
     reserved: qty,
+    locationId: loc,
   };
 }
 
@@ -434,11 +440,13 @@ export async function releaseVariantWithComponents(
   d1: D1Database,
   variantId: string,
   qty: number,
+  locationId?: string,
 ): Promise<void> {
   const parts = await expandVariantForInventory(d1, variantId, qty);
+  const loc = locationId ?? (await fulfilmentLocationId(d1));
   for (const part of parts) {
     try {
-      await releaseVariant(d1, part.variantId, part.quantity);
+      await releaseVariant(d1, part.variantId, part.quantity, loc);
     } catch {
       // Untracked or deleted component — releaseVariant throws only
       // when there is no inventory row to give back to, which means
@@ -453,20 +461,29 @@ export async function commitVariantSaleWithComponents(
   d1: D1Database,
   variantId: string,
   qty: number,
+  ref: StockRef = {},
 ): Promise<void> {
   const parts = await expandVariantForInventory(d1, variantId, qty);
   for (const part of parts) {
-    await commitVariantSale(d1, part.variantId, part.quantity);
+    // Each component's ledger row points at the same order; a bundle
+    // line notes which bundle it came from.
+    await commitVariantSale(d1, part.variantId, part.quantity, {
+      ...ref,
+      note:
+        ref.note ??
+        (part.variantId !== variantId ? `Bundle ${variantId}` : null),
+    });
   }
 }
 
 async function rollback(
   d1: D1Database,
   reserved: ReadonlyArray<{ variantId: string; quantity: number }>,
+  locationId: string,
 ): Promise<void> {
   for (const back of reserved) {
     try {
-      await releaseVariant(d1, back.variantId, back.quantity);
+      await releaseVariant(d1, back.variantId, back.quantity, locationId);
     } catch {
       /* best-effort unwind, matching startCheckout's rollback */
     }
@@ -711,7 +728,7 @@ async function componentStockMap(
           .where(
             and(
               inArray(shopInventoryLevels.itemId, part),
-              eq(shopInventoryLevels.locationId, "default"),
+              atFulfilmentLocation(shopInventoryLevels.locationId),
             ),
           )
           .all(),
