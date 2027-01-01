@@ -30,6 +30,7 @@
  *
  * Every `IN (...)` query is chunked: D1 binds at most 100 parameters.
  */
+import { atFulfilmentLocation } from "$plugins/shop/locations";
 import { drizzle } from "drizzle-orm/d1";
 import { and, eq, inArray } from "drizzle-orm";
 import type { Locale } from "$lib/server/content/types";
@@ -416,7 +417,7 @@ async function loadStock(
         .where(
           and(
             inArray(shopInventoryLevels.itemId, part),
-            eq(shopInventoryLevels.locationId, "default"),
+            atFulfilmentLocation(shopInventoryLevels.locationId),
           ),
         )
         .all(),

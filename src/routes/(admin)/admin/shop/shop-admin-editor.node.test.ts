@@ -189,9 +189,10 @@ describe("product screens (M2b source pins)", () => {
     expect(form).toMatch(/<Select name="status"/);
     expect(form).toMatch(/<SaveBar/);
     expect(form).toMatch(/Popover\.Root/);
-    // Stock edits are ledger adjustments applied on save, with notify.
+    // Stock edits are ledger adjustments applied on save, with notify,
+    // each carrying its ledger reason and actor (0076).
     expect(editServer).toMatch(
-      /svc\.adjustInventory\(variantId, Math\.trunc\(delta\)\)/,
+      /svc\.adjustInventory\(variantId, Math\.trunc\(delta\), \{/,
     );
     expect(editServer).toMatch(/for \(const a of adjustments\)/);
   });

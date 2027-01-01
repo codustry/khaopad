@@ -51,10 +51,17 @@ jobs:
           node-version: 22
           cache: pnpm
 
-      # Install scripts stay ON here: better-sqlite3 (integration tests)
-      # needs its native build. This job has no secrets in its env.
+      # Install scripts stay ON here (esbuild, workerd). This job has no
+      # secrets in its env.
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      # better-sqlite3 (integration tests only) loads its prebuilt binary;
+      # package.json skips its node-gyp build (pnpm.neverBuiltDependencies),
+      # so this works on ubuntu-latest and a self-hosted macOS runner alike.
+      # Fail here, clearly, rather than inside vitest.
+      - name: Check better-sqlite3 loads
+        run: node scripts/check-better-sqlite3.mjs
 
       # Report known advisories in dependencies that ship to the Worker or
       # browser. Non-blocking for now: some advisories have no fix inside
