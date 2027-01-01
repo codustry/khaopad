@@ -2043,6 +2043,16 @@ export class OrderService {
     //    An unpaid external order deducted nothing → nothing to unwind.
     const isExternal =
       Boolean(order.externalSource) || order.channel === "tonbab_pos";
+    // While Tonbab owns stock (#405) a POS sale did not lower the local
+    // level, and Tonbab sends the level back itself, so a cancel must not
+    // raise it either. Loaded lazily: the connector module pulls in far
+    // more than the order service needs.
+    const tonbabOwnsStock = isExternal
+      ? await import("$lib/server/connectors/tonbab")
+          .then(({ stockOwner }) => stockOwner(this.d1))
+          .then(Boolean)
+          .catch(() => false)
+      : false;
     if (!isExternal && linkedHolds.length > 0) {
       for (const hold of linkedHolds) {
         if (hold.releasedAt !== null) continue;
@@ -2073,8 +2083,9 @@ export class OrderService {
       try {
         if (isExternal) {
           if (
-            order.financialStatus === "paid" ||
-            order.financialStatus === "partially_refunded"
+            !tonbabOwnsStock &&
+            (order.financialStatus === "paid" ||
+              order.financialStatus === "partially_refunded")
           ) {
             // Back to where the sale took it from (0077), when known.
             const sold = await this.d1

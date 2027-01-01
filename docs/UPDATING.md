@@ -445,6 +445,11 @@ Nothing else needs doing. Things existing admins will notice:
   `docs/admin-api.md` and `docs/mcp.md`. They use the existing
   `inventory:read` and `inventory:write` scopes, so existing keys keep
   working. `GET /inventory` items gain `reorder_point` and `reorder_qty`.
+- **POS sales while Tonbab owns stock** (#405): the sale is still
+  recorded as a `tonbab_pos` order, but the local level is no longer
+  lowered (and a cancel no longer raises it). Tonbab sends the new level
+  as a `sync` ledger row, so one sale is counted once. Stand-alone
+  stores, and stores with Tonbab's `inventory.sync` off, still deduct.
 - **New audit actions**: `inventory.adjusted` (now with a reason and
   location), `inventory.reorder_updated`, `location.*`, `supplier.*`,
   `purchase_order.*`, `transfer.*`, `stock_count.*` and
