@@ -82,6 +82,30 @@ export function slugify(text: string): string {
 }
 
 /**
+ * Normalise a page slug that may be nested ("about/team").
+ *
+ * Pages are routed through the `[...slug]` catch-all, so a page slug is
+ * one or more slug segments joined by "/". Each segment goes through
+ * `slugify` on its own; empty segments (leading, trailing or doubled
+ * slashes, or a segment with no ASCII at all) are dropped. Plain
+ * `slugify` strips the "/" and glues the segments together
+ * ("docs/getting-started" -> "docsgetting-started"), which is why pages
+ * must use this instead.
+ *
+ *   slugifyPath("about/team")           -> "about/team"
+ *   slugifyPath("/Docs/Getting Started/") -> "docs/getting-started"
+ *   slugifyPath("a//b")                 -> "a/b"
+ *   slugifyPath("flat")                 -> "flat"
+ */
+export function slugifyPath(text: string): string {
+  return text
+    .split("/")
+    .map((segment) => slugify(segment.trim()))
+    .filter(Boolean)
+    .join("/");
+}
+
+/**
  * Auto-generate a slug from the English title of an article.
  *
  * The slug is derived from the English locale's title (the canonical one for URLs).

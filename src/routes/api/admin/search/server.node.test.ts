@@ -58,6 +58,7 @@ describe("GET /api/admin/search", () => {
       orders: [],
       products: [],
       articles: [],
+      entries: [],
     });
   });
 

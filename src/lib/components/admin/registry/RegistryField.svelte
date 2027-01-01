@@ -12,13 +12,14 @@
 	import RelationPicker from './RelationPicker.svelte';
 	import KeyValueEditor from './KeyValueEditor.svelte';
 	import { FIELD_EDITORS, fieldName, labelFor } from './field-map';
+	import { getLocale } from '$lib/paraglide/runtime';
 	import type { CollectionField } from '$lib/server/content/registry/schema';
 
 	let {
 		field,
 		value = '',
 		locale,
-		uiLocale = 'en',
+		uiLocale = getLocale(),
 		relationChoices = [],
 		relationTotal = 0,
 	}: {
@@ -26,7 +27,7 @@
 		value?: unknown;
 		/** Set for localized fields — namespaces the input name per locale. */
 		locale?: string;
-		/** Which label translation to show in the admin chrome. */
+		/** Which label translation to show: the admin's language by default. */
 		uiLocale?: string;
 		/** Entry pick-list for relation/component fields. */
 		relationChoices?: { id: string; label: string }[];
