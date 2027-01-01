@@ -19,11 +19,15 @@ name: Deploy to Cloudflare Workers
 # /admin/settings/updates. It deploys the already-verified branch
 # khaopad-update/<tag> instead of the dispatch ref, and around the deploy:
 #   1. records a D1 Time Travel bookmark (logged in the run summary),
-#   2. applies migrations,
+#   2. applies migrations (always, even without RUN_D1_MIGRATIONS),
 #   3. deploys, then health-checks /api/health with cache-busting,
 #   4. on failure rolls the Worker back (`wrangler rollback`) and prints
 #      the bookmark for a manual database restore,
 #   5. on success merges the update pull request.
+#
+# Every run that migrates, publish or not, records the bookmark first.
+# On production a missing bookmark stops the run before the migration;
+# on staging it is a warning. Migrations retry a D1 overload (7429).
 run-name: >-
   ${{ inputs.khaopad_update_tag != '' && format('Khao Pad publish {0}', inputs.khaopad_update_tag) || format('Deploy {0}', inputs.environment) }}
 
@@ -305,40 +309,44 @@ jobs:
           name: worker-build
           path: .svelte-kit
 
-      # ⚠ Requires a token with `D1 — Edit`, which the conventional
-      # org-wide CLOUDFLARE_API_TOKEN does NOT have: that token is created
-      # from the "Edit Cloudflare Workers" template, granting only
-      # `Workers Scripts — Edit`. The symptom is a 7403 on THIS step while
-      # the deploy step against the same account succeeds, and the error
-      # text never mentions permissions — see #51, which diagnosed it.
-      #
-      # Opt-in so a fork is not blocked by a token it cannot change:
-      # set the repo variable RUN_D1_MIGRATIONS=true once your token has
-      # D1 — Edit. Otherwise apply migrations out of band:
-      #
-      #   npx wrangler d1 migrations apply <db> --remote --env <env>
-      # Publish mode: a restore point BEFORE anything touches the database.
-      # Mandatory there — no bookmark, no migration, no deploy. Time Travel
-      # keeps 30 days of history (7 on the free plan); the bookmark names
-      # the exact point to restore to if a migration has to be undone.
+      # Restore point BEFORE anything touches the database, on every run
+      # that will migrate (RUN_D1_MIGRATIONS=true, or publish mode).
+      # Production: mandatory — no bookmark, no migration, no deploy.
+      # Staging: a missing bookmark is a warning and the run goes on.
+      # Time Travel keeps 30 days of history (7 on the free plan); the
+      # bookmark names the exact point to restore to if a migration has
+      # to be undone. Reading it is harmless, so a failed read is tried
+      # three times before giving up.
       - name: Record D1 Time Travel bookmark
         id: bookmark
-        if: needs.resolve-ref.outputs.publish == 'true'
+        if: vars.RUN_D1_MIGRATIONS == 'true' || needs.resolve-ref.outputs.publish == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           D1_NAME: ${{ needs.resolve-env.outputs.d1_name }}
           ENVIRONMENT: ${{ needs.resolve-env.outputs.environment }}
         run: |
-          set -euo pipefail
-          out=$(pnpm exec wrangler d1 time-travel info "$D1_NAME" --env "$ENVIRONMENT" --json)
-          bookmark=$(printf '%s' "$out" | jq -r '.bookmark // empty' 2>/dev/null || true)
+          set -uo pipefail
+          bookmark=""
+          for i in 1 2 3; do
+            out=$(pnpm exec wrangler d1 time-travel info "$D1_NAME" --env "$ENVIRONMENT" --json 2>&1) || true
+            bookmark=$(printf '%s' "$out" | jq -r '.bookmark // empty' 2>/dev/null || true)
+            if [[ -z "$bookmark" ]]; then
+              bookmark=$(printf '%s' "$out" | grep -oE '[0-9a-f]{8}-[0-9a-f]{8}-[0-9a-f]{8}-[0-9a-f]{32}' | head -1 || true)
+            fi
+            [[ "$bookmark" =~ ^[0-9a-f][0-9a-f-]{15,127}$ ]] && break
+            bookmark=""
+            printf '%s\n' "$out" | tail -n 5
+            [[ "$i" -lt 3 ]] && sleep 10
+          done
           if [[ -z "$bookmark" ]]; then
-            bookmark=$(printf '%s' "$out" | grep -oE '[0-9a-f]{8}-[0-9a-f]{8}-[0-9a-f]{8}-[0-9a-f]{32}' | head -1 || true)
-          fi
-          if [[ ! "$bookmark" =~ ^[0-9a-f][0-9a-f-]{15,127}$ ]]; then
-            echo "::error::Could not read a D1 Time Travel bookmark; refusing to migrate without a restore point."
-            exit 1
+            if [[ "$ENVIRONMENT" == "production" ]]; then
+              echo "::error::Could not read a D1 Time Travel bookmark; refusing to migrate production without a restore point."
+              exit 1
+            fi
+            echo "::warning::Could not read a D1 Time Travel bookmark for ${ENVIRONMENT}. Migrating without a restore point."
+            echo "No D1 restore point for ${ENVIRONMENT}: the bookmark could not be read." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
           echo "bookmark=${bookmark}" >> "$GITHUB_OUTPUT"
           # Read back by the admin page if the publish fails.
@@ -371,17 +379,32 @@ jobs:
             echo "::warning::Could not read the live Worker version; a rollback would use the previous deployment."
           fi
 
+      # ⚠ Requires a token with `D1 — Edit`, which the conventional
+      # org-wide CLOUDFLARE_API_TOKEN does NOT have: that token is created
+      # from the "Edit Cloudflare Workers" template, granting only
+      # `Workers Scripts — Edit`. The symptom is a 7403 on THIS step while
+      # the deploy step against the same account succeeds, and the error
+      # text never mentions permissions — see #51, which diagnosed it.
+      #
+      # Opt-in so a fork is not blocked by a token it cannot change:
+      # set the repo variable RUN_D1_MIGRATIONS=true once your token has
+      # D1 — Edit. Otherwise apply migrations out of band:
+      #
+      #   npx wrangler d1 migrations apply <db> --remote --env <env>
+      #
+      # The script retries only "D1 DB is overloaded [code: 7429]" (4 tries,
+      # waits of 15, 30 and 60 s) and writes the result to the run summary.
+      # The database name comes from the SELECTED env in wrangler.toml
+      # (resolve-env), not the top-level default: wrangler resolves the
+      # name within the chosen env and errors otherwise.
       - name: Apply D1 migrations (${{ needs.resolve-env.outputs.environment }})
         if: vars.RUN_D1_MIGRATIONS == 'true' || needs.resolve-ref.outputs.publish == 'true'
-        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          # The DB name must come from the SELECTED env in wrangler.toml,
-          # not the top-level default — wrangler resolves the name within
-          # the chosen env and errors otherwise. Reading it from the file
-          # keeps workflow and config from drifting apart.
-          command: d1 migrations apply ${{ needs.resolve-env.outputs.d1_name }} --remote --env ${{ needs.resolve-env.outputs.environment }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          D1_NAME: ${{ needs.resolve-env.outputs.d1_name }}
+          ENVIRONMENT: ${{ needs.resolve-env.outputs.environment }}
+        run: bash scripts/khaopad-d1-migrate.sh "$D1_NAME" "$ENVIRONMENT"
 
       - name: Deploy Worker (${{ needs.resolve-env.outputs.environment }})
         id: deploy
@@ -421,15 +444,18 @@ jobs:
           echo "### Worker rolled back" >> "$GITHUB_STEP_SUMMARY"
           echo "The code is back on ${VERSION:-the previous deployment}." >> "$GITHUB_STEP_SUMMARY"
 
+      # Any failed run that recorded a bookmark (publish or a normal
+      # deploy) prints how to undo the migrations. Nothing is restored
+      # automatically: a restore also drops writes made since.
       - name: Report database restore point
-        if: failure() && needs.resolve-ref.outputs.publish == 'true' && steps.bookmark.outputs.bookmark != ''
+        if: failure() && steps.bookmark.outputs.bookmark != ''
         env:
           BOOKMARK: ${{ steps.bookmark.outputs.bookmark }}
           D1_NAME: ${{ needs.resolve-env.outputs.d1_name }}
           ENVIRONMENT: ${{ needs.resolve-env.outputs.environment }}
         run: |
           echo "KHAOPAD_D1_BOOKMARK ${BOOKMARK}"
-          echo "::error::Publish failed. The database was NOT restored automatically. If a migration ran and must be undone:"
+          echo "::error::Deploy failed. The database was NOT restored automatically. If a migration ran and must be undone:"
           echo "::error::npx wrangler d1 time-travel restore ${D1_NAME} --env ${ENVIRONMENT} --bookmark=${BOOKMARK}"
 
   # ──────────────────────────────────────
