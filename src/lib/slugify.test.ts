@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { SLUG_MAX_LENGTH, SLUG_RE, slugify } from "./utils";
+import { SLUG_MAX_LENGTH, SLUG_RE, slugify, slugifyPath } from "./utils";
 
 describe("slugify", () => {
   it("keeps the documented basics", () => {
@@ -50,6 +50,34 @@ describe("slugify", () => {
     for (const s of ["!!", "a-", "-a-", "Ünïcödé", "100%", "C++ & C#", "x/y"]) {
       const out = slugify(s);
       expect(out === "" || SLUG_RE.test(out)).toBe(true);
+    }
+  });
+});
+
+describe("slugifyPath (nested page slugs)", () => {
+  it("keeps nesting and normalises each segment", () => {
+    expect(slugifyPath("docs/getting-started")).toBe("docs/getting-started");
+    expect(slugifyPath("About/Our Team")).toBe("about/our-team");
+    expect(slugifyPath(" /Docs/Getting Started/ ")).toBe(
+      "docs/getting-started",
+    );
+  });
+
+  it("drops empty segments", () => {
+    expect(slugifyPath("a//b")).toBe("a/b");
+    expect(slugifyPath("/")).toBe("");
+    expect(slugifyPath("สวัสดี/hello")).toBe("hello");
+  });
+
+  it("matches slugify for a flat slug", () => {
+    for (const s of ["about", "Hello World", "Café crème", "x".repeat(150)]) {
+      expect(slugifyPath(s)).toBe(slugify(s));
+    }
+  });
+
+  it("is stable: an already-normalised path is returned unchanged", () => {
+    for (const s of ["a/b", "docs/getting-started", "a1/b-2/c3"]) {
+      expect(slugifyPath(slugifyPath(s))).toBe(s);
     }
   });
 });
