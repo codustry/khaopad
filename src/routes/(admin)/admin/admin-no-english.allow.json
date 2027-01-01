@@ -158,9 +158,6 @@
     },
     "src/lib/components/admin/specs/SpecCsvImport.svelte": {
       "· &nbsp;( ) &nbsp;[ ]": "Separators around the qualifier and locale codes; no words."
-    },
-    "src/routes/(admin)/admin/shop/products/import-specs/+page.svelte": {
-      "· &nbsp;( ) &nbsp;[ ]": "Separators around the qualifier and locale codes; no words."
     }
   }
 }
