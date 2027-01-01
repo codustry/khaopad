@@ -10,6 +10,7 @@
 	import * as m from '$lib/paraglide/messages';
 	import MarkdownEditor from '$lib/components/editor/MarkdownEditor.svelte';
 	import RelationPicker from './RelationPicker.svelte';
+	import KeyValueEditor from './KeyValueEditor.svelte';
 	import { FIELD_EDITORS, fieldName, labelFor } from './field-map';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import type { CollectionField } from '$lib/server/content/registry/schema';
@@ -126,6 +127,9 @@
 			multiple={config.cardinality !== 'one'}
 			total={relationTotal}
 		/>
+	{:else if spec.editor === 'keyvalue'}
+		<KeyValueEditor {name} inputId={name} {value} />
+		<p class="text-xs text-muted-foreground">{m.admin_kv_help()}</p>
 	{:else if spec.editor === 'media'}
 		<!-- Media is referenced by id; the existing picker lands in a
 		     follow-up, so this accepts an id directly for now. -->

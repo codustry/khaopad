@@ -18,6 +18,7 @@ const FIELD_TYPE: Record<string, () => string> = {
   slug: m.admin_field_type_slug,
   enum: m.admin_field_type_enum,
   json: m.admin_field_type_json,
+  keyvalue: m.admin_field_type_keyvalue,
   media: m.admin_field_type_media,
   relation: m.admin_field_type_relation,
   component: m.admin_field_type_component,

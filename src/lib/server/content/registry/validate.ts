@@ -198,6 +198,9 @@ export function validateFieldValue(
       return raw;
     }
 
+    case "keyvalue":
+      return validateKeyValueRows(field, raw);
+
     case "media": {
       // Media ids, not URLs — entries reference media by id and serving
       // stays with the existing /api/media route.
@@ -277,4 +280,63 @@ function safeParse(json: string): unknown {
 export function isMultiValue(type: FieldType, config: unknown): boolean {
   if (type !== "media") return false;
   return (config as { cardinality?: string })?.cardinality === "many";
+}
+
+/** Limits for a `keyvalue` field (#386): a spec table, not a database. */
+export const KEYVALUE_MAX_ROWS = 200;
+export const KEYVALUE_MAX_KEY = 200;
+export const KEYVALUE_MAX_VALUE = 2000;
+
+/**
+ * A `keyvalue` value is an ordered array of `{ key, value }` strings.
+ * Both sides are trimmed and fully blank rows dropped, so the editor's
+ * spare empty row never reaches storage. A value without a key is
+ * refused. Order is kept: it is the table's order. An empty table
+ * counts as no value, so `required` applies.
+ */
+function validateKeyValueRows(
+  field: Pick<CollectionField, "apiId" | "required">,
+  raw: unknown,
+): { key: string; value: string }[] | undefined {
+  const bad = (msg: string) =>
+    new RegistryError(`Field "${field.apiId}" ${msg}`, "INVALID_VALUE");
+  if (!Array.isArray(raw)) throw bad("must be a list of {key, value} rows");
+  const rows: { key: string; value: string }[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      throw bad("must be a list of {key, value} rows");
+    }
+    const { key, value } = item as Record<string, unknown>;
+    const asText = (v: unknown) =>
+      v === undefined || v === null
+        ? ""
+        : typeof v === "string" || typeof v === "number"
+          ? String(v).trim()
+          : null;
+    const k = asText(key);
+    const v = asText(value);
+    if (k === null || v === null) throw bad("rows must hold text");
+    if (!k && !v) continue;
+    if (!k) throw bad("has a value without a key");
+    if (k.length > KEYVALUE_MAX_KEY) {
+      throw bad(`has a key longer than ${KEYVALUE_MAX_KEY} characters`);
+    }
+    if (v.length > KEYVALUE_MAX_VALUE) {
+      throw bad(`has a value longer than ${KEYVALUE_MAX_VALUE} characters`);
+    }
+    rows.push({ key: k, value: v });
+  }
+  if (rows.length > KEYVALUE_MAX_ROWS) {
+    throw bad(`can hold at most ${KEYVALUE_MAX_ROWS} rows`);
+  }
+  if (rows.length === 0) {
+    if (field.required) {
+      throw new RegistryError(
+        `Field "${field.apiId}" is required`,
+        "REQUIRED_FIELD_MISSING",
+      );
+    }
+    return undefined;
+  }
+  return rows;
 }
