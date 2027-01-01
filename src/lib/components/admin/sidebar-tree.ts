@@ -77,7 +77,11 @@ function storeLayout(): ReadonlyArray<Slot> {
     { href: "/admin/shop/orders", children: ["/admin/shop/payments/slips"] },
     {
       href: "/admin/shop/products",
-      children: ["/admin/shop/inventory", "/admin/shop/collections"],
+      children: [
+        "/admin/shop/inventory",
+        "/admin/shop/purchase-orders",
+        "/admin/shop/collections",
+      ],
     },
     { href: "/admin/shop/customers" },
     { href: "/admin/shop/discounts" },

@@ -36,6 +36,14 @@ import { sendShippedEmail } from "$plugins/shop/email";
 import { notifyBackInStock } from "$plugins/shop/back-in-stock";
 import { stockOwner } from "$lib/server/connectors/tonbab";
 import { productSyncInfo } from "$lib/server/connectors/product-sync/engine";
+import {
+  movePurchaseOrder,
+  receiveStock,
+  remainingLines,
+  savePurchaseOrder,
+  type PoWriteError,
+} from "$lib/server/shop/purchasing-admin";
+import { getPurchaseOrder } from "$plugins/shop/purchase-orders";
 import { int, oneOf, str, ToolInputError } from "./args";
 import { sha256Hex } from "./crypto";
 import type { McpTool, ToolContext, ToolResult } from "./tools";
@@ -809,6 +817,210 @@ const fulfillOrder: McpTool = {
   },
 };
 
+// ─── Purchase orders (#368 part 4) ───────────────────────────
+
+const PO_ERROR_TEXT: Partial<Record<PoWriteError, string>> = {
+  managed:
+    "stock is managed in Tonbab while it is connected; purchasing is read-only here",
+  unknown_variant: "a line names an unknown variant or SKU",
+  not_tracked: "a line's variant does not track stock",
+  bad_supplier: "no such supplier",
+  bad_location: "location must be an active location id",
+  supplier_required: "choose a supplier before ordering",
+  over_receive: "that is more than is still to come on a line",
+  bad_transition: "this purchase order cannot be received in its status",
+  conflict: "the purchase order changed at the same time; try again",
+};
+
+function poError(e: PoWriteError): never {
+  throw new ToolInputError(PO_ERROR_TEXT[e] ?? e.replace(/_/g, " "));
+}
+
+const createPurchaseOrderTool: McpTool = {
+  name: "create_purchase_order",
+  title: "Create purchase order",
+  description:
+    "Create a purchase order as a draft (nothing is sent and no stock moves). Lines name a variant by sku or variant_id, with qty and an optional unit_cost in baht. Pass ordered: true to also mark it as ordered (needs a supplier).",
+  inputSchema: obj(
+    {
+      supplier_id: { type: "string", maxLength: 64 },
+      location: { type: "string", maxLength: 64 },
+      expected_at: { type: "string", description: "YYYY-MM-DD" },
+      reference: { type: "string", maxLength: 120 },
+      notes: { type: "string", maxLength: 2000 },
+      ordered: { type: "boolean" },
+      lines: {
+        type: "array",
+        maxItems: 200,
+        items: {
+          type: "object",
+          properties: {
+            sku: { type: "string" },
+            variant_id: { type: "string" },
+            qty: { type: "integer", minimum: 1, maximum: 1000000 },
+            unit_cost: { type: "number", minimum: 0 },
+          },
+          required: ["qty"],
+          additionalProperties: false,
+        },
+      },
+    },
+    ["lines"],
+  ),
+  annotations: WRITE,
+  minRole: "admin",
+  keyScope: "inventory:write",
+  needsShop: true,
+  async run(ctx, args) {
+    const rawLines = Array.isArray(args.lines) ? args.lines : [];
+    const lines: Array<Record<string, unknown>> = [];
+    for (const l of rawLines as Array<Record<string, unknown>>) {
+      let variantId = typeof l.variant_id === "string" ? l.variant_id : null;
+      if (!variantId && typeof l.sku === "string") {
+        const v = await drizzle(ctx.d1)
+          .select({ id: shopProductVariants.id })
+          .from(shopProductVariants)
+          .where(eq(shopProductVariants.sku, l.sku.trim()))
+          .get();
+        if (!v) throw new ToolInputError(`no variant has SKU ${l.sku}`);
+        variantId = v.id;
+      }
+      lines.push({ variantId, qty: l.qty, unitCost: l.unit_cost ?? null });
+    }
+    const deps = {
+      d1: ctx.d1,
+      actorId: ctx.principal.user?.id ?? null,
+      via: "mcp" as const,
+    };
+    const res = await savePurchaseOrder(deps, null, {
+      supplierId: args.supplier_id,
+      locationId: args.location,
+      expectedAt: args.expected_at,
+      reference: args.reference,
+      notes: args.notes,
+      lines,
+    });
+    if (!res.ok) poError(res.error);
+    let order = res.order;
+    if (args.ordered === true) {
+      const moved = await movePurchaseOrder(deps, order.id, "ordered");
+      if (!moved.ok) poError(moved.error);
+      order = moved.order;
+    }
+    return {
+      text: `${order.number} saved as ${order.status}: ${order.lines.length} lines, ${order.unitsOrdered} units. ${adminUrl(ctx, `shop/purchase-orders/${order.id}`)}`,
+      structured: {
+        id: order.id,
+        number: order.number,
+        status: order.status,
+        units_ordered: order.unitsOrdered,
+        total_satang: order.totalSatang,
+      },
+    };
+  },
+};
+
+const receivePurchaseOrderTool: McpTool = {
+  name: "receive_purchase_order",
+  title: "Receive purchase order",
+  description:
+    "Book stock in from an ordered purchase order, at its location. Pass all: true for everything still to come, or lines with sku (or variant_id) and qty. Two steps: preview, then confirm.",
+  inputSchema: obj(
+    {
+      id: { type: "string", maxLength: 64 },
+      all: { type: "boolean" },
+      lines: {
+        type: "array",
+        maxItems: 200,
+        items: {
+          type: "object",
+          properties: {
+            sku: { type: "string" },
+            variant_id: { type: "string" },
+            qty: { type: "integer", minimum: 0, maximum: 1000000 },
+          },
+          required: ["qty"],
+          additionalProperties: false,
+        },
+      },
+      note: { type: "string", maxLength: 500 },
+      confirm: confirmProp,
+    },
+    ["id"],
+  ),
+  annotations: WRITE,
+  minRole: "admin",
+  keyScope: "inventory:write",
+  needsShop: true,
+  async run(ctx, args) {
+    const id = str(args, "id", { max: 64 })!;
+    const po = await getPurchaseOrder(ctx.d1, id);
+    if (!po) throw new ToolInputError("no such purchase order");
+    let lines = remainingLines(po);
+    if (args.all !== true) {
+      if (!Array.isArray(args.lines) || args.lines.length === 0)
+        throw new ToolInputError('pass all: true or "lines"');
+      lines = (args.lines as Array<Record<string, unknown>>).map((l) => {
+        const line = po.lines.find(
+          (x) =>
+            (typeof l.variant_id === "string" &&
+              x.variantId === l.variant_id) ||
+            (typeof l.sku === "string" && x.sku === l.sku),
+        );
+        if (!line) throw new ToolInputError("a line is not on this order");
+        return { lineId: line.id, qty: Number(l.qty) };
+      });
+    }
+    if (po.status !== "ordered" && po.status !== "partial")
+      throw new ToolInputError(
+        `${po.number} is ${po.status}; only an ordered purchase order can be received`,
+      );
+    const units = lines.reduce((a, l) => a + l.qty, 0);
+    if (units <= 0) throw new ToolInputError("nothing to receive");
+    const describe = lines
+      .map((l) => {
+        const line = po.lines.find((x) => x.id === l.lineId)!;
+        return `- ${line.title}${line.sku ? ` (${line.sku})` : ""}: +${l.qty} (${line.qtyReceived + l.qty}/${line.qtyOrdered})`;
+      })
+      .join("\n");
+    return twoStep(
+      ctx,
+      "receive_purchase_order",
+      args,
+      [po.id, po.status, po.unitsReceived, lines],
+      {
+        text: `${po.number}: receive ${units} units at ${po.locationName}.\n${describe}`,
+        structured: { id: po.id, number: po.number, units, lines },
+      },
+      async () => {
+        const res = await receiveStock(
+          {
+            d1: ctx.d1,
+            actorId: ctx.principal.user?.id ?? null,
+            via: "mcp",
+            env: (ctx.platform?.env ?? { DB: ctx.d1 }) as App.Platform["env"],
+            platform: ctx.platform,
+            content: ctx.content,
+          },
+          po.id,
+          lines,
+          str(args, "note", { max: 500 }) ?? null,
+        );
+        if (!res.ok) poError(res.error);
+        return {
+          text: `${res.order.number}: received ${res.units} units. Status: ${res.order.status}.`,
+          structured: {
+            id: res.order.id,
+            number: res.order.number,
+            status: res.order.status,
+            received_units: res.units,
+          },
+        };
+      },
+    );
+  },
+};
+
 export const WRITE_TOOLS: McpTool[] = [
   createArticleDraft,
   updateArticle,
@@ -820,4 +1032,6 @@ export const WRITE_TOOLS: McpTool[] = [
   updateVariantPrice,
   addOrderNote,
   fulfillOrder,
+  createPurchaseOrderTool,
+  receivePurchaseOrderTool,
 ];

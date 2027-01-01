@@ -333,6 +333,109 @@ export const shopInventoryMovements = sqliteTable(
   }),
 );
 
+/**
+ * Suppliers and purchase orders (0078, #368 part 4). See
+ * purchase-orders.ts. Lines copy the variant's title and SKU and have
+ * no FK on `variant_id`, so an order reads the same after a variant is
+ * renamed or deleted. Receipts carry a per-order `seq` (unique), so the
+ * same receive can't be booked twice.
+ */
+export const shopSuppliers = sqliteTable("shop_suppliers", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  taxId: text("tax_id"),
+  branch: text("branch"),
+  contactName: text("contact_name"),
+  email: text("email"),
+  phone: text("phone"),
+  addressJson: text("address_json").notNull().default("{}"),
+  paymentTerms: text("payment_terms"),
+  notes: text("notes"),
+  active: integer("active", { mode: "boolean" }).notNull().default(true),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+});
+
+export const shopPurchaseOrders = sqliteTable(
+  "shop_purchase_orders",
+  {
+    id: text("id").primaryKey(),
+    number: text("number").notNull(),
+    supplierId: text("supplier_id").references(() => shopSuppliers.id, {
+      onDelete: "set null",
+    }),
+    locationId: text("location_id").notNull().default("default"),
+    /** draft | ordered | partial | received | closed | cancelled */
+    status: text("status").notNull().default("draft"),
+    expectedAt: text("expected_at"),
+    currency: text("currency").notNull().default("THB"),
+    reference: text("reference"),
+    notes: text("notes"),
+    createdBy: text("created_by"),
+    orderedAt: text("ordered_at"),
+    receivedAt: text("received_at"),
+    closedAt: text("closed_at"),
+    cancelledAt: text("cancelled_at"),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => ({
+    numberIdx: uniqueIndex("shop_purchase_orders_number_idx").on(t.number),
+    statusIdx: index("shop_purchase_orders_status_idx").on(
+      t.status,
+      t.createdAt,
+    ),
+    supplierIdx: index("shop_purchase_orders_supplier_idx").on(t.supplierId),
+  }),
+);
+
+export const shopPurchaseOrderLines = sqliteTable(
+  "shop_purchase_order_lines",
+  {
+    id: text("id").primaryKey(),
+    purchaseOrderId: text("purchase_order_id")
+      .notNull()
+      .references(() => shopPurchaseOrders.id, { onDelete: "cascade" }),
+    variantId: text("variant_id").notNull(),
+    title: text("title").notNull(),
+    sku: text("sku"),
+    qtyOrdered: integer("qty_ordered").notNull(),
+    qtyReceived: integer("qty_received").notNull().default(0),
+    unitCostSatang: integer("unit_cost_satang"),
+    position: integer("position").notNull().default(0),
+  },
+  (t) => ({
+    variantIdx: uniqueIndex("shop_purchase_order_lines_variant_idx").on(
+      t.purchaseOrderId,
+      t.variantId,
+    ),
+    variantOnlyIdx: index("shop_purchase_order_lines_variant_only_idx").on(
+      t.variantId,
+    ),
+  }),
+);
+
+export const shopPurchaseOrderReceipts = sqliteTable(
+  "shop_purchase_order_receipts",
+  {
+    id: text("id").primaryKey(),
+    purchaseOrderId: text("purchase_order_id")
+      .notNull()
+      .references(() => shopPurchaseOrders.id, { onDelete: "cascade" }),
+    seq: integer("seq").notNull(),
+    units: integer("units").notNull(),
+    note: text("note"),
+    actorId: text("actor_id"),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => ({
+    seqIdx: uniqueIndex("shop_purchase_order_receipts_seq_idx").on(
+      t.purchaseOrderId,
+      t.seq,
+    ),
+  }),
+);
+
 // ─── Bundles (v4.1 D7, #165) ────────────────────────────────
 
 /**

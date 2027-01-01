@@ -470,6 +470,13 @@
       "when": 1798269407000,
       "tag": "0077_shop_locations",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "6",
+      "when": 1798269408000,
+      "tag": "0078_purchase_orders",
+      "breakpoints": true
     }
   ]
 }

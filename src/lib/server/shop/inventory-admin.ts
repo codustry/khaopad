@@ -29,6 +29,7 @@ import {
   isActiveLocation,
   listLocations,
 } from "$plugins/shop/locations";
+import { incomingByLevel } from "$plugins/shop/purchase-orders";
 import { LOW_STOCK_THRESHOLD } from "./admin-products";
 
 export { ADJUST_REASONS, LOW_STOCK_THRESHOLD };
@@ -57,6 +58,8 @@ export type InventoryRow = {
   /** Held for pending checkouts (Shopify "Committed"). */
   reserved: number;
   available: number;
+  /** Still to arrive on open purchase orders for this location. */
+  incoming: number;
   imageMediaId: string | null;
   /** True while Tonbab owns this variant's stock. */
   managed: boolean;
@@ -105,7 +108,10 @@ export async function loadInventoryRows(
   d1: D1Database,
   locale: string,
 ): Promise<InventoryRow[]> {
-  const owner = await stockOwner(d1);
+  const [owner, incoming] = await Promise.all([
+    stockOwner(d1),
+    incomingByLevel(d1),
+  ]);
   const res = await d1
     .prepare(
       `SELECT v.id AS variantId, v.product_id AS productId, v.sku,
@@ -141,6 +147,7 @@ export async function loadInventoryRows(
     onHand: r.onHand,
     reserved: r.reserved,
     available: r.onHand - r.reserved,
+    incoming: incoming.get(`${r.variantId}:${r.locationId}`) ?? 0,
     imageMediaId: r.variantMedia ?? r.productMedia,
     managed: Boolean(owner && r.sku),
   }));
@@ -406,7 +413,7 @@ export type HistoryRow = {
   reason: string;
   refType: string | null;
   refId: string | null;
-  /** Order number when the movement points at an order. */
+  /** Order or purchase order number when the movement points at one. */
   refLabel: string | null;
   note: string | null;
   actorName: string | null;
@@ -425,7 +432,8 @@ export async function loadHistory(
 ): Promise<HistoryRow[]> {
   const res = await d1
     .prepare(
-      `SELECT h.*, u.name AS actorName, o.order_number AS orderNumber
+      `SELECT h.*, u.name AS actorName,
+              COALESCE(o.order_number, po.number) AS orderNumber
        FROM (
          SELECT m.id, m.delta, m.reason, m.ref_type AS refType, m.ref_id AS refId,
                 m.note, m.actor_id AS actorId, m.created_at AS createdAt,
@@ -437,6 +445,7 @@ export async function loadHistory(
        ) h
        LEFT JOIN users u ON u.id = h.actorId
        LEFT JOIN shop_orders o ON h.refType = 'order' AND o.id = h.refId
+       LEFT JOIN shop_purchase_orders po ON h.refType = 'purchase_order' AND po.id = h.refId
        ORDER BY h.createdAt DESC, h.rid DESC
        LIMIT ?3`,
     )
@@ -472,6 +481,7 @@ export const STOCK_CSV_HEADER = [
   "on_hand",
   "committed",
   "available",
+  "incoming",
 ] as const;
 
 export function inventoryCsv(rows: InventoryRow[]): string {
@@ -485,6 +495,7 @@ export function inventoryCsv(rows: InventoryRow[]): string {
       r.onHand,
       r.reserved,
       r.available,
+      r.incoming,
     ]),
   );
 }

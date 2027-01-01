@@ -41,7 +41,12 @@ export function historyRefLink(h: {
   refType: string | null;
   refId: string | null;
   refLabel: string | null;
-}): { label: string; orderId?: string; productId?: string } | null {
+}): {
+  label: string;
+  orderId?: string;
+  productId?: string;
+  purchaseOrderId?: string;
+} | null {
   if (!h.refType) return null;
   switch (h.refType) {
     case "order":
@@ -57,6 +62,13 @@ export function historyRefLink(h: {
         ? {
             label: m.inv_history_product(),
             productId: h.refId,
+          }
+        : null;
+    case "purchase_order":
+      return h.refId
+        ? {
+            label: m.po_history_ref({ number: h.refLabel ?? h.refId }),
+            purchaseOrderId: h.refId,
           }
         : null;
     case "import":

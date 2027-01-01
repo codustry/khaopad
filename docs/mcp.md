@@ -97,6 +97,9 @@ Tools you can't use are not listed and cannot be called, so the AI only sees wha
 | `get_inventory`                 | Stock by SKU                                                                     | admin        | `inventory:read`  |
 | `list_stock_movements`          | Stock history for one variant: reason, reference, balance                        | admin        | `inventory:read`  |
 | `list_locations`                | Stock locations with units on hand; which one checkout uses                      | admin        | `inventory:read`  |
+| `list_suppliers`                | Suppliers with Thai tax ID and branch, contact, payment terms                    | admin        | `inventory:read`  |
+| `list_purchase_orders`          | Purchase orders by status, supplier or SKU                                       | admin        | `inventory:read`  |
+| `get_purchase_order`            | One purchase order with lines, received counts and receipts                      | admin        | `inventory:read`  |
 | `list_orders` / `get_order`     | Orders, lines, timeline (customer details and the pay link only with PII access) | admin        | `orders:read`     |
 | `sales_summary`                 | Paid orders, gross sales, average order, top products for a date range           | admin        | `orders:read`     |
 
@@ -106,17 +109,19 @@ Authors see published articles and their own drafts only.
 
 ### Write
 
-| Tool                                    | What it does                         | Minimum role          | API key scope        | Confirmation                              |
-| --------------------------------------- | ------------------------------------ | --------------------- | -------------------- | ----------------------------------------- |
-| `create_article_draft`                  | New article, always a draft          | author                | `articles:write`     | none (draft)                              |
-| `update_article`                        | Edit EN/TH title, excerpt, body, SEO | author (own) / editor | `articles:write`     | none                                      |
-| `publish_article` / `unpublish_article` | Go live / take down                  | editor                | `articles:write`     | **preview + confirm**                     |
-| `create_page_draft`                     | New page, always a draft             | editor                | `pages:write`        | none (draft)                              |
-| `update_page`                           | Edit EN/TH page text                 | editor                | `pages:write`        | **preview + confirm** if the page is live |
-| `adjust_inventory`                      | Stock by delta or to an exact count  | editor                | `inventory:write`    | **preview + confirm**                     |
-| `update_variant_price`                  | Price / compare-at price             | editor                | `products:write`     | **preview + confirm**                     |
-| `add_order_note`                        | Internal note on an order            | admin                 | `orders:write`       | none (internal)                           |
-| `fulfill_order`                         | Mark shipped, emails the customer    | admin                 | `fulfillments:write` | **preview + confirm**                     |
+| Tool                                    | What it does                          | Minimum role          | API key scope        | Confirmation                              |
+| --------------------------------------- | ------------------------------------- | --------------------- | -------------------- | ----------------------------------------- |
+| `create_article_draft`                  | New article, always a draft           | author                | `articles:write`     | none (draft)                              |
+| `update_article`                        | Edit EN/TH title, excerpt, body, SEO  | author (own) / editor | `articles:write`     | none                                      |
+| `publish_article` / `unpublish_article` | Go live / take down                   | editor                | `articles:write`     | **preview + confirm**                     |
+| `create_page_draft`                     | New page, always a draft              | editor                | `pages:write`        | none (draft)                              |
+| `update_page`                           | Edit EN/TH page text                  | editor                | `pages:write`        | **preview + confirm** if the page is live |
+| `adjust_inventory`                      | Stock by delta or to an exact count   | editor                | `inventory:write`    | **preview + confirm**                     |
+| `update_variant_price`                  | Price / compare-at price              | editor                | `products:write`     | **preview + confirm**                     |
+| `add_order_note`                        | Internal note on an order             | admin                 | `orders:write`       | none (internal)                           |
+| `fulfill_order`                         | Mark shipped, emails the customer     | admin                 | `fulfillments:write` | **preview + confirm**                     |
+| `create_purchase_order`                 | New purchase order (draft or ordered) | admin                 | `inventory:write`    | none (no stock moves)                     |
+| `receive_purchase_order`                | Book stock in from a purchase order   | admin                 | `inventory:write`    | **preview + confirm**                     |
 
 **Refunds are not available over MCP.** They move real money through the payment provider, so they stay a human action in the admin.
 

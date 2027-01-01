@@ -182,7 +182,8 @@ describe("who sees which write tools", () => {
     const writes = r.result.tools.filter(
       (t: Json) => !t.annotations.readOnlyHint,
     );
-    expect(writes.length).toBe(10);
+    // +2 in #368: create_purchase_order, receive_purchase_order.
+    expect(writes.length).toBe(12);
   });
 });
 
@@ -338,9 +339,10 @@ describe("pages", () => {
 
 describe("shop", () => {
   let variantId = "";
+  let productId = "";
   beforeEach(async () => {
     const svc = new ShopService(d1);
-    const productId = await svc.createProduct({
+    productId = await svc.createProduct({
       status: "active",
       localizations: { en: { title: "Classic Tee" } },
       variants: [{ sku: "CT-001", priceSatang: 19900, optionValueIds: [] }],
@@ -373,6 +375,61 @@ describe("shop", () => {
       set_on_hand: 3,
     });
     expect(both.result.isError).toBe(true);
+  });
+
+  it("create_purchase_order saves a draft or an ordered PO; receive_purchase_order previews, then books stock (#368)", async () => {
+    sqlite
+      .prepare(
+        `INSERT INTO shop_suppliers (id, name, created_at, updated_at) VALUES ('sup-1', 'Siam Supply', ?, ?)`,
+      )
+      .run(NOW, NOW);
+    const ctx = ctxFor("u-admin");
+    expect(await listNames(ctxFor("u-editor"))).not.toContain(
+      "create_purchase_order",
+    );
+    const draft = await call(ctx, "create_purchase_order", {
+      lines: [{ sku: "CT-001", qty: 3 }],
+    });
+    expect(draft.result.structuredContent).toMatchObject({
+      number: "PO-0001",
+      status: "draft",
+    });
+    const po = await call(ctx, "create_purchase_order", {
+      supplier_id: "sup-1",
+      ordered: true,
+      lines: [{ sku: "CT-001", qty: 4, unit_cost: 55.5 }],
+    });
+    expect(po.result.structuredContent).toMatchObject({
+      number: "PO-0002",
+      status: "ordered",
+      total_satang: 22200,
+    });
+    const id = po.result.structuredContent.id;
+    const preview = await call(ctx, "receive_purchase_order", {
+      id,
+      all: true,
+    });
+    expect(preview.result.structuredContent).toMatchObject({
+      preview: true,
+      units: 4,
+    });
+    const before = (await new ShopService(d1).getProduct(productId))!
+      .variants[0].inventory!.onHand;
+    const done = await call(ctx, "receive_purchase_order", {
+      id,
+      all: true,
+      confirm: preview.result.structuredContent.confirm,
+    });
+    expect(done.result.isError).toBe(false);
+    expect(done.result.structuredContent).toMatchObject({
+      status: "received",
+      received_units: 4,
+    });
+    const after = (await new ShopService(d1).getProduct(productId))!.variants[0]
+      .inventory!.onHand;
+    expect(after - before).toBe(4);
+    const again = await call(ctx, "receive_purchase_order", { id, all: true });
+    expect(again.result.isError).toBe(true);
   });
 
   it("update_variant_price previews with a big-change warning, then applies", async () => {

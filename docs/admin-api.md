@@ -369,6 +369,95 @@ never held stock; otherwise send `"active": false`. While Tonbab owns
 stock, every write returns 409 `conflict`. Each write is audited
 (`location.created`, `location.updated`, `location.deleted`).
 
+### `GET /suppliers`, `POST /suppliers`, `PUT /suppliers/{id}`, `DELETE /suppliers/{id}`
+
+```json
+{
+  "name": "Siam Glass Co.",
+  "tax_id": "0105536092641",
+  "branch": "00000",
+  "contact_name": "Khun Somchai",
+  "phone": "02 123 4567",
+  "address": { "line1": "99 Rama 9 Rd", "province": "Bangkok" },
+  "payment_terms": "30 days"
+}
+```
+
+Who you buy stock from. `GET` (`inventory:read`) lists them, active
+first: `id`, `name`, `tax_id`, `branch`, `contact_name`, `email`,
+`phone`, `address`, `payment_terms`, `notes`, `active`, `created_at`,
+`updated_at`. Writes need `inventory:write`. `tax_id` is a Thai tax ID
+(13 digits with a valid check digit; spaces and dashes are ignored) and
+`branch` is 5 digits (`00000` = head office, the default when a tax ID is
+given). Names are unique (409 `conflict`). Fields left out of a `PUT`
+keep their value. `DELETE` works only for a supplier no purchase order
+names; otherwise send `"active": false`. Audited as `supplier.created`,
+`supplier.updated`, `supplier.deleted`.
+
+### `GET /purchase-orders`, `GET /purchase-orders/{id}`
+
+Newest first. Query: `status` (`open` = draft, ordered or partial; or one
+of `draft`, `ordered`, `partial`, `received`, `closed`, `cancelled`),
+`supplier` (id), `q` (number, reference, supplier, SKU or title), `limit`
+(1–200, default 50). Each order: `id`, `number` (`PO-0001`), `status`,
+`supplier_id`, `supplier_name`, `location`, `expected_at`, `currency`,
+`reference`, `notes`, `units_ordered`, `units_received`, `total_satang`
+(qty × unit cost over lines with a cost) and the status timestamps. One
+order adds `lines` (`id`, `variant_id`, `sku`, `title`, `qty_ordered`,
+`qty_received`, `unit_cost_satang`) and `receipts` (`seq`, `units`,
+`note`, `created_at`). Lines keep the title and SKU they were ordered
+with.
+
+### `POST /purchase-orders`, `PUT /purchase-orders/{id}`, `DELETE /purchase-orders/{id}`
+
+```json
+{
+  "supplier_id": "sup_…",
+  "location": "default",
+  "expected_at": "2027-01-20",
+  "reference": "QT-2026-118",
+  "lines": [{ "sku": "TEE-M", "qty": 24, "unit_cost_satang": 12000 }]
+}
+```
+
+`POST` creates a **draft** (201). A line names a variant by `variant_id`
+or `sku`; the variant must track stock. `unit_cost_satang` is optional
+(leave it out when the cost is not known; then receiving leaves the
+variant cost alone). `location` defaults to the default location and
+must be active. A draft can change everything with `PUT`; an ordered or
+partly received order changes only `expected_at`, `reference` and
+`notes`. `DELETE` works only for a draft. Audited as
+`purchase_order.created`, `purchase_order.updated`,
+`purchase_order.deleted`.
+
+### `POST /purchase-orders/{id}/status`
+
+`{ "to": "ordered" | "closed" | "cancelled" }`. `ordered` needs at least
+one line and a supplier; from then on the remaining units count as
+**Incoming** on the Inventory page. `closed` stops waiting for the rest
+(from ordered, partial or received). `cancelled` works from draft or
+ordered, before anything is received. A move the status does not allow
+returns 409 `conflict`. Audited as `purchase_order.<to>`.
+
+### `POST /purchase-orders/{id}/receive`
+
+```json
+{ "lines": [{ "sku": "TEE-M", "qty": 10 }], "note": "First box" }
+```
+
+or `{ "all": true }` for everything still to come. Lines are matched by
+`line_id`, `variant_id` or `sku`. Stock goes up at the order's location
+as `po_receive` ledger rows. Every line, the receipt, the variant cost
+and the new status (`partial` or `received`) are written in one batch:
+all of it lands or none does. Receiving more than is still to come
+returns 409 `conflict`, and so does a second identical receive sent at
+the same time. The variant cost follows the store's cost method
+(moving average over stock on hand, or last cost); orders in another
+currency than THB leave it alone. Each line sends `inventory.adjusted`
+(reason `po_receive`) and an increase triggers back-in-stock emails.
+Audited as `purchase_order.received`. While Tonbab owns stock, every
+purchasing write returns 409 `conflict`.
+
 ## Reusing the logic
 
 Route files are thin. The behaviour lives in `src/lib/server/admin-api/`,

@@ -210,7 +210,7 @@ describe("inventory table", () => {
       units: 13,
     });
     expect(inventoryCsv(rows).split("\r\n")[0]).toBe(
-      "﻿sku,product,variant,location,on_hand,committed,available",
+      "﻿sku,product,variant,location,on_hand,committed,available,incoming",
     );
   });
 });

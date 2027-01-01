@@ -30,6 +30,7 @@
 import {
   BarChart3,
   Boxes,
+  ClipboardList,
   MapPin,
   Megaphone,
   Package,
@@ -109,6 +110,15 @@ registerNavGroup({
       icon: Warehouse,
       roles: ["super_admin", "admin"],
       parent: "/admin/shop/products",
+    },
+    {
+      // #368 part 4: stock ordered from suppliers; Suppliers sits under it.
+      href: "/admin/shop/purchase-orders",
+      label: m.po_title,
+      icon: ClipboardList,
+      roles: ["super_admin", "admin"],
+      parent: "/admin/shop/products",
+      aliases: ["/admin/shop/suppliers"],
     },
     {
       href: "/admin/shop/collections",

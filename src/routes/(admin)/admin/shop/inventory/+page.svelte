@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { goto } from '$app/navigation';
 	import { deserialize } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
-	import { Boxes, Download, FileUp, History, Pencil, SlidersHorizontal } from '@lucide/svelte';
+	import { Boxes, ClipboardList, Download, FileUp, History, Pencil, SlidersHorizontal } from '@lucide/svelte';
 	import {
 		Banner,
 		Button,
@@ -45,6 +46,28 @@
 	const exportHref = $derived(
 		`${resolve('/(admin)/admin/shop/inventory/export.csv')}${typeof window === 'undefined' ? '' : window.location.search}`
 	);
+
+	// ── Purchase orders (#368 part 4) ───────────────────────────────
+	/** Query for /new: lines prefilled, one location when they all share it. */
+	function poQuery(lines: Array<{ variantId: string; locationId: string; qty: number }>): string {
+		const parts: string[] = [];
+		const ids: string[] = [];
+		for (const l of lines) {
+			if (ids.includes(l.variantId)) continue;
+			ids.push(l.variantId);
+			parts.push(`${l.variantId}:${l.qty}`);
+		}
+		const locations = [...new Set(lines.map((l) => l.locationId))];
+		const location = locations.length === 1 ? `&location=${encodeURIComponent(locations[0])}` : '';
+		return `lines=${encodeURIComponent(parts.join(','))}${location}`;
+	}
+	function createPoForSelection() {
+		const rows = data.rows.filter((r) => selected.includes(r.key));
+		const q = poQuery(rows.map((r) => ({ variantId: r.variantId, locationId: r.locationId, qty: 1 })));
+		// resolve() builds the path; only the query string is appended.
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		goto(`${resolve('/(admin)/admin/shop/purchase-orders/new')}?${q}`);
+	}
 
 	function availableTone(r: Row): string {
 		if (r.available <= 0) return 'text-[color:var(--admin-critical-text)]';
@@ -237,6 +260,7 @@
 		{ key: 'committed', header: m.inv_col_committed(), align: 'right', numeric: true, sortable: true, cell: committedCell, priority: 2 },
 		{ key: 'available', header: m.inv_col_available(), align: 'right', numeric: true, sortable: true, cell: availableCell },
 		{ key: 'on_hand', header: m.inv_col_on_hand(), align: 'right', numeric: true, sortable: true, cell: onHandCell },
+		{ key: 'incoming', header: m.inv_col_incoming(), align: 'right', numeric: true, sortable: true, cell: incomingCell, priority: 2 },
 		{
 			key: 'actions',
 			header: m.inv_col_actions(),
@@ -295,6 +319,10 @@
 	{/if}
 {/snippet}
 
+{#snippet incomingCell(r: Row)}
+	<span class="whitespace-nowrap {r.incoming > 0 ? '' : 'text-muted-foreground'}" title={m.inv_incoming_help()}>{n(r.incoming)}</span>
+{/snippet}
+
 {#snippet actionsCell(r: Row)}
 	<ActionMenu items={rowActions(r)} label={m.admin_row_actions({ name: rowName(r) })} iconOnly variant="ghost" size="sm" />
 {/snippet}
@@ -311,6 +339,7 @@
 		<span class="font-medium {availableTone(r)}">{m.inv_col_available()} {n(r.available)}</span>
 		<span class="text-muted-foreground">{m.inv_col_on_hand()} {n(r.onHand)}</span>
 		<span class="text-muted-foreground">{m.inv_col_committed()} {n(r.reserved)}</span>
+		{#if r.incoming > 0}<span class="text-muted-foreground">{m.inv_col_incoming()} {n(r.incoming)}</span>{/if}
 	</span>
 	<span class="mt-2 flex flex-wrap items-center gap-2">
 		{#if r.managed}
@@ -354,6 +383,7 @@
 	backHref={resolve('/(admin)/admin/shop/products')}
 	backLabel={m.shop_admin_products()}
 	secondaryActions={[
+		{ label: m.po_title(), icon: ClipboardList, href: resolve('/(admin)/admin/shop/purchase-orders') },
 		{ label: m.shop_prod_import_csv(), icon: FileUp, href: resolve('/(admin)/admin/shop/inventory/import') },
 		{ label: m.shop_admin_export_csv(), icon: Download, href: exportHref }
 	]}
@@ -389,6 +419,20 @@
 		</div>
 	</section>
 
+	{#if data.reorder.length && !data.stockOwner}
+		<div class="mb-[var(--admin-space-section)]">
+			<Banner tone="attention">
+				{m.inv_reorder_hint({ count: n(data.reorder.length) })}
+				{#snippet action()}
+					<Button variant="outline" size="sm" href={`${resolve('/(admin)/admin/shop/purchase-orders/new')}?${poQuery(data.reorder)}`}>
+						<ClipboardList aria-hidden="true" />
+						{m.inv_reorder_create()}
+					</Button>
+				{/snippet}
+			</Banner>
+		</div>
+	{/if}
+
 	<IndexTable
 		caption={m.inv_title()}
 		{columns}
@@ -414,6 +458,10 @@
 			<Button variant="outline" size="sm" onclick={() => openAdjust(null)}>
 				<SlidersHorizontal aria-hidden="true" />
 				{m.inv_adjust_many({ count: n(selected.length) })}
+			</Button>
+			<Button variant="outline" size="sm" onclick={createPoForSelection}>
+				<ClipboardList aria-hidden="true" />
+				{m.inv_create_po()}
 			</Button>
 		{/snippet}
 		{#snippet empty()}

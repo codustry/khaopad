@@ -42,6 +42,7 @@ const SORTABLE = [
   "on_hand",
   "committed",
   "available",
+  "incoming",
 ] as const;
 const COMPARATORS = {
   product: byString<InventoryRow>((r) => r.productTitle),
@@ -49,6 +50,7 @@ const COMPARATORS = {
   on_hand: byNumber<InventoryRow>((r) => r.onHand),
   committed: byNumber<InventoryRow>((r) => r.reserved),
   available: byNumber<InventoryRow>((r) => r.available),
+  incoming: byNumber<InventoryRow>((r) => r.incoming),
 };
 
 function guard(user: App.Locals["user"]) {
@@ -78,7 +80,24 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
     sort,
     dir,
   );
+  // "Create PO for these" on the low / out of stock view (#368 part 4):
+  // every matching row the shop manages itself, with a suggested qty
+  // that brings it back to twice the low-stock line, net of Incoming.
+  const reorder = query.stock
+    ? matching
+        .filter((r) => !r.managed)
+        .slice(0, 200)
+        .map((r) => ({
+          variantId: r.variantId,
+          locationId: r.locationId,
+          qty: Math.max(
+            1,
+            LOW_STOCK_THRESHOLD * 2 - Math.max(r.available, 0) - r.incoming,
+          ),
+        }))
+    : [];
   return {
+    reorder,
     rows: matching.slice(
       (page - 1) * INVENTORY_PAGE_SIZE,
       page * INVENTORY_PAGE_SIZE,

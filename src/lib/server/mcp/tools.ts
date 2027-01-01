@@ -39,6 +39,13 @@ import { DEFAULT_LOCALE } from "$lib/i18n";
 import { loadHistory } from "$lib/server/shop/inventory-admin";
 import { listLocationSummaries } from "$lib/server/shop/locations-admin";
 import { fulfilmentLocationId } from "$plugins/shop/locations";
+import {
+  getPurchaseOrder,
+  isPoStatus,
+  listPurchaseOrders,
+  listSuppliers,
+} from "$plugins/shop/purchase-orders";
+import { poJson, supplierJson } from "$lib/server/admin-api/purchasing";
 
 export interface ToolContext {
   principal: McpPrincipal;
@@ -794,6 +801,135 @@ const listLocationsTool: McpTool = {
   },
 };
 
+const listSuppliersTool: McpTool = {
+  name: "list_suppliers",
+  title: "Suppliers",
+  description:
+    "Every supplier with Thai tax ID and branch, contact, address and payment terms.",
+  inputSchema: obj({}),
+  annotations: READ,
+  minRole: "admin",
+  keyScope: "inventory:read",
+  needsShop: true,
+  async run(ctx) {
+    const rows = await listSuppliers(ctx.d1);
+    return {
+      text:
+        rows
+          .map(
+            (s) =>
+              `- ${s.name} (${s.id})${s.taxId ? ` — tax ID ${s.taxId}/${s.branch ?? "00000"}` : ""}${s.paymentTerms ? ` — ${s.paymentTerms}` : ""}${s.active ? "" : " — off"}`,
+          )
+          .join("\n") || "No suppliers yet.",
+      structured: { items: rows.map(supplierJson) },
+    };
+  },
+};
+
+const listPurchaseOrdersTool: McpTool = {
+  name: "list_purchase_orders",
+  title: "Purchase orders",
+  description:
+    "Purchase orders, newest first. Filter by status (open = draft, ordered or partial) or search by number, supplier or SKU.",
+  inputSchema: obj({
+    status: {
+      type: "string",
+      enum: [
+        "open",
+        "draft",
+        "ordered",
+        "partial",
+        "received",
+        "closed",
+        "cancelled",
+      ],
+    },
+    query: { type: "string", maxLength: 100 },
+    limit: limitProp,
+  }),
+  annotations: READ,
+  minRole: "admin",
+  keyScope: "inventory:read",
+  needsShop: true,
+  async run(ctx, args) {
+    const status = str(args, "status", { max: 20 }) ?? "";
+    if (status && status !== "open" && !isPoStatus(status))
+      throw new ToolInputError("unknown status");
+    const limit = int(args, "limit", { min: 1, max: 50, fallback: 20 })!;
+    const rows = await listPurchaseOrders(
+      ctx.d1,
+      {
+        status: status as "open" | "",
+        q: str(args, "query", { max: 100 }),
+      },
+      limit,
+    );
+    return {
+      text:
+        rows
+          .map(
+            (p) =>
+              `- ${p.number} (${p.id}) ${p.status} — ${p.supplierName ?? "no supplier"} — ${p.unitsReceived}/${p.unitsOrdered} received${p.expectedAt ? ` — expected ${p.expectedAt}` : ""}`,
+          )
+          .join("\n") || "No purchase orders.",
+      structured: {
+        items: rows.map((p) => ({
+          id: p.id,
+          number: p.number,
+          status: p.status,
+          supplier_name: p.supplierName,
+          location: p.locationId,
+          units_ordered: p.unitsOrdered,
+          units_received: p.unitsReceived,
+          total_satang: p.totalSatang,
+          expected_at: p.expectedAt,
+        })),
+      },
+    };
+  },
+};
+
+const getPurchaseOrderTool: McpTool = {
+  name: "get_purchase_order",
+  title: "Purchase order",
+  description:
+    "One purchase order by id or number (PO-0001): lines with ordered, received and unit cost, and each receipt.",
+  inputSchema: obj({
+    id: { type: "string", maxLength: 64 },
+    number: { type: "string", maxLength: 20 },
+  }),
+  annotations: READ,
+  minRole: "admin",
+  keyScope: "inventory:read",
+  needsShop: true,
+  async run(ctx, args) {
+    const id = str(args, "id", { max: 64 });
+    const number = str(args, "number", { max: 20 });
+    if (!id === !number)
+      throw new ToolInputError('pass exactly one of "id" or "number"');
+    const poId =
+      id ??
+      (
+        await ctx.d1
+          .prepare(`SELECT id FROM shop_purchase_orders WHERE number = ?1`)
+          .bind(number!.trim().toUpperCase())
+          .first<{ id: string }>()
+      )?.id;
+    const po = poId ? await getPurchaseOrder(ctx.d1, poId) : null;
+    if (!po) throw new ToolInputError("no such purchase order");
+    return {
+      text: [
+        `${po.number} — ${po.status} — ${po.supplierName ?? "no supplier"} → ${po.locationName}`,
+        ...po.lines.map(
+          (l) =>
+            `- ${l.title}${l.sku ? ` (${l.sku})` : ""}: ${l.qtyReceived}/${l.qtyOrdered}${l.unitCostSatang !== null ? ` at ${(l.unitCostSatang / 100).toFixed(2)} ${po.currency}` : ""}`,
+        ),
+      ].join("\n"),
+      structured: poJson(po),
+    };
+  },
+};
+
 function orderSummary(o: ShopOrder, pii: boolean) {
   return {
     id: o.id,
@@ -1054,6 +1190,9 @@ export const READ_TOOLS: McpTool[] = [
   getInventory,
   listStockMovements,
   listLocationsTool,
+  listSuppliersTool,
+  listPurchaseOrdersTool,
+  getPurchaseOrderTool,
   listOrders,
   getOrder,
   salesSummary,
