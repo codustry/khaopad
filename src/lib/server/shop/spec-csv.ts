@@ -1,5 +1,6 @@
 /**
- * Bulk import of shop product spec values from CSV (#194).
+ * Bulk import of spec values from CSV: shop products (#194) and
+ * registry entries (#386). One set of rules; only the matching differs.
  *
  * Same two steps as the products import (#365): `planSpecImport` is
  * read-only and is what the Preview shows; `applySpecImport` takes a
@@ -14,6 +15,9 @@
  *
  * - A row is matched to a product by SKU (any of its variants) or slug.
  *   When both are given they must name the same product.
+ * - For registry entries (#386) the columns are `collection,entry,...`:
+ *   the collection's API id plus the entry's slug. Entries without a
+ *   slug can't be matched.
  * - `family` (optional) sets the product's own spec family.
  * - A blank `value` keeps what is stored. Nothing is ever deleted.
  * - Values are checked by the attribute service, exactly like the spec
@@ -54,7 +58,33 @@ export const SPEC_CSV_HEADER = [
   "qualifier",
   "locale",
 ] as const;
-type Field = (typeof SPEC_CSV_HEADER)[number];
+/** #386: the registry-entry variant of the columns. */
+export const ENTRY_SPEC_CSV_HEADER = [
+  "collection",
+  "entry",
+  "family",
+  "attribute",
+  "value",
+  "max",
+  "unit",
+  "qualifier",
+  "locale",
+] as const;
+
+/** What a file's rows are matched against. */
+export type SpecImportTarget = "product" | "entry";
+
+type Field =
+  (typeof SPEC_CSV_HEADER)[number] | (typeof ENTRY_SPEC_CSV_HEADER)[number];
+
+const ENTRY_HEADER_ALIASES: Record<string, Field> = {
+  collection: "collection",
+  content_type: "collection",
+  "content type": "collection",
+  entry: "entry",
+  entry_slug: "entry",
+  slug: "entry",
+};
 
 const HEADER_ALIASES: Record<string, Field> = {
   sku: "sku",
@@ -81,6 +111,9 @@ export type SpecCsvRow = {
   line: number;
   sku: string;
   slug: string;
+  /** #386, entry files: collection API id and entry slug. */
+  collection: string;
+  entry: string;
   family: string;
   attribute: string;
   value: string;
@@ -102,7 +135,10 @@ export type SpecParseResult =
         | "too_large";
     };
 
-export function parseSpecCsv(text: string): SpecParseResult {
+export function parseSpecCsv(
+  text: string,
+  target: SpecImportTarget = "product",
+): SpecParseResult {
   if (text.length > SPEC_IMPORT_MAX_BYTES) {
     return { ok: false, error: "too_large" };
   }
@@ -112,11 +148,19 @@ export function parseSpecCsv(text: string): SpecParseResult {
   );
   if (table.length === 0) return { ok: false, error: "empty" };
   const index = new Map<Field, number>();
+  const aliases =
+    target === "entry"
+      ? { ...HEADER_ALIASES, ...ENTRY_HEADER_ALIASES }
+      : HEADER_ALIASES;
   table[0].forEach((h, i) => {
-    const f = HEADER_ALIASES[h.trim().toLowerCase()];
+    const f = aliases[h.trim().toLowerCase()];
     if (f && !index.has(f)) index.set(f, i);
   });
-  if (!index.has("sku") && !index.has("slug")) {
+  const matchable =
+    target === "entry"
+      ? index.has("collection") && index.has("entry")
+      : index.has("sku") || index.has("slug");
+  if (!matchable) {
     return { ok: false, error: "no_match_column" };
   }
   if (!index.has("attribute") && !index.has("family")) {
@@ -136,6 +180,8 @@ export function parseSpecCsv(text: string): SpecParseResult {
     line: i + 2,
     sku: cell(r, "sku"),
     slug: cell(r, "slug").toLowerCase(),
+    collection: cell(r, "collection"),
+    entry: cell(r, "entry").toLowerCase(),
     family: cell(r, "family"),
     attribute: cell(r, "attribute"),
     value: cell(r, "value"),
@@ -234,6 +280,7 @@ export function inputForRow(
 
 export type SpecRowError =
   | "no_key"
+  | "entry_not_found"
   | "product_not_found"
   | "key_conflict"
   | "unknown_attribute"
@@ -254,8 +301,9 @@ type StoredValue = {
 
 export type SpecPlanRow = {
   line: number;
-  /** What the file used to name the product: SKU, else slug. */
+  /** What the file used to name the row: SKU, else slug (entries: collection/slug). */
   ref: string;
+  /** Product title, or an entry's title / name / slug. */
   productTitle: string | null;
   kind: "create" | "update" | "unchanged" | "error";
   attribute: string | null;
@@ -277,6 +325,8 @@ export type SpecPlanRow = {
 };
 
 export type SpecImportPlan = {
+  /** `shop_product` or `entry`: what the rows write to. */
+  entityType: string;
   rows: SpecPlanRow[];
   counts: Record<SpecPlanRow["kind"], number>;
   /** Products whose own family the import sets. */
@@ -384,16 +434,23 @@ function sameStored(
   );
 }
 
-export async function planSpecImport(
+/** How a file's rows find their entity: ids, titles and the per-row match. */
+type Matcher = {
+  entityType: string;
+  ids: string[];
+  titles: Map<string, string>;
+  ref: (r: SpecCsvRow) => string;
+  match: (r: SpecCsvRow) => { id: string } | { error: SpecRowError };
+};
+
+async function productMatcher(
   d1: D1Database,
-  service: AttributeService,
   rows: SpecCsvRow[],
-  locale = "en",
-): Promise<SpecImportPlan> {
+  locale: string,
+): Promise<Matcher> {
   const skus = [...new Set(rows.map((r) => r.sku).filter(Boolean))];
   const slugs = [...new Set(rows.map((r) => r.slug).filter(Boolean))];
-
-  const [bySku, bySlug, defs, families, labels] = await Promise.all([
+  const [bySku, bySlug] = await Promise.all([
     chunked(skus, (chunk, ph) =>
       d1
         .prepare(
@@ -412,33 +469,126 @@ export async function planSpecImport(
         .all<{ slug: string; productId: string }>()
         .then((r) => r.results ?? []),
     ),
+  ]);
+  const skuMap = new Map(bySku.map((r) => [r.sku, r.productId]));
+  const slugMap = new Map(bySlug.map((r) => [r.slug, r.productId]));
+  const ids = [...new Set([...skuMap.values(), ...slugMap.values()])];
+  const titles = await chunked(ids, (chunk, ph) =>
+    d1
+      .prepare(
+        `SELECT p.id AS id, coalesce(own.title, en.title, p.slug) AS title
+           FROM shop_products p
+           LEFT JOIN shop_product_localizations own
+             ON own.product_id = p.id AND own.locale = ?${chunk.length + 1}
+           LEFT JOIN shop_product_localizations en
+             ON en.product_id = p.id AND en.locale = 'en'
+          WHERE p.id IN (${ph})`,
+      )
+      .bind(...chunk, locale)
+      .all<{ id: string; title: string }>()
+      .then((r) => r.results ?? []),
+  );
+  return {
+    entityType: "shop_product",
+    ids,
+    titles: new Map(titles.map((t) => [t.id, t.title])),
+    ref: (r) => r.sku || r.slug,
+    match: (r) => {
+      if (!r.sku && !r.slug) return { error: "no_key" };
+      const viaSku = r.sku ? skuMap.get(r.sku) : undefined;
+      const viaSlug = r.slug ? slugMap.get(r.slug) : undefined;
+      if ((r.sku && !viaSku) || (r.slug && !viaSlug)) {
+        return { error: "product_not_found" };
+      }
+      if (viaSku && viaSlug && viaSku !== viaSlug) {
+        return { error: "key_conflict" };
+      }
+      return { id: (viaSku ?? viaSlug)! };
+    },
+  };
+}
+
+/** #386: registry entries, by collection API id + entry slug. */
+async function entryMatcher(
+  d1: D1Database,
+  rows: SpecCsvRow[],
+  locale: string,
+): Promise<Matcher> {
+  const collections = [
+    ...new Set(rows.map((r) => r.collection).filter(Boolean)),
+  ];
+  const found = await chunked(collections, (chunk, ph) =>
+    d1
+      .prepare(
+        `SELECT e.id AS id, c.api_id AS collection, e.slug AS slug,
+                coalesce(
+                  json_extract(own.data_json, '$.title'), json_extract(own.data_json, '$.name'),
+                  json_extract(e.data_json, '$.title'), json_extract(e.data_json, '$.name')
+                ) AS title
+           FROM entries e JOIN collections c ON c.id = e.collection_id
+           LEFT JOIN entry_localizations own
+             ON own.entry_id = e.id AND own.locale = ?${chunk.length + 1}
+          WHERE c.api_id IN (${ph}) AND e.slug IS NOT NULL`,
+      )
+      .bind(...chunk, locale)
+      .all<{
+        id: string;
+        collection: string;
+        slug: string;
+        title: unknown;
+      }>()
+      .then((r) => r.results ?? []),
+  );
+  const key = (collection: string, slug: string) =>
+    `${collection}\u0000${slug.toLowerCase()}`;
+  const byKey = new Map(found.map((e) => [key(e.collection, e.slug), e.id]));
+  const wanted = new Set(
+    rows
+      .filter((r) => r.collection && r.entry)
+      .map((r) => key(r.collection, r.entry)),
+  );
+  const matched = found.filter((e) => wanted.has(key(e.collection, e.slug)));
+  return {
+    entityType: "entry",
+    ids: matched.map((e) => e.id),
+    // The entry's own title or name when it has one, else its slug.
+    titles: new Map(
+      matched.map((e) => [
+        e.id,
+        typeof e.title === "string" && e.title ? e.title : e.slug,
+      ]),
+    ),
+    ref: (r) => (r.collection || r.entry ? `${r.collection}/${r.entry}` : ""),
+    match: (r) => {
+      if (!r.collection || !r.entry) return { error: "no_key" };
+      const id = byKey.get(key(r.collection, r.entry));
+      return id ? { id } : { error: "entry_not_found" };
+    },
+  };
+}
+
+export async function planSpecImport(
+  d1: D1Database,
+  service: AttributeService,
+  rows: SpecCsvRow[],
+  locale = "en",
+  target: SpecImportTarget = "product",
+): Promise<SpecImportPlan> {
+  const [matcher, defs, families, labels] = await Promise.all([
+    target === "entry"
+      ? entryMatcher(d1, rows, locale)
+      : productMatcher(d1, rows, locale),
     service.listAttributes(),
     service.listFamilies(),
     service.attributeLabels(locale),
   ]);
-  const skuMap = new Map(bySku.map((r) => [r.sku, r.productId]));
-  const slugMap = new Map(bySlug.map((r) => [r.slug, r.productId]));
+  const { entityType } = matcher;
   const defByKey = new Map(defs.map((a) => [a.key, a]));
   const defById = new Map(defs.map((a) => [a.id, a]));
   const familyKeys = new Set(families.map((f) => f.key));
 
-  const productIds = [...new Set([...skuMap.values(), ...slugMap.values()])];
-  const [titles, stored, ownFamilies] = await Promise.all([
-    chunked(productIds, (chunk, ph) =>
-      d1
-        .prepare(
-          `SELECT p.id AS id, coalesce(own.title, en.title, p.slug) AS title
-             FROM shop_products p
-             LEFT JOIN shop_product_localizations own
-               ON own.product_id = p.id AND own.locale = ?${chunk.length + 1}
-             LEFT JOIN shop_product_localizations en
-               ON en.product_id = p.id AND en.locale = 'en'
-            WHERE p.id IN (${ph})`,
-        )
-        .bind(...chunk, locale)
-        .all<{ id: string; title: string }>()
-        .then((r) => r.results ?? []),
-    ),
+  const productIds = matcher.ids;
+  const [stored, ownFamilies] = await Promise.all([
     chunked(productIds, (chunk, ph) =>
       d1
         .prepare(
@@ -447,9 +597,9 @@ export async function planSpecImport(
                   value_unit AS valueUnit, value_text AS valueText,
                   value_json AS valueJson, value_bool AS valueBool
              FROM attribute_values
-            WHERE entity_type = 'shop_product' AND entity_id IN (${ph})`,
+            WHERE entity_type = ?${chunk.length + 1} AND entity_id IN (${ph})`,
         )
-        .bind(...chunk)
+        .bind(...chunk, entityType)
         .all<StoredValue & { entityId: string; attributeId: string }>()
         .then((r) => r.results ?? []),
     ),
@@ -458,14 +608,14 @@ export async function planSpecImport(
         .prepare(
           `SELECT ef.entity_id AS entityId, f.key AS familyKey
              FROM entity_families ef JOIN attribute_families f ON f.id = ef.family_id
-            WHERE ef.entity_type = 'shop_product' AND ef.entity_id IN (${ph})`,
+            WHERE ef.entity_type = ?${chunk.length + 1} AND ef.entity_id IN (${ph})`,
         )
-        .bind(...chunk)
+        .bind(...chunk, entityType)
         .all<{ entityId: string; familyKey: string }>()
         .then((r) => r.results ?? []),
     ),
   ]);
-  const titleById = new Map(titles.map((t) => [t.id, t.title]));
+  const titleById = matcher.titles;
   const familyById = new Map(ownFamilies.map((f) => [f.entityId, f.familyKey]));
   const storedKey = (pid: string, attrKey: string, loc: string, q: string) =>
     `${pid}\u0000${attrKey}\u0000${loc}\u0000${q}`;
@@ -485,7 +635,7 @@ export async function planSpecImport(
   for (const r of rows) {
     const base: SpecPlanRow = {
       line: r.line,
-      ref: r.sku || r.slug,
+      ref: matcher.ref(r),
       productTitle: null,
       kind: "error",
       attribute: r.attribute || null,
@@ -501,21 +651,12 @@ export async function planSpecImport(
     const fail = (error: SpecRowError, message: string | null = null) =>
       out.push({ ...base, error, message });
 
-    if (!r.sku && !r.slug) {
-      fail("no_key");
+    const matched = matcher.match(r);
+    if ("error" in matched) {
+      fail(matched.error);
       continue;
     }
-    const viaSku = r.sku ? skuMap.get(r.sku) : undefined;
-    const viaSlug = r.slug ? slugMap.get(r.slug) : undefined;
-    if ((r.sku && !viaSku) || (r.slug && !viaSlug)) {
-      fail("product_not_found");
-      continue;
-    }
-    if (viaSku && viaSlug && viaSku !== viaSlug) {
-      fail("key_conflict");
-      continue;
-    }
-    const productId = (viaSku ?? viaSlug)!;
+    const productId = matched.id;
     base.productId = productId;
     base.productTitle = titleById.get(productId) ?? null;
 
@@ -587,6 +728,7 @@ export async function planSpecImport(
   const counts = { create: 0, update: 0, unchanged: 0, error: 0 };
   for (const row of out) counts[row.kind] += 1;
   return {
+    entityType,
     rows: out,
     counts,
     familyChanges: out.filter((r) => r.family !== null).length,
@@ -632,7 +774,7 @@ export async function applySpecImport(
   for (const row of plan.rows) {
     if (!row.family || !row.productId) continue;
     try {
-      await service.assignFamily("shop_product", row.productId, row.family.to);
+      await service.assignFamily(plan.entityType, row.productId, row.family.to);
       note(row.productId).family = row.family.to;
       result.families += 1;
     } catch (err) {
@@ -650,7 +792,7 @@ export async function applySpecImport(
   try {
     result.values = await service.setValuesBatch(
       writes.map((r) => ({
-        entityType: "shop_product",
+        entityType: plan.entityType,
         entityId: r.productId!,
         attributeKey: r.attribute!,
         input: r.input!,
@@ -668,8 +810,11 @@ export async function applySpecImport(
     });
   }
 
+  // Same audit actions the spec panels write.
+  const action =
+    plan.entityType === "entry" ? "entry.update" : "product.updated";
   for (const [productId, t] of touched) {
-    await logAudit(d1, userId, "product.updated", productId, {
+    await logAudit(d1, userId, action, productId, {
       change: "specs",
       via: "csv_import",
       values: t.values,
@@ -719,37 +864,84 @@ export async function exportSpecValuesCsv(
   const lines = (rows.results ?? []).flatMap((r) => {
     const attr = defs.get(r.attributeId);
     if (!attr) return [];
-    const qualifier = r.qualifier === UNQUALIFIED_SENTINEL ? "" : r.qualifier;
-    const loc = r.locale === NON_LOCALIZED_SENTINEL ? "" : r.locale;
-    let value = storedDisplay(attr, r);
-    let max = "";
-    let unit = "";
-    if (attr.dataType === "measurement" || attr.dataType === "number") {
-      // Split back into the value / max / unit columns.
-      unit = attr.dataType === "measurement" ? (r.valueUnit ?? "") : "";
-      const bare = unit ? value.slice(0, -(unit.length + 1)) : value;
-      const [lo, hi] = bare.split("–");
-      value = lo;
-      max = hi ?? "";
-    }
-    // Numbers as numbers, so the CSV writer doesn't quote-guard "-5".
-    const asNum = (v: string) =>
-      v !== "" && Number.isFinite(Number(v)) ? Number(v) : v;
-    return [
-      [
-        r.sku ?? "",
-        r.slug,
-        r.family ?? "",
-        attr.key,
-        attr.dataType === "number" || attr.dataType === "measurement"
-          ? asNum(value)
-          : value,
-        asNum(max),
-        unit,
-        qualifier,
-        loc,
-      ],
-    ];
+    return [[r.sku ?? "", r.slug, r.family ?? "", ...valueCells(attr, r)]];
   });
   return toCsv([...SPEC_CSV_HEADER], lines);
+}
+
+/**
+ * The attribute, value, max, unit, qualifier and locale cells of one
+ * stored value, exactly as the import reads them back.
+ */
+function valueCells(
+  attr: AttributeDefinition,
+  r: StoredValue,
+): (string | number)[] {
+  const qualifier = r.qualifier === UNQUALIFIED_SENTINEL ? "" : r.qualifier;
+  const loc = r.locale === NON_LOCALIZED_SENTINEL ? "" : r.locale;
+  let value = storedDisplay(attr, r);
+  let max = "";
+  let unit = "";
+  if (attr.dataType === "measurement" || attr.dataType === "number") {
+    // Split back into the value / max / unit columns.
+    unit = attr.dataType === "measurement" ? (r.valueUnit ?? "") : "";
+    const bare = unit ? value.slice(0, -(unit.length + 1)) : value;
+    const [lo, hi] = bare.split("–");
+    value = lo;
+    max = hi ?? "";
+  }
+  // Numbers as numbers, so the CSV writer doesn't quote-guard "-5".
+  const asNum = (v: string) =>
+    v !== "" && Number.isFinite(Number(v)) ? Number(v) : v;
+  return [
+    attr.key,
+    attr.dataType === "number" || attr.dataType === "measurement"
+      ? asNum(value)
+      : value,
+    asNum(max),
+    unit,
+    qualifier,
+    loc,
+  ];
+}
+
+/**
+ * #386: every spec value on registry entries, in the entry import's
+ * columns (`collection,entry,...`). Entries without a slug can't be
+ * imported back, so they are left out.
+ */
+export async function exportEntrySpecValuesCsv(
+  d1: D1Database,
+  service: AttributeService,
+): Promise<string> {
+  const defs = new Map((await service.listAttributes()).map((a) => [a.id, a]));
+  const rows = await d1
+    .prepare(
+      `SELECT c.api_id AS collection, e.slug AS slug,
+              (SELECT f.key FROM entity_families ef JOIN attribute_families f ON f.id = ef.family_id
+                WHERE ef.entity_type = 'entry' AND ef.entity_id = e.id) AS family,
+              av.attribute_id AS attributeId, av.locale, av.qualifier,
+              av.value_number_min AS valueNumberMin, av.value_number_max AS valueNumberMax,
+              av.value_unit AS valueUnit, av.value_text AS valueText,
+              av.value_json AS valueJson, av.value_bool AS valueBool
+         FROM attribute_values av
+         JOIN entries e ON e.id = av.entity_id
+         JOIN collections c ON c.id = e.collection_id
+        WHERE av.entity_type = 'entry' AND e.slug IS NOT NULL
+        ORDER BY c.api_id, e.slug, av.attribute_id, av.qualifier, av.locale`,
+    )
+    .all<
+      StoredValue & {
+        collection: string;
+        slug: string;
+        family: string | null;
+        attributeId: string;
+      }
+    >();
+  const lines = (rows.results ?? []).flatMap((r) => {
+    const attr = defs.get(r.attributeId);
+    if (!attr) return [];
+    return [[r.collection, r.slug, r.family ?? "", ...valueCells(attr, r)]];
+  });
+  return toCsv([...ENTRY_SPEC_CSV_HEADER], lines);
 }
