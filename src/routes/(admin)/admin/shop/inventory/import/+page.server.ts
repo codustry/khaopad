@@ -4,13 +4,15 @@
  * Two steps, never one (same as the product CSV): `?/preview` is the
  * dry run and returns the diff; `?/apply` takes the same CSV back, plans
  * it again against current stock and writes each change as a `count`
- * movement. Admin and super admin.
+ * movement. Optional reorder_point / reorder_qty columns (#368 part 6)
+ * set each variant's reorder settings. Admin and super admin.
  */
 import { listLocations } from "$plugins/shop/locations";
 import { error, fail, redirect } from "@sveltejs/kit";
 import { hasRole } from "$lib/server/auth/permissions";
 import { stockOwner } from "$lib/server/connectors/tonbab";
 import {
+  LOW_STOCK_THRESHOLD,
   STOCK_CSV_MAX_BYTES,
   applyStockImport,
   parseStockCsv,
@@ -37,6 +39,7 @@ export const load: PageServerLoad = async ({ locals, platform }) => {
   return {
     stockOwner: owner?.name ?? null,
     maxBytes: STOCK_CSV_MAX_BYTES,
+    lowStockThreshold: LOW_STOCK_THRESHOLD,
     locations: locations.map((l) => ({ id: l.id, name: l.name })),
   };
 };

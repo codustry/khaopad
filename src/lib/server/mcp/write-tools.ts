@@ -55,6 +55,13 @@ import {
 } from "$lib/server/shop/stock-ops-admin";
 import { getTransfer } from "$plugins/shop/transfers";
 import { getLocation } from "$plugins/shop/locations";
+import {
+  parseReorderValue,
+  saveReorderSettings,
+  type ReorderUpdate,
+} from "$lib/server/shop/reorder";
+import { saveCostMethod } from "$lib/server/shop/purchasing-admin";
+import { getCostMethod } from "$plugins/shop/purchase-orders";
 import { int, oneOf, str, ToolInputError } from "./args";
 import { sha256Hex } from "./crypto";
 import type { McpTool, ToolContext, ToolResult } from "./tools";
@@ -1340,6 +1347,160 @@ const recordStockCountTool: McpTool = {
   },
 };
 
+// ─── Reorder points and cost method (#368 part 6) ────────────
+
+const setReorderPointTool: McpTool = {
+  name: "set_reorder_point",
+  title: "Set reorder points",
+  description:
+    "Set the reorder point (low stock at or below it) and the optional reorder qty (what to order) for up to 100 variants, by sku or variant_id. null clears a value, so the store's low-stock line applies. Planning data only: no stock moves, so one step.",
+  inputSchema: obj(
+    {
+      items: {
+        type: "array",
+        minItems: 1,
+        maxItems: 100,
+        items: {
+          type: "object",
+          properties: {
+            sku: { type: "string" },
+            variant_id: { type: "string" },
+            reorder_point: {
+              type: ["integer", "null"],
+              minimum: 0,
+              maximum: 1000000,
+            },
+            reorder_qty: {
+              type: ["integer", "null"],
+              minimum: 0,
+              maximum: 1000000,
+            },
+          },
+          additionalProperties: false,
+        },
+      },
+    },
+    ["items"],
+  ),
+  annotations: WRITE,
+  minRole: "admin",
+  keyScope: "inventory:write",
+  needsShop: true,
+  async run(ctx, args) {
+    const raw = Array.isArray(args.items) ? args.items.slice(0, 100) : [];
+    if (!raw.length)
+      throw new ToolInputError('"items" must be a non-empty array');
+    const updates: ReorderUpdate[] = [];
+    for (const it of raw) {
+      if (!it || typeof it !== "object")
+        throw new ToolInputError("each item must be an object");
+      const o = it as Record<string, unknown>;
+      if (!("reorder_point" in o) && !("reorder_qty" in o))
+        throw new ToolInputError(
+          "each item needs reorder_point and/or reorder_qty",
+        );
+      const point = parseReorderValue(o.reorder_point);
+      const qty = parseReorderValue(o.reorder_qty);
+      if (!point.ok || !qty.ok)
+        throw new ToolInputError(
+          "reorder_point and reorder_qty must be whole numbers from 0 to 1000000, or null",
+        );
+      updates.push({
+        variantId: await variantIdBySku(ctx, o),
+        reorderPoint: point.value,
+        reorderQty: qty.value,
+      });
+    }
+    const res = await saveReorderSettings(
+      { d1: ctx.d1, actorId: ctx.principal.user?.id ?? null, via: "mcp" },
+      updates,
+    );
+    const text = res
+      .map((r) =>
+        r.ok
+          ? `- ${r.sku ?? r.variantId}: reorder point ${r.reorderPoint ?? "store default"}${r.reorderQty !== null ? `, order ${r.reorderQty}` : ""}${r.changed ? "" : " (no change)"}`
+          : `- ${r.variantId}: ${r.error === "managed" ? "stock is managed in Tonbab; change it there" : r.error === "not_found" ? "not tracked" : "bad value"}`,
+      )
+      .join("\n");
+    return {
+      text,
+      structured: {
+        updated: res.filter((r) => r.ok && r.changed).length,
+        items: res.map((r) =>
+          r.ok
+            ? {
+                variant_id: r.variantId,
+                sku: r.sku,
+                reorder_point: r.reorderPoint,
+                reorder_qty: r.reorderQty,
+                changed: r.changed,
+              }
+            : { variant_id: r.variantId, error: r.error },
+        ),
+      },
+    };
+  },
+};
+
+const setCostMethodTool: McpTool = {
+  name: "set_cost_method",
+  title: "Set cost method",
+  description:
+    "Choose how receiving a purchase order updates cost per item: average (moving average) or last (the latest unit cost). Changes future margins and inventory value, so two steps: preview, then confirm.",
+  inputSchema: obj(
+    {
+      method: { type: "string", enum: ["average", "last"] },
+      confirm: confirmProp,
+    },
+    ["method"],
+  ),
+  annotations: WRITE,
+  minRole: "admin",
+  keyScope: "inventory:write",
+  needsShop: true,
+  async run(ctx, args) {
+    const method = oneOf(args, "method", ["average", "last"] as const)!;
+    if (!method) throw new ToolInputError('"method" is required');
+    const before = await getCostMethod(ctx.d1);
+    const label = (m: string) =>
+      m === "last" ? "last cost" : "moving average";
+    if (before === method)
+      return {
+        text: `The cost method is already ${label(method)}.`,
+        structured: { method, changed: false },
+      };
+    return twoStep(
+      ctx,
+      "set_cost_method",
+      args,
+      [before, method],
+      {
+        text: `Cost method: ${label(before)} → ${label(method)}. Applies to purchase orders received from now on; costs already stored stay.`,
+        structured: { from: before, to: method },
+      },
+      async () => {
+        const res = await saveCostMethod(
+          {
+            d1: ctx.d1,
+            actorId: ctx.principal.user?.id ?? null,
+            via: "mcp",
+          },
+          method,
+        );
+        if (!res.ok) throw new ToolInputError("bad method");
+        return {
+          text: `Cost method is now ${label(res.method)}.`,
+          structured: {
+            id: "shopCostMethod",
+            method: res.method,
+            changed: true,
+          },
+        };
+      },
+    );
+  },
+};
+
 export const WRITE_TOOLS: McpTool[] = [
   createArticleDraft,
   updateArticle,
@@ -1356,4 +1517,6 @@ export const WRITE_TOOLS: McpTool[] = [
   createTransferTool,
   moveTransferTool,
   recordStockCountTool,
+  setReorderPointTool,
+  setCostMethodTool,
 ];

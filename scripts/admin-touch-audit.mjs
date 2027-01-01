@@ -74,6 +74,8 @@ const ROUTES = [
   { name: "suppliers", path: "/admin/shop/suppliers" },
   { name: "transfers", path: "/admin/shop/transfers" },
   { name: "stock-counts", path: "/admin/shop/stock-counts" },
+  { name: "stock-value", path: "/admin/reports/stock" },
+  { name: "stock-movements", path: "/admin/reports/stock/movements" },
   { name: "payments", path: "/admin/shop/payments" },
   { name: "discounts", path: "/admin/shop/discounts" },
   { name: "shipping", path: "/admin/shop/shipping" },
