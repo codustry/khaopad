@@ -46,6 +46,7 @@ import type {
 } from "$lib/server/content/types";
 import { validateWebhookUrl } from "./url";
 import { eventV1Body, originConnectorOf } from "./event-v1";
+import { connectorAllowsEvent } from "$lib/server/connectors/event-capabilities";
 import { KHAOPAD_SIGNATURE_HEADER, signatureHeaderV2 } from "./signature";
 import { classifyResponse, nextState, type AttemptOutcome } from "./policy";
 
@@ -133,6 +134,13 @@ export async function dispatchEvent(
   const origin = originConnectorOf(opts.payload);
   webhooks = webhooks.filter(
     (wh) => !(wh.connectorId && wh.connectorId === origin),
+  );
+  // #407: a connector only hears the events its capabilities name
+  // (order.* needs orders.export). Other subscriptions are not gated.
+  webhooks = webhooks.filter(
+    (wh) =>
+      !wh.connectorId ||
+      connectorAllowsEvent(wh.connectorCapabilities, opts.event),
   );
   if (webhooks.length > 0) {
     const eventId =
