@@ -108,6 +108,8 @@
     "shop_csv_help_columns": "Names the CSV column headers the import reads; they must be typed as-is.",
     "shop_csv_stock_owned_banner": "Names the \"stock\" CSV column header, which must be typed as-is.",
     "shop_spec_csv_help_match": "Names the CSV column \"slug\", which must be typed as is.",
+    "admin_spec_csv_help_match_entries": "Names the entry slug, the registry's own term shown next to the field.",
+    "admin_spec_csv_row_entry_not_found": "Names the entry slug, the registry's own term shown next to the field.",
     "shop_spec_csv_help_values": "Names the CSV column \"family\", which must be typed as is."
   },
   "files": {
@@ -152,7 +154,7 @@
       "InputGroup · Tooltip": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only).",
       "https://": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only)."
     },
-    "src/routes/(admin)/admin/shop/products/import-specs/+page.svelte": {
+    "src/lib/components/admin/specs/SpecCsvImport.svelte": {
       "· &nbsp;( ) &nbsp;[ ]": "Separators around the qualifier and locale codes; no words."
     }
   }
