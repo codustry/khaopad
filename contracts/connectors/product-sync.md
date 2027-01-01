@@ -225,6 +225,10 @@ per-item result.
    is `staged`.
 5. After linking, variants are tracked by `tonbab_variant_id`, so a SKU
    renamed in Tonbab follows the variant.
+6. Links belong to one pairing. After **Disconnect** the old links stay
+   as history but no longer count: pairing again (same or another
+   Tonbab account) matches by SKU from a clean start, and the old links
+   never cause `SKU_TAKEN`.
 
 ### Lifecycle
 

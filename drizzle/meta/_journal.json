@@ -498,6 +498,13 @@
       "when": 1798790400000,
       "tag": "0081_entries_list_index",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "6",
+      "when": 1798790401000,
+      "tag": "0082_connector_variant_links_per_connector",
+      "breakpoints": true
     }
   ]
 }
