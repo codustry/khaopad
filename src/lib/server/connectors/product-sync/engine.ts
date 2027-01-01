@@ -10,9 +10,9 @@
  * and a batch never dies half-way on the Workers budget.
  */
 import { drizzle } from "drizzle-orm/d1";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
-import { siteSettings } from "$lib/server/content/schema";
+import { connectors, siteSettings } from "$lib/server/content/schema";
 import type { ContentProvider, WebhookEvent } from "$lib/server/content/types";
 import { dispatchEvent } from "$lib/server/webhooks";
 import { slugify } from "$lib/utils";
@@ -408,18 +408,30 @@ async function matchBySku(ctx: Ctx, item: ProductSyncItem): Promise<Match> {
     .where(inArray(shopProductVariants.sku, skus))
     .all();
   if (variants.length === 0) return { ok: true, productId: null };
+  // Links of a disconnected connector are history (#404): a new pairing
+  // may link the same variants again.
   const links = await db
-    .select()
+    .select({
+      connectorId: connectorVariantLinks.connectorId,
+      externalVariantId: connectorVariantLinks.externalVariantId,
+      variantId: connectorVariantLinks.variantId,
+    })
     .from(connectorVariantLinks)
+    .innerJoin(connectors, eq(connectors.id, connectorVariantLinks.connectorId))
     .where(
-      inArray(
-        connectorVariantLinks.variantId,
-        variants.map((v) => v.id),
+      and(
+        inArray(
+          connectorVariantLinks.variantId,
+          variants.map((v) => v.id),
+        ),
+        ne(connectors.status, "disconnected"),
       ),
     )
     .all();
   const own = new Set(item.variants.map((v) => v.tonbab_variant_id));
-  const taken = links.find((l) => !own.has(l.externalVariantId));
+  const taken = links.find(
+    (l) => l.connectorId !== ctx.connector.id || !own.has(l.externalVariantId),
+  );
   if (taken) {
     const sku = variants.find((v) => v.id === taken.variantId)?.sku;
     return {
@@ -492,13 +504,26 @@ async function applyToLinked(
       ? db
           .select()
           .from(connectorVariantLinks)
-          .where(inArray(connectorVariantLinks.variantId, variantIds))
+          .where(
+            and(
+              eq(connectorVariantLinks.connectorId, connector.id),
+              inArray(connectorVariantLinks.variantId, variantIds),
+            ),
+          )
           .all()
       : Promise.resolve([]),
+    // Sources of a disconnected connector are history: they must not
+    // turn off title sync after a re-pair (#404).
     db
       .select({ n: sql<number>`count(*)` })
       .from(connectorProducts)
-      .where(eq(connectorProducts.productId, productId))
+      .innerJoin(connectors, eq(connectors.id, connectorProducts.connectorId))
+      .where(
+        and(
+          eq(connectorProducts.productId, productId),
+          ne(connectors.status, "disconnected"),
+        ),
+      )
       .get(),
     loadTaxSettings(d1),
   ]);
@@ -606,6 +631,7 @@ async function applyToLinked(
       .set({ missingAt: ctx.now })
       .where(
         and(
+          eq(connectorVariantLinks.connectorId, connector.id),
           inArray(connectorVariantLinks.variantId, plan.missingVariantIds),
           isNull(connectorVariantLinks.missingAt),
         ),
@@ -1076,7 +1102,11 @@ export async function productSyncInfo(
         )
         .all()
     : [];
-  const override = rows.length === 1 ? rows[0].syncTitleDescription : null;
+  // After a re-pair the old install's rows stay as history; the
+  // per-product override follows the live source when there is one.
+  const current = live.length ? live : rows;
+  const override =
+    current.length === 1 ? current[0].syncTitleDescription : null;
   const titleSync = live.length === 1 && effectiveTitleSync(settings, override);
   const synced = rows.map((r) => r.syncedAt).filter(Boolean) as string[];
   return {
@@ -1212,11 +1242,21 @@ export async function sourcesForProducts(
     for (let i = 0; i < productIds.length; i += 90) {
       const chunk = productIds.slice(i, i + 90);
       const rows = await drizzle(d1)
-        .select()
+        .select({
+          row: connectorProducts,
+          live: sql<number>`${connectors.status} != 'disconnected'`,
+        })
         .from(connectorProducts)
+        .leftJoin(connectors, eq(connectors.id, connectorProducts.connectorId))
         .where(inArray(connectorProducts.productId, chunk))
         .all();
-      for (const r of rows) {
+      // A product re-linked after a re-pair shows its live source only;
+      // rows of a disconnected connector show when nothing else does.
+      const liveProducts = new Set(
+        rows.filter((r) => r.live).map((r) => r.row.productId),
+      );
+      for (const { row: r, live } of rows) {
+        if (!live && liveProducts.has(r.productId)) continue;
         const list = byProduct.get(r.productId as string) ?? [];
         list.push(r);
         byProduct.set(r.productId as string, list);
@@ -1226,15 +1266,25 @@ export async function sourcesForProducts(
           variantId: connectorVariantLinks.variantId,
           external: connectorVariantLinks.externalVariantId,
           productId: shopProductVariants.productId,
+          live: sql<number>`${connectors.status} != 'disconnected'`,
         })
         .from(connectorVariantLinks)
         .innerJoin(
           shopProductVariants,
           eq(shopProductVariants.id, connectorVariantLinks.variantId),
         )
+        .leftJoin(
+          connectors,
+          eq(connectors.id, connectorVariantLinks.connectorId),
+        )
         .where(inArray(shopProductVariants.productId, chunk))
         .all();
-      for (const l of links) variantExternal.set(l.variantId, l.external);
+      // Live links win over history for the same variant.
+      for (const l of links) {
+        if (l.live || !variantExternal.has(l.variantId)) {
+          variantExternal.set(l.variantId, l.external);
+        }
+      }
     }
   } catch {
     // Tables missing (migration not applied yet): no sources.

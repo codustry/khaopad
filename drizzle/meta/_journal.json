@@ -456,6 +456,13 @@
       "when": 1798269405000,
       "tag": "0075_collection_attribute_family",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "6",
+      "when": 1798269406000,
+      "tag": "0076_connector_variant_links_per_connector",
+      "breakpoints": true
     }
   ]
 }
