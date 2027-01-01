@@ -110,6 +110,8 @@ registerNavGroup({
       icon: Warehouse,
       roles: ["super_admin", "admin"],
       parent: "/admin/shop/products",
+      // #368 part 5: transfers and stock counts open from Inventory.
+      aliases: ["/admin/shop/transfers", "/admin/shop/stock-counts"],
     },
     {
       // #368 part 4: stock ordered from suppliers; Suppliers sits under it.

@@ -30,6 +30,7 @@ import {
   listLocations,
 } from "$plugins/shop/locations";
 import { incomingByLevel } from "$plugins/shop/purchase-orders";
+import { inTransitByLevel } from "$plugins/shop/transfers";
 import { LOW_STOCK_THRESHOLD } from "./admin-products";
 
 export { ADJUST_REASONS, LOW_STOCK_THRESHOLD };
@@ -58,7 +59,10 @@ export type InventoryRow = {
   /** Held for pending checkouts (Shopify "Committed"). */
   reserved: number;
   available: number;
-  /** Still to arrive on open purchase orders for this location. */
+  /**
+   * Still to arrive at this location: open purchase orders plus
+   * transfers in transit (#368 part 5).
+   */
   incoming: number;
   imageMediaId: string | null;
   /** True while Tonbab owns this variant's stock. */
@@ -108,9 +112,10 @@ export async function loadInventoryRows(
   d1: D1Database,
   locale: string,
 ): Promise<InventoryRow[]> {
-  const [owner, incoming] = await Promise.all([
+  const [owner, incoming, inTransit] = await Promise.all([
     stockOwner(d1),
     incomingByLevel(d1),
+    inTransitByLevel(d1),
   ]);
   const res = await d1
     .prepare(
@@ -147,7 +152,9 @@ export async function loadInventoryRows(
     onHand: r.onHand,
     reserved: r.reserved,
     available: r.onHand - r.reserved,
-    incoming: incoming.get(`${r.variantId}:${r.locationId}`) ?? 0,
+    incoming:
+      (incoming.get(`${r.variantId}:${r.locationId}`) ?? 0) +
+      (inTransit.get(`${r.variantId}:${r.locationId}`) ?? 0),
     imageMediaId: r.variantMedia ?? r.productMedia,
     managed: Boolean(owner && r.sku),
   }));
@@ -413,7 +420,7 @@ export type HistoryRow = {
   reason: string;
   refType: string | null;
   refId: string | null;
-  /** Order or purchase order number when the movement points at one. */
+  /** Order, purchase order, transfer or count number it points at. */
   refLabel: string | null;
   note: string | null;
   actorName: string | null;
@@ -433,7 +440,7 @@ export async function loadHistory(
   const res = await d1
     .prepare(
       `SELECT h.*, u.name AS actorName,
-              COALESCE(o.order_number, po.number) AS orderNumber
+              COALESCE(o.order_number, po.number, tr.number, sc.number) AS orderNumber
        FROM (
          SELECT m.id, m.delta, m.reason, m.ref_type AS refType, m.ref_id AS refId,
                 m.note, m.actor_id AS actorId, m.created_at AS createdAt,
@@ -446,6 +453,8 @@ export async function loadHistory(
        LEFT JOIN users u ON u.id = h.actorId
        LEFT JOIN shop_orders o ON h.refType = 'order' AND o.id = h.refId
        LEFT JOIN shop_purchase_orders po ON h.refType = 'purchase_order' AND po.id = h.refId
+       LEFT JOIN shop_stock_transfers tr ON h.refType = 'transfer' AND tr.id = h.refId
+       LEFT JOIN shop_stock_counts sc ON h.refType = 'stock_count' AND sc.id = h.refId
        ORDER BY h.createdAt DESC, h.rid DESC
        LIMIT ?3`,
     )

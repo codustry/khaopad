@@ -458,6 +458,109 @@ currency than THB leave it alone. Each line sends `inventory.adjusted`
 Audited as `purchase_order.received`. While Tonbab owns stock, every
 purchasing write returns 409 `conflict`.
 
+### `GET /transfers`, `GET /transfers/{id}`
+
+Newest first. Query: `status` (`open` = draft or in transit; or one of
+`draft`, `in_transit`, `received`, `cancelled`), `location` (id, either
+end), `q` (number, reference, SKU or title), `limit` (1–200, default
+50). Each transfer: `id`, `number` (`TR-0001`), `status`, `from`,
+`from_name`, `to`, `to_name`, `reference`, `notes`, `units`,
+`line_count` and the status timestamps. One transfer adds `lines` (`id`,
+`variant_id`, `sku`, `title`, `qty`, `qty_shipped`, `qty_received`,
+`available_at_source`) and `events` (`kind`: `shipped`, `received`,
+`cancelled`; `units`, `note`, `created_at`).
+
+### `POST /transfers`, `PUT /transfers/{id}`, `DELETE /transfers/{id}`
+
+```json
+{
+  "from": "default",
+  "to": "loc_…",
+  "reference": "Van 2",
+  "lines": [{ "sku": "TEE-M", "qty": 12 }]
+}
+```
+
+`POST` creates a **draft** (201). Both locations must be active and
+different. A line names a variant by `variant_id` or `sku`; the variant
+must track stock. A draft changes everything with `PUT` (fields left out
+keep their value); a transfer in transit changes only `reference` and
+`notes`. `DELETE` works only for a draft. Audited as `transfer.created`,
+`transfer.updated`, `transfer.deleted`.
+
+### `POST /transfers/{id}/status`
+
+`{ "to": "in_transit" | "received" | "cancelled", "note": "…" }`.
+
+- `in_transit` (ship): every line leaves the source as a `transfer_out`
+  ledger row. Each line needs that much **available** stock (on hand
+  minus committed) at the source, or the call returns 409 `below_zero`
+  with `details.lines` (SKUs) and nothing moves. While in transit the
+  units count as **Incoming** at the destination.
+- `received`: every line arrives at the destination as `transfer_in`.
+- `cancelled`: a draft just closes. In transit, the stock goes back to
+  the source (`transfer_in` there).
+
+Each step is one batch (the step row, every ledger row, the line counts
+and the status), so it lands whole or not at all. A second submit of
+the same step, or a receive and a cancel sent at once, returns 409
+`conflict` and books nothing. Each line sends `inventory.adjusted`
+(reason `transfer_out` or `transfer_in`, with `location`). Audited as
+`transfer.shipped`, `transfer.received`, `transfer.cancelled`, with
+before and after per line.
+
+### `GET /stock-counts`, `GET /stock-counts/{id}`
+
+Newest first. Query: `status` (`draft`, `applied`, `cancelled`),
+`location`, `limit`. Each count: `id`, `number` (`SC-0001`), `status`,
+`location`, `location_name`, `scope`, `notes`, `line_count`,
+`counted_count` and timestamps. One count adds `lines` (`id`,
+`variant_id`, `sku`, `title`, `expected` (on hand when the count
+started; after apply, just before it), `on_hand` (now), `counted` (null
+until counted) and `variance` (what applying would move now; once
+applied, what it moved)).
+
+### `POST /stock-counts`
+
+```json
+{ "location": "default", "scope": { "kind": "vendor", "vendor": "Acme" } }
+```
+
+Starts a count (201) of every tracked, active item in the scope:
+`{ "kind": "all" }` (the default), `{ "kind": "vendor", "vendor": "…" }`
+or `{ "kind": "variants", "variant_ids": ["…"] }` (1–500). At most 5000
+lines. Audited as `stock_count.created`.
+
+### `PUT /stock-counts/{id}`
+
+```json
+{
+  "lines": [
+    { "sku": "TEE-M", "counted": 17 },
+    { "line_id": "scl_…", "counted": null }
+  ]
+}
+```
+
+Saves counted quantities while the count is a draft. Lines are matched
+by `line_id`, `variant_id` or `sku`; `null` clears a line. Lines left
+out keep their value, so several people can count different shelves.
+Optional `notes`.
+
+### `POST /stock-counts/{id}/apply`, `POST /stock-counts/{id}/cancel`, `DELETE /stock-counts/{id}`
+
+`apply` (body optional: `{ "note": "…" }`) sets on hand at the count's
+location to the counted number for every counted line, as `count`
+ledger rows (`ref_type` `stock_count`). Lines nobody counted stay as
+they are; lines already matching write nothing. It is one batch and
+books once (a second apply returns 409 `conflict`). The response adds
+`changed_lines` and `moved_units`. Each changed line sends
+`inventory.adjusted` (reason `count`). Audited as `stock_count.applied`
+with before and after per line. `cancel` closes a draft without moving
+stock. `DELETE` removes a draft or cancelled count; an applied count
+stays (the ledger links to it). While Tonbab owns stock, every transfer
+and count write returns 409 `conflict`.
+
 ## Reusing the logic
 
 Route files are thin. The behaviour lives in `src/lib/server/admin-api/`,

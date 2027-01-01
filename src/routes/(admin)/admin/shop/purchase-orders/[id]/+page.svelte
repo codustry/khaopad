@@ -412,10 +412,10 @@
 			{/each}
 		</ul>
 		<div class="flex flex-wrap gap-2">
-			<Button variant="outline" size="sm" onclick={() => (receiveQty = Object.fromEntries(po.lines.map((l) => [l.id, String(remaining(l))])))}>
+			<Button type="button" variant="outline" size="sm" onclick={() => (receiveQty = Object.fromEntries(po.lines.map((l) => [l.id, String(remaining(l))])))}>
 				{m.po_receive_fill_all()}
 			</Button>
-			<Button variant="ghost" size="sm" onclick={() => (receiveQty = Object.fromEntries(po.lines.map((l) => [l.id, '0'])))}>
+			<Button type="button" variant="ghost" size="sm" onclick={() => (receiveQty = Object.fromEntries(po.lines.map((l) => [l.id, '0'])))}>
 				{m.po_receive_clear()}
 			</Button>
 		</div>

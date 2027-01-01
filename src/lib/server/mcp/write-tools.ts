@@ -44,6 +44,17 @@ import {
   type PoWriteError,
 } from "$lib/server/shop/purchasing-admin";
 import { getPurchaseOrder } from "$plugins/shop/purchase-orders";
+import {
+  applyCount,
+  moveTransfer,
+  saveCounts,
+  saveTransfer,
+  startStockCount,
+  type CountWriteError,
+  type TransferWriteError,
+} from "$lib/server/shop/stock-ops-admin";
+import { getTransfer } from "$plugins/shop/transfers";
+import { getLocation } from "$plugins/shop/locations";
 import { int, oneOf, str, ToolInputError } from "./args";
 import { sha256Hex } from "./crypto";
 import type { McpTool, ToolContext, ToolResult } from "./tools";
@@ -1021,6 +1032,314 @@ const receivePurchaseOrderTool: McpTool = {
   },
 };
 
+// ─── Transfers and stock counts (#368 part 5) ───────────────
+
+const STOCK_OPS_ERROR_TEXT: Partial<
+  Record<TransferWriteError | CountWriteError, string>
+> = {
+  managed:
+    "stock is managed in Tonbab while it is connected; transfers and counts are read-only here",
+  unknown_variant: "a line names an unknown variant or SKU",
+  not_tracked: "a line's variant does not track stock",
+  bad_location: "locations must be active location ids",
+  same_location: "from and to must be different locations",
+  short: "the source does not have enough available stock",
+  bad_transition: "the transfer cannot do that in its current status",
+  conflict: "it changed at the same time; try again",
+  empty_scope: "no tracked items match",
+};
+
+function stockOpsError(e: TransferWriteError | CountWriteError): never {
+  throw new ToolInputError(STOCK_OPS_ERROR_TEXT[e] ?? e.replace(/_/g, " "));
+}
+
+async function variantIdBySku(ctx: ToolContext, l: Record<string, unknown>) {
+  if (typeof l.variant_id === "string") return l.variant_id;
+  if (typeof l.sku !== "string")
+    throw new ToolInputError("each line needs sku or variant_id");
+  const v = await drizzle(ctx.d1)
+    .select({ id: shopProductVariants.id })
+    .from(shopProductVariants)
+    .where(eq(shopProductVariants.sku, l.sku.trim()))
+    .get();
+  if (!v) throw new ToolInputError(`no variant has SKU ${l.sku}`);
+  return v.id;
+}
+
+function moveDepsFor(ctx: ToolContext) {
+  return {
+    d1: ctx.d1,
+    actorId: ctx.principal.user?.id ?? null,
+    via: "mcp" as const,
+    env: (ctx.platform?.env ?? { DB: ctx.d1 }) as App.Platform["env"],
+    platform: ctx.platform,
+    content: ctx.content,
+  };
+}
+
+const createTransferTool: McpTool = {
+  name: "create_transfer",
+  title: "Create stock transfer",
+  description:
+    "Create a stock transfer between two locations as a draft (no stock moves). Lines name a variant by sku or variant_id with a qty. Ship it with move_transfer.",
+  inputSchema: obj(
+    {
+      from: { type: "string", maxLength: 64, description: "location id" },
+      to: { type: "string", maxLength: 64, description: "location id" },
+      reference: { type: "string", maxLength: 120 },
+      notes: { type: "string", maxLength: 2000 },
+      lines: {
+        type: "array",
+        maxItems: 200,
+        items: {
+          type: "object",
+          properties: {
+            sku: { type: "string" },
+            variant_id: { type: "string" },
+            qty: { type: "integer", minimum: 1, maximum: 1000000 },
+          },
+          required: ["qty"],
+          additionalProperties: false,
+        },
+      },
+    },
+    ["from", "to", "lines"],
+  ),
+  annotations: WRITE,
+  minRole: "admin",
+  keyScope: "inventory:write",
+  needsShop: true,
+  async run(ctx, args) {
+    const rawLines = Array.isArray(args.lines) ? args.lines : [];
+    const lines: Array<Record<string, unknown>> = [];
+    for (const l of rawLines as Array<Record<string, unknown>>) {
+      lines.push({ variantId: await variantIdBySku(ctx, l), qty: l.qty });
+    }
+    const res = await saveTransfer(
+      { d1: ctx.d1, actorId: ctx.principal.user?.id ?? null, via: "mcp" },
+      null,
+      {
+        fromLocationId: args.from,
+        toLocationId: args.to,
+        reference: args.reference,
+        notes: args.notes,
+        lines,
+      },
+    );
+    if (!res.ok) stockOpsError(res.error);
+    const t = res.transfer;
+    return {
+      text: `${t.number} saved as a draft: ${t.fromLocationName} → ${t.toLocationName}, ${t.lines.length} lines, ${t.units} units. ${adminUrl(ctx, `shop/transfers/${t.id}`)}`,
+      structured: {
+        id: t.id,
+        number: t.number,
+        status: t.status,
+        units: t.units,
+      },
+    };
+  },
+};
+
+const moveTransferTool: McpTool = {
+  name: "move_transfer",
+  title: "Ship, receive or cancel a transfer",
+  description:
+    "Move a stock transfer on: in_transit (ship: stock leaves the source), received (stock arrives at the destination) or cancelled (in transit: stock goes back to the source). Two steps: preview, then confirm.",
+  inputSchema: obj(
+    {
+      id: { type: "string", maxLength: 64 },
+      to: { type: "string", enum: ["in_transit", "received", "cancelled"] },
+      note: { type: "string", maxLength: 500 },
+      confirm: confirmProp,
+    },
+    ["id", "to"],
+  ),
+  annotations: WRITE,
+  minRole: "admin",
+  keyScope: "inventory:write",
+  needsShop: true,
+  async run(ctx, args) {
+    const id = str(args, "id", { max: 64 })!;
+    const to = oneOf(args, "to", [
+      "in_transit",
+      "received",
+      "cancelled",
+    ] as const);
+    if (!to) throw new ToolInputError('pass "to"');
+    const t = await getTransfer(ctx.d1, id);
+    if (!t) throw new ToolInputError("no such transfer");
+    const verb = {
+      in_transit: `ship from ${t.fromLocationName}`,
+      received: `receive at ${t.toLocationName}`,
+      cancelled:
+        t.status === "in_transit"
+          ? `cancel and return to ${t.fromLocationName}`
+          : "cancel (no stock moves)",
+    }[to];
+    const describe = t.lines
+      .map(
+        (l) =>
+          `- ${l.title}${l.sku ? ` (${l.sku})` : ""}: ${l.qty}${to === "in_transit" ? ` (available ${l.availableAtSource})` : ""}`,
+      )
+      .join("\n");
+    return twoStep(
+      ctx,
+      "move_transfer",
+      args,
+      [t.id, t.status, t.updatedAt, to],
+      {
+        text: `${t.number} (${t.status}): ${verb}, ${t.units} units.\n${describe}`,
+        structured: { id: t.id, number: t.number, from: t.status, to },
+      },
+      async () => {
+        const res = await moveTransfer(
+          moveDepsFor(ctx),
+          t.id,
+          to,
+          str(args, "note", { max: 500 }) ?? null,
+        );
+        if (!res.ok) {
+          if (res.error === "short" && res.lines?.length)
+            throw new ToolInputError(
+              `the source does not have enough available stock for: ${res.lines.join(", ")}`,
+            );
+          stockOpsError(res.error);
+        }
+        return {
+          text: `${res.transfer.number}: ${res.transfer.status}, ${res.units} units moved.`,
+          structured: {
+            id: res.transfer.id,
+            number: res.transfer.number,
+            status: res.transfer.status,
+            moved_units: res.units,
+          },
+        };
+      },
+    );
+  },
+};
+
+const recordStockCountTool: McpTool = {
+  name: "record_stock_count",
+  title: "Record a stock count",
+  description:
+    "Record what was counted at one location (lines by sku or variant_id with counted qty) and set on hand to it as count movements. Shows the variance first. Two steps: preview, then confirm.",
+  inputSchema: obj(
+    {
+      location: { type: "string", maxLength: 64 },
+      lines: {
+        type: "array",
+        minItems: 1,
+        maxItems: 500,
+        items: {
+          type: "object",
+          properties: {
+            sku: { type: "string" },
+            variant_id: { type: "string" },
+            counted: { type: "integer", minimum: 0, maximum: 1000000 },
+          },
+          required: ["counted"],
+          additionalProperties: false,
+        },
+      },
+      note: { type: "string", maxLength: 500 },
+      confirm: confirmProp,
+    },
+    ["location", "lines"],
+  ),
+  annotations: WRITE,
+  minRole: "admin",
+  keyScope: "inventory:write",
+  needsShop: true,
+  async run(ctx, args) {
+    const locationId = str(args, "location", { max: 64 })!;
+    const loc = await getLocation(ctx.d1, locationId);
+    if (!loc || !loc.active)
+      throw new ToolInputError("location must be an active location id");
+    const counted = new Map<string, number>();
+    for (const l of (Array.isArray(args.lines) ? args.lines : []) as Array<
+      Record<string, unknown>
+    >) {
+      const n = Number(l.counted);
+      if (!Number.isInteger(n) || n < 0)
+        throw new ToolInputError("counted must be a whole number of 0 or more");
+      counted.set(await variantIdBySku(ctx, l), n);
+    }
+    if (counted.size === 0) throw new ToolInputError('pass "lines"');
+    const ids = [...counted.keys()];
+    const now = await ctx.d1
+      .prepare(
+        `SELECT v.id, v.sku, COALESCE(l.on_hand, 0) AS onHand
+         FROM shop_product_variants v
+         LEFT JOIN shop_inventory_items i ON i.variant_id = v.id
+         LEFT JOIN shop_inventory_levels l ON l.item_id = i.id AND l.location_id = ?1
+         WHERE v.id IN (${ids.map((_, i) => `?${i + 2}`).join(", ")})`,
+      )
+      .bind(locationId, ...ids)
+      .all<{ id: string; sku: string | null; onHand: number }>();
+    const rows = now.results ?? [];
+    const describe = rows
+      .map((r) => {
+        const c = counted.get(r.id)!;
+        const d = c - r.onHand;
+        return `- ${r.sku ?? r.id}: on hand ${r.onHand} → ${c}${d ? ` (${d > 0 ? "+" : ""}${d})` : " (no change)"}`;
+      })
+      .join("\n");
+    return twoStep(
+      ctx,
+      "record_stock_count",
+      args,
+      [locationId, rows.map((r) => [r.id, r.onHand])],
+      {
+        text: `Stock count at ${loc.name}: ${rows.length} items.\n${describe}`,
+        structured: {
+          location: locationId,
+          lines: rows.map((r) => ({
+            variant_id: r.id,
+            sku: r.sku,
+            on_hand: r.onHand,
+            counted: counted.get(r.id),
+          })),
+        },
+      },
+      async () => {
+        const deps = moveDepsFor(ctx);
+        const started = await startStockCount(deps, {
+          locationId,
+          scope: { kind: "variants", variantIds: ids },
+          notes: "MCP",
+        });
+        if (!started.ok) stockOpsError(started.error);
+        const saved = await saveCounts(
+          deps,
+          started.count.id,
+          started.count.lines.map((l) => ({
+            lineId: l.id,
+            counted: counted.get(l.variantId) ?? null,
+          })),
+        );
+        if (!saved.ok) stockOpsError(saved.error);
+        const res = await applyCount(
+          deps,
+          started.count.id,
+          str(args, "note", { max: 500 }) ?? null,
+        );
+        if (!res.ok) stockOpsError(res.error);
+        return {
+          text: `${res.count.number} applied at ${loc.name}: ${res.changed} items changed, ${res.units} units moved. ${adminUrl(ctx, `shop/stock-counts/${res.count.id}`)}`,
+          structured: {
+            id: res.count.id,
+            number: res.count.number,
+            status: res.count.status,
+            changed_lines: res.changed,
+            moved_units: res.units,
+          },
+        };
+      },
+    );
+  },
+};
+
 export const WRITE_TOOLS: McpTool[] = [
   createArticleDraft,
   updateArticle,
@@ -1034,4 +1353,7 @@ export const WRITE_TOOLS: McpTool[] = [
   fulfillOrder,
   createPurchaseOrderTool,
   receivePurchaseOrderTool,
+  createTransferTool,
+  moveTransferTool,
+  recordStockCountTool,
 ];

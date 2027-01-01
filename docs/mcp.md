@@ -100,6 +100,10 @@ Tools you can't use are not listed and cannot be called, so the AI only sees wha
 | `list_suppliers`                | Suppliers with Thai tax ID and branch, contact, payment terms                    | admin        | `inventory:read`  |
 | `list_purchase_orders`          | Purchase orders by status, supplier or SKU                                       | admin        | `inventory:read`  |
 | `get_purchase_order`            | One purchase order with lines, received counts and receipts                      | admin        | `inventory:read`  |
+| `list_transfers`                | Stock transfers between locations by status, reference or SKU                    | admin        | `inventory:read`  |
+| `get_transfer`                  | One transfer with lines, shipped and received counts                             | admin        | `inventory:read`  |
+| `list_stock_counts`             | Stock counts: location, how much is counted, applied or not                      | admin        | `inventory:read`  |
+| `get_stock_count`               | One stock count with on hand, counted and variance per line                      | admin        | `inventory:read`  |
 | `list_orders` / `get_order`     | Orders, lines, timeline (customer details and the pay link only with PII access) | admin        | `orders:read`     |
 | `sales_summary`                 | Paid orders, gross sales, average order, top products for a date range           | admin        | `orders:read`     |
 
@@ -122,6 +126,9 @@ Authors see published articles and their own drafts only.
 | `fulfill_order`                         | Mark shipped, emails the customer     | admin                 | `fulfillments:write` | **preview + confirm**                     |
 | `create_purchase_order`                 | New purchase order (draft or ordered) | admin                 | `inventory:write`    | none (no stock moves)                     |
 | `receive_purchase_order`                | Book stock in from a purchase order   | admin                 | `inventory:write`    | **preview + confirm**                     |
+| `create_transfer`                       | New stock transfer, always a draft    | admin                 | `inventory:write`    | none (no stock moves)                     |
+| `move_transfer`                         | Ship, receive or cancel a transfer    | admin                 | `inventory:write`    | **preview + confirm**                     |
+| `record_stock_count`                    | Counted quantities → set stock        | admin                 | `inventory:write`    | **preview + confirm**                     |
 
 **Refunds are not available over MCP.** They move real money through the payment provider, so they stay a human action in the admin.
 

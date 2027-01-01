@@ -46,6 +46,17 @@ import {
   listSuppliers,
 } from "$plugins/shop/purchase-orders";
 import { poJson, supplierJson } from "$lib/server/admin-api/purchasing";
+import {
+  getTransfer,
+  isTransferStatus,
+  listTransfers,
+} from "$plugins/shop/transfers";
+import {
+  getStockCount,
+  isCountStatus,
+  listStockCounts,
+} from "$plugins/shop/stock-counts";
+import { countJson, transferJson } from "$lib/server/admin-api/stock-ops";
 
 export interface ToolContext {
   principal: McpPrincipal;
@@ -930,6 +941,182 @@ const getPurchaseOrderTool: McpTool = {
   },
 };
 
+/** A transfer or count by id or by number (TR-0001 / SC-0001). */
+async function docIdFrom(
+  ctx: ToolContext,
+  args: Record<string, unknown>,
+  table: "shop_stock_transfers" | "shop_stock_counts",
+): Promise<string | undefined> {
+  const id = str(args, "id", { max: 64 });
+  const number = str(args, "number", { max: 20 });
+  if (!id === !number)
+    throw new ToolInputError('pass exactly one of "id" or "number"');
+  if (id) return id;
+  return (
+    await ctx.d1
+      .prepare(`SELECT id FROM ${table} WHERE number = ?1`)
+      .bind(number!.trim().toUpperCase())
+      .first<{ id: string }>()
+  )?.id;
+}
+
+const listTransfersTool: McpTool = {
+  name: "list_transfers",
+  title: "Stock transfers",
+  description:
+    "Stock transfers between locations, newest first. Filter by status (open = draft or in transit) or search by number, reference or SKU.",
+  inputSchema: obj({
+    status: {
+      type: "string",
+      enum: ["open", "draft", "in_transit", "received", "cancelled"],
+    },
+    query: { type: "string", maxLength: 100 },
+    limit: limitProp,
+  }),
+  annotations: READ,
+  minRole: "admin",
+  keyScope: "inventory:read",
+  needsShop: true,
+  async run(ctx, args) {
+    const status = str(args, "status", { max: 20 }) ?? "";
+    if (status && status !== "open" && !isTransferStatus(status))
+      throw new ToolInputError("unknown status");
+    const limit = int(args, "limit", { min: 1, max: 50, fallback: 20 })!;
+    const rows = await listTransfers(
+      ctx.d1,
+      { status: status as "open" | "", q: str(args, "query", { max: 100 }) },
+      limit,
+    );
+    return {
+      text:
+        rows
+          .map(
+            (t) =>
+              `- ${t.number} (${t.id}) ${t.status} — ${t.fromLocationName} → ${t.toLocationName} — ${t.units} units`,
+          )
+          .join("\n") || "No transfers.",
+      structured: {
+        items: rows.map((t) => ({
+          id: t.id,
+          number: t.number,
+          status: t.status,
+          from: t.fromLocationId,
+          to: t.toLocationId,
+          units: t.units,
+          shipped_at: t.shippedAt,
+          received_at: t.receivedAt,
+        })),
+      },
+    };
+  },
+};
+
+const getTransferTool: McpTool = {
+  name: "get_transfer",
+  title: "Stock transfer",
+  description:
+    "One stock transfer by id or number (TR-0001): lines with qty, shipped and received, and what is available at the source.",
+  inputSchema: obj({
+    id: { type: "string", maxLength: 64 },
+    number: { type: "string", maxLength: 20 },
+  }),
+  annotations: READ,
+  minRole: "admin",
+  keyScope: "inventory:read",
+  needsShop: true,
+  async run(ctx, args) {
+    const id = await docIdFrom(ctx, args, "shop_stock_transfers");
+    const t = id ? await getTransfer(ctx.d1, id) : null;
+    if (!t) throw new ToolInputError("no such transfer");
+    return {
+      text: [
+        `${t.number} — ${t.status} — ${t.fromLocationName} → ${t.toLocationName}`,
+        ...t.lines.map(
+          (l) =>
+            `- ${l.title}${l.sku ? ` (${l.sku})` : ""}: ${l.qty} (shipped ${l.qtyShipped}, received ${l.qtyReceived})`,
+        ),
+      ].join("\n"),
+      structured: transferJson(t),
+    };
+  },
+};
+
+const listStockCountsTool: McpTool = {
+  name: "list_stock_counts",
+  title: "Stock counts",
+  description:
+    "Stock counts, newest first: location, how many lines are counted, and whether it was applied.",
+  inputSchema: obj({
+    status: { type: "string", enum: ["draft", "applied", "cancelled"] },
+    limit: limitProp,
+  }),
+  annotations: READ,
+  minRole: "admin",
+  keyScope: "inventory:read",
+  needsShop: true,
+  async run(ctx, args) {
+    const status = str(args, "status", { max: 20 }) ?? "";
+    if (status && !isCountStatus(status))
+      throw new ToolInputError("unknown status");
+    const limit = int(args, "limit", { min: 1, max: 50, fallback: 20 })!;
+    const rows = await listStockCounts(ctx.d1, { status: status as "" }, limit);
+    return {
+      text:
+        rows
+          .map(
+            (c) =>
+              `- ${c.number} (${c.id}) ${c.status} — ${c.locationName} — ${c.countedCount}/${c.lineCount} counted`,
+          )
+          .join("\n") || "No stock counts.",
+      structured: {
+        items: rows.map((c) => ({
+          id: c.id,
+          number: c.number,
+          status: c.status,
+          location: c.locationId,
+          line_count: c.lineCount,
+          counted_count: c.countedCount,
+          applied_at: c.appliedAt,
+        })),
+      },
+    };
+  },
+};
+
+const getStockCountTool: McpTool = {
+  name: "get_stock_count",
+  title: "Stock count",
+  description:
+    "One stock count by id or number (SC-0001): each line's on hand, counted quantity and variance.",
+  inputSchema: obj({
+    id: { type: "string", maxLength: 64 },
+    number: { type: "string", maxLength: 20 },
+  }),
+  annotations: READ,
+  minRole: "admin",
+  keyScope: "inventory:read",
+  needsShop: true,
+  async run(ctx, args) {
+    const id = await docIdFrom(ctx, args, "shop_stock_counts");
+    const c = id ? await getStockCount(ctx.d1, id) : null;
+    if (!c) throw new ToolInputError("no such stock count");
+    const json = countJson(c);
+    const off = json.lines.filter((l) => l.variance);
+    return {
+      text: [
+        `${c.number} — ${c.status} — ${c.locationName} — ${c.countedCount}/${c.lineCount} counted`,
+        ...off
+          .slice(0, 50)
+          .map(
+            (l) =>
+              `- ${l.title}${l.sku ? ` (${l.sku})` : ""}: counted ${l.counted}, on hand ${l.on_hand} (${l.variance! > 0 ? "+" : ""}${l.variance})`,
+          ),
+      ].join("\n"),
+      structured: json,
+    };
+  },
+};
+
 function orderSummary(o: ShopOrder, pii: boolean) {
   return {
     id: o.id,
@@ -1193,6 +1380,10 @@ export const READ_TOOLS: McpTool[] = [
   listSuppliersTool,
   listPurchaseOrdersTool,
   getPurchaseOrderTool,
+  listTransfersTool,
+  getTransferTool,
+  listStockCountsTool,
+  getStockCountTool,
   listOrders,
   getOrder,
   salesSummary,

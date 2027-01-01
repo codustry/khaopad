@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { deserialize } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
-	import { Boxes, ClipboardList, Download, FileUp, History, Pencil, SlidersHorizontal } from '@lucide/svelte';
+	import { ArrowLeftRight, Boxes, ClipboardCheck, ClipboardList, Download, FileUp, History, Pencil, SlidersHorizontal } from '@lucide/svelte';
 	import {
 		Banner,
 		Button,
@@ -384,6 +384,8 @@
 	backLabel={m.shop_admin_products()}
 	secondaryActions={[
 		{ label: m.po_title(), icon: ClipboardList, href: resolve('/(admin)/admin/shop/purchase-orders') },
+		{ label: m.tr_title(), icon: ArrowLeftRight, href: resolve('/(admin)/admin/shop/transfers') },
+		{ label: m.sc_title(), icon: ClipboardCheck, href: resolve('/(admin)/admin/shop/stock-counts') },
 		{ label: m.shop_prod_import_csv(), icon: FileUp, href: resolve('/(admin)/admin/shop/inventory/import') },
 		{ label: m.shop_admin_export_csv(), icon: Download, href: exportHref }
 	]}
@@ -575,6 +577,12 @@
 											<a class="underline underline-offset-2" href={resolve('/(admin)/admin/shop/orders/[id]', { id: link.orderId })}>{link.label}</a>
 										{:else if link.productId}
 											<a class="underline underline-offset-2" href={resolve('/(admin)/admin/shop/products/[id]', { id: link.productId })}>{link.label}</a>
+										{:else if link.purchaseOrderId}
+											<a class="underline underline-offset-2" href={resolve('/(admin)/admin/shop/purchase-orders/[id]', { id: link.purchaseOrderId })}>{link.label}</a>
+										{:else if link.transferId}
+											<a class="underline underline-offset-2" href={resolve('/(admin)/admin/shop/transfers/[id]', { id: link.transferId })}>{link.label}</a>
+										{:else if link.countId}
+											<a class="underline underline-offset-2" href={resolve('/(admin)/admin/shop/stock-counts/[id]', { id: link.countId })}>{link.label}</a>
 										{:else}
 											<span class="text-muted-foreground">{link.label}</span>
 										{/if}

@@ -182,8 +182,9 @@ describe("who sees which write tools", () => {
     const writes = r.result.tools.filter(
       (t: Json) => !t.annotations.readOnlyHint,
     );
-    // +2 in #368: create_purchase_order, receive_purchase_order.
-    expect(writes.length).toBe(12);
+    // +2 in #368 part 4: create_purchase_order, receive_purchase_order.
+    // +3 in part 5: create_transfer, move_transfer, record_stock_count.
+    expect(writes.length).toBe(15);
   });
 });
 
@@ -430,6 +431,76 @@ describe("shop", () => {
     expect(after - before).toBe(4);
     const again = await call(ctx, "receive_purchase_order", { id, all: true });
     expect(again.result.isError).toBe(true);
+  });
+
+  it("create_transfer, move_transfer and record_stock_count move stock only after confirm (#368)", async () => {
+    sqlite
+      .prepare(
+        `INSERT INTO shop_locations (id, name, is_default, active, created_at, updated_at) VALUES ('wh', 'Warehouse', 0, 1, ?, ?)`,
+      )
+      .run(NOW, NOW);
+    const ctx = ctxFor("u-admin");
+    expect(await listNames(ctxFor("u-editor"))).not.toContain("move_transfer");
+    const level = (loc: string) =>
+      (
+        sqlite
+          .prepare(
+            `SELECT COALESCE((SELECT l.on_hand FROM shop_inventory_levels l JOIN shop_inventory_items i ON i.id = l.item_id WHERE i.variant_id = ? AND l.location_id = ?), 0) AS n`,
+          )
+          .get(variantId, loc) as { n: number }
+      ).n;
+    // Count 10 at the default location first.
+    const count = await call(ctx, "record_stock_count", {
+      location: "default",
+      lines: [{ sku: "CT-001", counted: 10 }],
+    });
+    expect(count.result.structuredContent).toMatchObject({
+      preview: true,
+      lines: [{ sku: "CT-001", on_hand: 0, counted: 10 }],
+    });
+    expect(level("default")).toBe(0);
+    const applied = await call(ctx, "record_stock_count", {
+      location: "default",
+      lines: [{ sku: "CT-001", counted: 10 }],
+      confirm: count.result.structuredContent.confirm,
+    });
+    expect(applied.result.structuredContent).toMatchObject({
+      number: "SC-0001",
+      status: "applied",
+      changed_lines: 1,
+    });
+    expect(level("default")).toBe(10);
+
+    const t = await call(ctx, "create_transfer", {
+      from: "default",
+      to: "wh",
+      lines: [{ sku: "CT-001", qty: 2 }],
+    });
+    expect(t.result.structuredContent).toMatchObject({
+      number: "TR-0001",
+      status: "draft",
+    });
+    const id = t.result.structuredContent.id;
+    const preview = await call(ctx, "move_transfer", { id, to: "in_transit" });
+    expect(preview.result.structuredContent).toMatchObject({ preview: true });
+    expect(level("default")).toBe(10);
+    const shipped = await call(ctx, "move_transfer", {
+      id,
+      to: "in_transit",
+      confirm: preview.result.structuredContent.confirm,
+    });
+    expect(shipped.result.structuredContent).toMatchObject({
+      status: "in_transit",
+      moved_units: 2,
+    });
+    expect(level("default")).toBe(8);
+    const recv = await call(ctx, "move_transfer", { id, to: "received" });
+    await call(ctx, "move_transfer", {
+      id,
+      to: "received",
+      confirm: recv.result.structuredContent.confirm,
+    });
+    expect(level("wh")).toBe(2);
   });
 
   it("update_variant_price previews with a big-change warning, then applies", async () => {
