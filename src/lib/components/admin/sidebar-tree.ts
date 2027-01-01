@@ -14,7 +14,8 @@
  *   Online store (shop on)       Website (shop off)
  *   Home                         Home
  *   Orders › Slip review         Articles › Categories & tags, Comments
- *   Products › Collections, …    Pages › Navigation, Content blocks, Redirects
+ *   Products › Collections, …    Pages › Navigation, Content blocks, Redirects,
+ *                                  Content types
  *   Discounts                    Media
  *   Content › Articles, Pages, … Forms
  *   Reports › Marketing, …       Subscribers
@@ -93,6 +94,7 @@ function storeLayout(): ReadonlyArray<Slot> {
         "/admin/navigation",
         "/admin/blocks",
         "/admin/redirects",
+        "/admin/content",
       ],
     },
     {
@@ -111,7 +113,12 @@ function websiteLayout(): ReadonlyArray<Slot> {
     },
     {
       href: "/admin/pages",
-      children: ["/admin/navigation", "/admin/blocks", "/admin/redirects"],
+      children: [
+        "/admin/navigation",
+        "/admin/blocks",
+        "/admin/redirects",
+        "/admin/content",
+      ],
     },
     { href: "/admin/media" },
     { href: "/admin/forms" },
@@ -119,6 +126,16 @@ function websiteLayout(): ReadonlyArray<Slot> {
     { href: "/admin/analytics" },
   ];
 }
+
+/**
+ * Settings-hub screens that also get a sidebar row. Content types is
+ * where a site's own collections live (products, team members, FAQs…),
+ * so its entries are everyday editing, not a setting. Without a row,
+ * editors (no Settings access) had no way to reach them on a desktop,
+ * and admins had to know to look under Settings. Its schema tools stay
+ * admin-only on the page itself.
+ */
+const SIDEBAR_FROM_HUB: ReadonlySet<string> = new Set(["/admin/content"]);
 
 function canSee(item: NavItem, role: string | null | undefined): boolean {
   if (!item.roles) return true;
@@ -129,7 +146,8 @@ function canSee(item: NavItem, role: string | null | undefined): boolean {
  * The sidebar entries for this site type and role. `groups` must already
  * be gated by the site's enabled plugins (`listNavGroups(enabled)`).
  * Settings, Profile and the Settings-hub group are left out: the sidebar
- * pins Settings to its footer and the hub lists the rest.
+ * pins Settings to its footer and the hub lists the rest. The exception
+ * is SIDEBAR_FROM_HUB (Content types), which is content editing.
  */
 export function buildSidebarTree(
   groups: ReadonlyArray<NavGroup>,
@@ -139,8 +157,9 @@ export function buildSidebarTree(
   const items: NavItem[] = [];
   const seen = new Set<string>();
   for (const g of groups) {
-    if (isSettingsHubGroup(g.id)) continue;
+    const hub = isSettingsHubGroup(g.id);
     for (const it of g.items) {
+      if (hub && !SIDEBAR_FROM_HUB.has(it.href)) continue;
       if (it.inSidebar === false || isPinnedNavHref(it.href)) continue;
       if (!canSee(it, role) || seen.has(it.href)) continue;
       seen.add(it.href);
