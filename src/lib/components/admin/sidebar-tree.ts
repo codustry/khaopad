@@ -104,7 +104,11 @@ function storeLayout(): ReadonlyArray<Slot> {
     },
     {
       href: "/admin/reports",
-      children: ["/admin/reports/marketing", "/admin/analytics"],
+      children: [
+        "/admin/reports/marketing",
+        "/admin/reports/stock",
+        "/admin/analytics",
+      ],
     },
   ];
 }

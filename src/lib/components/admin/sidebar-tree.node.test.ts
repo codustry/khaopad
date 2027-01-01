@@ -50,7 +50,7 @@ describe("buildSidebarTree on the real registry", async () => {
       "/admin/shop/customers",
       "/admin/shop/discounts",
       "group:content > /admin/articles, /admin/pages, /admin/media, /admin/categories, /admin/comments, /admin/forms, /admin/subscribers, /admin/navigation, /admin/blocks, /admin/redirects",
-      "/admin/reports > /admin/reports/marketing, /admin/analytics",
+      "/admin/reports > /admin/reports/marketing, /admin/reports/stock, /admin/analytics",
     ]);
   });
 
@@ -143,6 +143,10 @@ describe("buildSidebarTree on the real registry", async () => {
       "/admin/reports/marketing",
     ]);
     expect(at("/admin/reports")).toEqual(["/admin/reports", null]);
+    expect(at("/admin/reports/stock/movements")).toEqual([
+      "/admin/reports",
+      "/admin/reports/stock",
+    ]);
     // Payments belongs to the Settings hub now; not a sidebar page.
     expect(at("/admin/shop/payments")).toBeNull();
     expect(at("/admin/settings")).toBeNull();

@@ -292,6 +292,9 @@ export function inventoryShape(r: {
   onHand: number;
   reserved: number;
   updatedAt: string | null;
+  /** #368 part 6; only the list endpoint reads them. */
+  reorderPoint?: number | null;
+  reorderQty?: number | null;
 }) {
   return {
     sku: r.sku,
@@ -301,6 +304,9 @@ export function inventoryShape(r: {
     reserved: r.reserved,
     available: r.onHand - r.reserved,
     updated_at: r.updatedAt,
+    ...(r.reorderPoint !== undefined
+      ? { reorder_point: r.reorderPoint, reorder_qty: r.reorderQty ?? null }
+      : {}),
   };
 }
 
@@ -313,6 +319,8 @@ const inventorySelect = {
   reserved: shopInventoryLevels.reserved,
   updatedAt: shopInventoryLevels.updatedAt,
   observedAt: shopInventoryLevels.observedAt,
+  reorderPoint: shopInventoryItems.reorderPoint,
+  reorderQty: shopInventoryItems.reorderQty,
 };
 
 function inventoryBase(d1: D1Database) {
@@ -388,6 +396,8 @@ export async function listInventory(
         onHand: r.onHand,
         reserved: r.reserved,
         updatedAt: r.updatedAt,
+        reorderPoint: r.reorderPoint ?? null,
+        reorderQty: r.reorderQty ?? null,
       }),
     ),
     has_more: page.has_more,

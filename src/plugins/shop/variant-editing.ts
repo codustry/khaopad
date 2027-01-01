@@ -697,6 +697,9 @@ export type InventorySettings = {
   costSatang: number | null;
   continueSellingWhenOutOfStock: boolean;
   tracked: boolean;
+  /** 0080 (#368 part 6). Written by $lib/server/shop/reorder. */
+  reorderPoint: number | null;
+  reorderQty: number | null;
 };
 
 /**
@@ -722,6 +725,8 @@ export async function getInventorySettings(
         costSatang: r.costSatang ?? null,
         continueSellingWhenOutOfStock: Boolean(r.continueSellingWhenOutOfStock),
         tracked: Boolean(r.tracked),
+        reorderPoint: r.reorderPoint ?? null,
+        reorderQty: r.reorderQty ?? null,
       });
     }
   }

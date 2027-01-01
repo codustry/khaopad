@@ -184,7 +184,8 @@ describe("who sees which write tools", () => {
     );
     // +2 in #368 part 4: create_purchase_order, receive_purchase_order.
     // +3 in part 5: create_transfer, move_transfer, record_stock_count.
-    expect(writes.length).toBe(15);
+    // +2 in part 6: set_reorder_point, set_cost_method.
+    expect(writes.length).toBe(17);
   });
 });
 
@@ -633,6 +634,71 @@ describe("shop", () => {
       .get() as { fulfillment_status: string };
     expect(o.fulfillment_status).toBe("fulfilled");
     expect(r.result.structuredContent.emailed).toBe(false); // no platform env in tests
+  });
+
+  it("set_reorder_point is one step; low_stock reads it; set_cost_method previews, then saves (#368)", async () => {
+    const ctx = ctxFor("u-admin");
+    expect(await listNames(ctxFor("u-editor"))).not.toContain(
+      "set_reorder_point",
+    );
+    // Untracked stock never shows; the variant has 0 on hand, so it is
+    // low against the store line (5) already.
+    const before = await call(ctx, "low_stock", {});
+    expect(before.result.structuredContent.items).toMatchObject([
+      {
+        sku: "CT-001",
+        available: 0,
+        effective_reorder_point: 5,
+        suggested_qty: 10,
+      },
+    ]);
+    const set = await call(ctx, "set_reorder_point", {
+      items: [{ sku: "CT-001", reorder_point: 3, reorder_qty: 24 }],
+    });
+    expect(set.result.isError).toBe(false);
+    expect(set.result.structuredContent).toMatchObject({
+      updated: 1,
+      items: [
+        { sku: "CT-001", reorder_point: 3, reorder_qty: 24, changed: true },
+      ],
+    });
+    const after = await call(ctx, "low_stock", {});
+    expect(after.result.structuredContent.items[0]).toMatchObject({
+      reorder_point: 3,
+      reorder_qty: 24,
+      suggested_qty: 24,
+    });
+    const bad = await call(ctx, "set_reorder_point", {
+      items: [{ sku: "CT-001", reorder_point: -1 }],
+    });
+    expect(bad.result.isError).toBe(true);
+
+    const cm = await call(ctx, "get_cost_method", {});
+    expect(cm.result.structuredContent).toEqual({ method: "average" });
+    const p = await call(ctx, "set_cost_method", { method: "last" });
+    expect(p.result.structuredContent).toMatchObject({
+      preview: true,
+      from: "average",
+      to: "last",
+    });
+    const stillAverage = await call(ctx, "get_cost_method", {});
+    expect(stillAverage.result.structuredContent.method).toBe("average");
+    const ok = await call(ctx, "set_cost_method", {
+      method: "last",
+      confirm: p.result.structuredContent.confirm,
+    });
+    expect(ok.result.structuredContent).toMatchObject({ method: "last" });
+
+    const value = await call(ctx, "inventory_value", { by: "vendor" });
+    expect(value.result.structuredContent).toMatchObject({
+      by: "vendor",
+      cost_method: "last",
+      totals: { units: 0, value_satang: 0 },
+    });
+    const moves = await call(ctx, "stock_movement_report", { sku: "CT-001" });
+    expect(moves.result.structuredContent.summary.movements).toBe(0);
+    const unknown = await call(ctx, "stock_movement_report", { sku: "NOPE" });
+    expect(unknown.result.isError).toBe(true);
   });
 
   it("refunds are not offered at all", async () => {

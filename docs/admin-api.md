@@ -280,6 +280,24 @@ Stock per SKU at the default location (the one checkout reserves from;
 see `GET /locations`). Filters: `updated_since`, `sku`
 (comma list, at most 100).
 
+Each item also carries `reorder_point` and `reorder_qty` (5.3; `null`
+when not set, so the store's low-stock line of 5 applies).
+
+### `PUT /inventory/{sku}/reorder`
+
+```json
+{ "reorder_point": 6, "reorder_qty": 24 }
+```
+
+Sets the variant's reorder point (low stock when available, summed over
+every location, is at or below it) and reorder qty (what "Create PO for
+these" suggests). Send either or both; `null` clears a value. Whole
+numbers from 0 to 1,000,000, otherwise 400 `invalid_request`. Returns
+`{ sku, variant_id, reorder_point, reorder_qty, changed }`. Unknown SKU:
+404 `sku_not_found`; stock not tracked: 409 `not_tracked`; while Tonbab
+owns stock: 409 `conflict`. Audited as `inventory.reorder_updated` with
+before and after. Needs `inventory:write`.
+
 ### `PUT /inventory/{sku}`
 
 ```json
@@ -560,6 +578,50 @@ with before and after per line. `cancel` closes a draft without moving
 stock. `DELETE` removes a draft or cancelled count; an applied count
 stays (the ledger links to it). While Tonbab owns stock, every transfer
 and count write returns 409 `conflict`.
+
+### `GET /reports/low-stock`
+
+Tracked, active variants at or below their reorder point (or the
+store's line of 5 when none is set), furthest under first. Query:
+`limit` (1–200, default 50). Returns `{ total, data: [{ sku,
+variant_id, product_id, title, available, incoming, reorder_point,
+reorder_qty, effective_reorder_point, suggested_qty, managed }] }`.
+`available` and `incoming` (open purchase orders plus transfers in
+transit) are summed over every location. `suggested_qty` is
+`reorder_qty` when set, otherwise `max(1, 2 × reorder point − available
+− incoming)`.
+
+### `GET /reports/inventory-value`
+
+What stock on hand is worth: on hand × cost per item. Query: `by`
+(`location`, the default, or `vendor`) and, with `by=vendor`, an
+optional `location`. Returns `{ by, location, currency: "THB", data:
+[{ key, name, items, units, value_satang, items_without_cost }], totals:
+{ … } }`. Only tracked items of products that are not archived, and
+only levels above 0, count. Items without a cost count as 0 and are
+counted in `items_without_cost`. Aggregated in SQL.
+
+### `GET /reports/stock-movements`
+
+The stock ledger across all items, newest first. Query: `from`, `to`
+(`YYYY-MM-DD`, Bangkok days; default the last 30 days, at most 366),
+`reason` (a ledger reason), `location`, `sku` (exact; unknown: 404
+`sku_not_found`), `limit` (1–200, default 50), `cursor` (the previous
+page's `next_cursor`). Returns `{ from, to, data: [{ id, created_at,
+sku, variant_id, title, location, delta, reason, ref_type, ref_id,
+ref_label, note }], has_more, next_cursor }`. The first page (no
+`cursor`) also carries `summary: { movements, units_in, units_out,
+by_reason: [...] }`. Keyset paging over the `created_at` index; the
+ledger is never loaded whole.
+
+### `GET /settings/cost-method`, `PUT /settings/cost-method`
+
+How receiving a purchase order updates cost per item: `{ "method":
+"average" }` (moving average, the default) or `"last"` (the latest unit
+cost). `PUT` with the same body changes it (needs `inventory:write`);
+any other value returns 400 `invalid_request`. Audited as
+`settings.cost_method` with the method before. Costs already stored
+stay; the method applies to receipts from then on.
 
 ## Reusing the logic
 

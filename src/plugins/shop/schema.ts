@@ -246,6 +246,12 @@ export const shopInventoryItems = sqliteTable("shop_inventory_items", {
   })
     .notNull()
     .default(false),
+  // 0080 (#368 part 6): low stock when available (all locations) is at
+  // or below this. NULL = the store's low-stock line. See reorder.ts.
+  reorderPoint: integer("reorder_point"),
+  // What "Create PO for these" suggests ordering. NULL = worked out
+  // from the reorder point.
+  reorderQty: integer("reorder_qty"),
 });
 
 export const shopInventoryLevels = sqliteTable(

@@ -166,6 +166,14 @@ registerNavGroup({
       roles: ["super_admin", "admin"],
       plugin: "shop",
     },
+    {
+      // #368 part 6: inventory value and stock movements (two tabs).
+      href: "/admin/reports/stock",
+      label: m.stock_report_menu,
+      icon: Warehouse,
+      roles: ["super_admin", "admin"],
+      plugin: "shop",
+    },
   ],
 });
 
