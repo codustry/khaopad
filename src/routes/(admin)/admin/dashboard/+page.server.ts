@@ -1,7 +1,6 @@
 import { redirect, error, fail } from "@sveltejs/kit";
 import { drizzle } from "drizzle-orm/d1";
-import { alias } from "drizzle-orm/sqlite-core";
-import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { desc, eq, gte, sql } from "drizzle-orm";
 import * as schema from "$lib/server/content/schema";
 import {
   articleListScope,
@@ -24,13 +23,8 @@ import { shopOrders } from "$plugins/shop/schema-cart";
 import { loadStoreHome } from "$lib/server/shop/store-home";
 import { loadShippingConfig } from "$plugins/shop/shipping";
 import { shippingHealth } from "$plugins/shop/shipping-admin";
-import {
-  shopInventoryItems,
-  shopInventoryLevels,
-  shopProductLocalizations,
-  shopProducts,
-  shopProductVariants,
-} from "$plugins/shop/schema";
+import { shopProducts } from "$plugins/shop/schema";
+import { loadLowStock, REORDER_PO_MAX } from "$lib/server/shop/reorder";
 import type { Actions, PageServerLoad } from "./$types";
 
 const ACTIVITY_LIMIT = 8;
@@ -40,8 +34,6 @@ const TREND_DAYS = 7;
 
 // ── Shop section (#160 C9) ───────────────────────────────────
 const SHOP_RECENT_ORDERS = 5;
-/** available (on_hand - reserved) at or below this is "low stock". */
-const LOW_STOCK_THRESHOLD = 5;
 const LOW_STOCK_LIMIT = 5;
 
 type ShopSection = {
@@ -59,7 +51,16 @@ type ShopSection = {
     productTitle: string | null;
     variantTitle: string;
     available: number;
+    /** The reorder point it was compared with (#368 part 6). */
+    point: number;
   }>;
+  /** Every variant at or below its reorder point, not just the rows shown. */
+  lowStockTotal: number;
+  /**
+   * `?lines=variantId:qty,…` for "Create PO for these": the variants the
+   * shop manages itself, with reorder_qty when set. Empty = no button.
+   */
+  lowStockPoLines: string;
 };
 
 /**
@@ -68,19 +69,16 @@ type ShopSection = {
  * site that doesn't sell anything gets no empty commerce section.
  *
  * Sales, work counts, payment health and next actions come from
- * `loadStoreHome` (Bangkok days, our own tables only).
+ * `loadStoreHome` (Bangkok days, our own tables only). Low stock is
+ * every tracked variant at or below its reorder point, or the store's
+ * low-stock line when it has none (#368 part 6, $lib/server/shop/reorder).
  */
 async function loadShopSection(
   d1: D1Database,
   locale: string,
 ): Promise<ShopSection> {
   const db = drizzle(d1);
-  // Low-stock rows show the product title in the admin's language,
-  // falling back to English.
-  const ownTitle = alias(shopProductLocalizations, "own_title");
-  const available = sql<number>`${shopInventoryLevels.onHand} - ${shopInventoryLevels.reserved}`;
-
-  const [recentOrders, lowStock] = await Promise.all([
+  const [recentOrders, low] = await Promise.all([
     db
       .select({
         id: shopOrders.id,
@@ -94,53 +92,28 @@ async function loadShopSection(
       .orderBy(desc(shopOrders.createdAt))
       .limit(SHOP_RECENT_ORDERS)
       .all(),
-    db
-      .select({
-        variantId: shopProductVariants.id,
-        productId: shopProductVariants.productId,
-        productTitle: sql<
-          string | null
-        >`coalesce(${ownTitle.title}, ${shopProductLocalizations.title})`,
-        variantTitle: shopProductVariants.titleCached,
-        available,
-      })
-      .from(shopInventoryLevels)
-      .innerJoin(
-        shopInventoryItems,
-        eq(shopInventoryItems.id, shopInventoryLevels.itemId),
-      )
-      .innerJoin(
-        shopProductVariants,
-        eq(shopProductVariants.id, shopInventoryItems.variantId),
-      )
-      .leftJoin(
-        shopProductLocalizations,
-        and(
-          eq(shopProductLocalizations.productId, shopProductVariants.productId),
-          eq(shopProductLocalizations.locale, "en"),
-        ),
-      )
-      .leftJoin(
-        ownTitle,
-        and(
-          eq(ownTitle.productId, shopProductVariants.productId),
-          eq(ownTitle.locale, locale),
-        ),
-      )
-      .where(
-        and(
-          // Untracked items can't run out; archived variants aren't sold.
-          eq(shopInventoryItems.tracked, true),
-          eq(shopProductVariants.status, "active"),
-          sql`${available} <= ${LOW_STOCK_THRESHOLD}`,
-        ),
-      )
-      .orderBy(available)
-      .limit(LOW_STOCK_LIMIT)
-      .all(),
+    loadLowStock(d1, { locale, limit: REORDER_PO_MAX }),
   ]);
 
-  return { recentOrders, lowStock };
+  return {
+    recentOrders,
+    lowStock: low.rows.slice(0, LOW_STOCK_LIMIT).map((r) => ({
+      variantId: r.variantId,
+      productId: r.productId,
+      productTitle: r.productTitle,
+      variantTitle: r.variantTitle ?? "",
+      available: r.available,
+      point: r.point,
+    })),
+    lowStockTotal: low.total,
+    // Purchasing is read-only while Tonbab owns stock.
+    lowStockPoLines: low.stockOwner
+      ? ""
+      : low.rows
+          .filter((r) => !r.managed)
+          .map((r) => `${r.variantId}:${r.suggestedQty}`)
+          .join(","),
+  };
 }
 
 /**

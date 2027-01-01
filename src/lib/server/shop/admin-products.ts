@@ -13,6 +13,7 @@
  * checked against a whitelist (or compared as a plain string in memory)
  * and never reaches SQL.
  */
+import { atFulfilmentLocation } from "$plugins/shop/locations";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import {
@@ -181,7 +182,7 @@ export async function loadProductIndex(
         reserved: shopInventoryLevels.reserved,
       })
       .from(shopInventoryLevels)
-      .where(eq(shopInventoryLevels.locationId, "default"))
+      .where(atFulfilmentLocation(shopInventoryLevels.locationId))
       .all(),
     db
       .select({

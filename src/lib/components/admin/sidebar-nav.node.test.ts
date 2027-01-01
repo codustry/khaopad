@@ -64,9 +64,14 @@ vi.mock("$lib/plugins/registrations", () => ({ _pluginModules: [] }));
  * evaluation order irrelevant.
  */
 const SOURCE = new URL("./sidebar-nav.ts", import.meta.url).pathname;
+// The registry itself moved to nav-registry.ts (so plugins can register
+// without pulling the core admin nav into storefront pages). The TDZ
+// guards below apply to wherever the registry lives.
+const REGISTRY_SOURCE = new URL("./nav-registry.ts", import.meta.url).pathname;
 
 describe("sidebar-nav module initialization", () => {
-  const source: string = readFileSync(SOURCE, "utf8");
+  const source: string = readFileSync(REGISTRY_SOURCE, "utf8");
+  const navSource: string = readFileSync(SOURCE, "utf8");
 
   it("does not construct the registry at module scope", () => {
     // This exact shape is what broke: any plugin registration hoisted
@@ -98,7 +103,28 @@ describe("sidebar-nav module initialization", () => {
     // That import is what makes ordering fragile. If it is ever removed,
     // these guards become dead weight and should be reconsidered rather
     // than left as cargo cult.
-    expect(source).toMatch(/import ["']\$lib\/plugins\/registrations["']/);
+    expect(navSource).toMatch(/import ["']\$lib\/plugins\/registrations["']/);
+  });
+
+  it("keeps the registry free of icons, messages and registrations", () => {
+    // Plugins import nav-registry, and plugins are loaded by the
+    // storefront bundle. Anything nav-registry imports at runtime ships
+    // to every public page.
+    expect(source).not.toMatch(/import ["']\$lib\/plugins\/registrations["']/);
+    expect(source).not.toMatch(/\$lib\/paraglide\/messages/);
+    expect(source).not.toMatch(/^import \{[^}]*\} from "@lucide\/svelte"/m);
+  });
+
+  it("plugins register through nav-registry, not sidebar-nav", () => {
+    for (const slug of ["hello", "shop", "reviews"]) {
+      const plugin = readFileSync(
+        new URL(`../../../plugins/${slug}/index.ts`, import.meta.url).pathname,
+        "utf8",
+      );
+      expect(plugin).not.toMatch(
+        /from "\$lib\/components\/admin\/sidebar-nav"/,
+      );
+    }
   });
 
   it("declares the registry with `var`, not `let` — TDZ safety", () => {

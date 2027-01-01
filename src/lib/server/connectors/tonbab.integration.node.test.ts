@@ -741,3 +741,92 @@ describe("POS push with the paired inbound secret", () => {
     expect(bad.status).toBe(401);
   });
 });
+
+describe("order capabilities gate behaviour (#407)", () => {
+  async function posPush(secret: string) {
+    const body = readFileSync(
+      FIXTURES + "inbound.pos-push.body.json",
+      "utf8",
+    ).replace(/\n$/, "");
+    return posPushRoute({
+      request: new Request("https://shop.example.com/api/sync/tonbab", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "tonbab-signature": await signatureHeaderV2(secret, body),
+        },
+        body,
+      }),
+      platform: { env },
+      locals: { content },
+    } as never);
+  }
+  // Every item of an accepted push is written to sync_log.
+  const inboundRows = () =>
+    (
+      sqlite
+        .prepare("SELECT count(*) AS n FROM sync_log WHERE source = 'tonbab'")
+        .get() as { n: number }
+    ).n;
+
+  it("pairing starts with orders.export, orders.import and inventory.sync; no accounting.post", async () => {
+    await pairAndActivate();
+    const c = (await getActiveConnectorByKind(d1, "tonbab"))!;
+    expect([...c.capabilities].sort()).toEqual([
+      "inventory.sync",
+      "orders.export",
+      "orders.import",
+    ]);
+  });
+
+  it("orders.import off: POS pushes get 403 ORDERS_IMPORT_OFF and nothing is written", async () => {
+    const { decoded } = await pairAndActivate();
+    const c = (await getActiveConnectorByKind(d1, "tonbab"))!;
+    await setCapabilities(d1, c, ["orders.export"], "admin1");
+    const res = await posPush(decoded.inbound_secret as string);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ code: "ORDERS_IMPORT_OFF" });
+    expect(inboundRows()).toBe(0);
+    // A bad signature is still 401: the switch is not revealed.
+    expect((await posPush("insec_wrong")).status).toBe(401);
+
+    // Back on: the same push is accepted.
+    await setCapabilities(d1, c, ["orders.export", "orders.import"], "admin1");
+    expect((await posPush(decoded.inbound_secret as string)).status).toBe(200);
+    expect(inboundRows()).toBeGreaterThan(0);
+  });
+
+  it("orders.export off: order.* events are not sent to Tonbab; other subscribers still get them", async () => {
+    await pairAndActivate();
+    const other = await content.createWebhook({
+      label: "Other",
+      url: "https://hooks.other.example/x",
+      events: ["order.paid" as never],
+    });
+    const c = (await getActiveConnectorByKind(d1, "tonbab"))!;
+    const toTonbab = () =>
+      calls.filter((x) => x.url.startsWith("https://hooks.tonbab.example"));
+    const toOther = () => calls.filter((x) => x.url === other.url);
+    const paid = {
+      event: "order.paid",
+      payload: { orderId: "ord_1", channel: "online_store" },
+    } as const;
+
+    calls = [];
+    await dispatchEvent(content, paid);
+    expect(toTonbab()).toHaveLength(1);
+
+    await setCapabilities(d1, c, ["orders.import", "inventory.sync"], "admin1");
+    calls = [];
+    await dispatchEvent(content, paid);
+    expect(toTonbab()).toHaveLength(0);
+    expect(toOther()).toHaveLength(1);
+    // Non-order events still reach Tonbab.
+    calls = [];
+    await dispatchEvent(content, {
+      event: "product.updated",
+      payload: { productId: "p1" },
+    });
+    expect(toTonbab()).toHaveLength(1);
+  });
+});

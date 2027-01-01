@@ -26,8 +26,9 @@ import { dbErrorMessage } from "$lib/db-error";
  *     (append-only, idempotency-keyed) — never a mutated counter.
  *   - Lifecycle transitions emit domain events (order.created,
  *     order.paid, order.fulfilled, order.delivered, order.cancelled,
- *     order.refunded) through an injected emitter — routes wire it to
- *     the core webhook dispatcher; tests stub it.
+ *     order.refunded, order.tax_invoice_requested) through an injected
+ *     emitter — routes wire it to the core webhook dispatcher; tests
+ *     stub it.
  *
  * v3.16 (Phase C — C1/C2/C10):
  *   - Every transition also appends a shop_order_events timeline row
@@ -992,7 +993,16 @@ export class OrderService {
       .where(eq(shopOrders.id, orderId))
       .limit(1)
       .get();
-    if (created) this.emit("order.created", this.eventPayload(created));
+    if (created) {
+      this.emit("order.created", this.eventPayload(created));
+      // #406: the buyer asked for a tax invoice at checkout (tax ID in
+      // the billing address). Sent once, right after order.created. Like
+      // every order event it carries no PII: the receiver reads the
+      // details from `tax_invoice_request` on GET /orders/{id}.
+      if (input.billingAddress?.taxId?.trim()) {
+        this.emit("order.tax_invoice_requested", this.eventPayload(created));
+      }
+    }
     if (discountId) await this.emitDiscountUses("discount.reserved", orderId);
     await this.logEvent({
       orderId,
@@ -1536,6 +1546,7 @@ export class OrderService {
             this.d1,
             hold.variantId,
             hold.quantity,
+            { refType: "order", refId: order.id, locationId: hold.locationId },
           );
         } else {
           for (const part of await expandVariantForInventory(
@@ -1547,6 +1558,12 @@ export class OrderService {
               this.d1,
               part.variantId,
               part.quantity,
+              {
+                reason: "sale",
+                refType: "order",
+                refId: order.id,
+                locationId: hold.locationId,
+              },
             );
             // The hold lapsed and the shelf no longer covers this sale:
             // the units were sold to someone else meanwhile. The money is
@@ -1813,6 +1830,7 @@ export class OrderService {
             this.d1,
             item.variantId,
             item.quantity,
+            { refType: "order", refId: order.id },
           );
         } catch (err) {
           // Customer already charged — never fail a paid order over
@@ -2044,6 +2062,7 @@ export class OrderService {
             this.d1,
             hold.variantId,
             hold.quantity,
+            hold.locationId,
           );
         } catch {
           /* variant may be gone */
@@ -2057,7 +2076,22 @@ export class OrderService {
             order.financialStatus === "paid" ||
             order.financialStatus === "partially_refunded"
           ) {
-            await restoreVariantOnHand(this.d1, item.variantId, item.quantity);
+            // Back to where the sale took it from (0077), when known.
+            const sold = await this.d1
+              .prepare(
+                `SELECT location_id AS loc FROM shop_inventory_movements
+                 WHERE ref_type = 'order' AND ref_id = ?1 AND variant_id = ?2 AND delta < 0
+                 ORDER BY created_at DESC LIMIT 1`,
+              )
+              .bind(order.id, item.variantId)
+              .first<{ loc: string }>();
+            await restoreVariantOnHand(this.d1, item.variantId, item.quantity, {
+              reason: "return",
+              refType: "order",
+              refId: order.id,
+              note: "Order cancelled",
+              locationId: sold?.loc,
+            });
           }
         } else {
           await releaseVariantWithComponents(

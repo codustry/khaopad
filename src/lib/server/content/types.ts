@@ -931,6 +931,12 @@ export interface WebhookRecord {
   format?: WebhookFormat;
   /** Owning connector, for connector-managed subscriptions. */
   connectorId?: string | null;
+  /**
+   * The owning connector's capabilities, filled by
+   * `listWebhooksByEvent` so the dispatcher can gate events (#407).
+   * Null when there is no owner or it has no row.
+   */
+  connectorCapabilities?: string[] | null;
   createdBy: string | null;
   createdAt: string;
   updatedAt: string;

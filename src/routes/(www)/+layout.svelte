@@ -266,7 +266,12 @@
 	});
 </script>
 
-<Seo seo={pageSeo} defaults={seoDefaults} locale={toLocale(data.locale)} />
+<Seo
+	seo={pageSeo}
+	defaults={seoDefaults}
+	locale={toLocale(data.locale)}
+	hasFeed={data.hasFeed}
+/>
 
 <!-- bg-background + text-foreground on the token root (not just body):
      custom-property overrides only reach descendants, so the background/
