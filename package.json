@@ -41,7 +41,7 @@
   "dependencies": {
     "@inlang/paraglide-js": "^3.5.1",
     "@lucide/svelte": "^1.96.0",
-    "@sveltejs/adapter-cloudflare": "^6.0.1",
+    "@sveltejs/adapter-cloudflare": "^7.2.10",
     "@sveltejs/kit": "^2.70.4",
     "@sveltejs/vite-plugin-svelte": "^4.0.4",
     "@tiptap/core": "~3.35.3",
