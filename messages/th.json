@@ -3252,5 +3252,6 @@
   "shop_home_pm_off": "ปิด",
   "shop_home_webhook_last": "แจ้งชำระล่าสุดจาก {provider}",
   "shop_home_webhook_never": "ยังไม่เคยได้รับ",
-  "shop_home_payments_settings": "ตั้งค่าการรับเงิน"
+  "shop_home_payments_settings": "ตั้งค่าการรับเงิน",
+  "cms_err_en_required": "ต้องกรอกชื่อและเนื้อหาภาษาอังกฤษ"
 }

@@ -1,3 +1,4 @@
+import * as m from "$lib/paraglide/messages";
 import { dbErrorMessage } from "$lib/db-error";
 import { error, fail, redirect } from "@sveltejs/kit";
 import { canManageTaxonomy } from "$lib/server/auth/permissions";
@@ -60,7 +61,7 @@ export const actions: Actions = {
 
     if (!titleEn || !bodyEn) {
       return fail(400, {
-        error: "English title and body are required.",
+        error: m.cms_err_en_required(),
         values: {
           titleEn,
           bodyEn,

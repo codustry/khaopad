@@ -3252,5 +3252,6 @@
   "shop_home_pm_off": "Off",
   "shop_home_webhook_last": "Last payment notice from {provider}",
   "shop_home_webhook_never": "Never received",
-  "shop_home_payments_settings": "Payment settings"
+  "shop_home_payments_settings": "Payment settings",
+  "cms_err_en_required": "English title and body are required."
 }
