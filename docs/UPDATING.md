@@ -19,6 +19,7 @@ deploy around it.
 - [Updating by hand](#updating-by-hand)
 - [Migration rule for releases (expand/contract)](#migration-rule-for-releases-expandcontract)
 - [Release notes for upgraders](#release-notes-for-upgraders)
+  - [5.3](#53)
   - [5.2](#52)
   - [5.1](#51)
 - [When something goes wrong](#when-something-goes-wrong)
@@ -382,6 +383,18 @@ its description which phase each statement belongs to.
 
 The GitHub release notes list what is new. This section lists only what
 you must do, or must know, when you move a site up to that release.
+
+### 5.3
+
+**Self-hosted runners no longer need `node-gyp`.** `package.json` now
+lists `better-sqlite3` under `pnpm.neverBuiltDependencies`; it loads its
+prebuilt binary instead. CI, the deploy gate and Prepare check that it
+loads (`scripts/check-better-sqlite3.mjs`) before the tests. If your site
+added its own workaround, remove it when you merge 5.3:
+
+- a `pnpm.neverBuiltDependencies` entry of your own: keep one copy (a
+  merge conflict in `package.json` here is expected);
+- a workflow step that puts `node-gyp` on `PATH`: delete it.
 
 ### 5.2
 
