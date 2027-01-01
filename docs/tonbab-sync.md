@@ -62,6 +62,12 @@ Switching that capability off hands stock back to Khao Pad.
 pushes) carry `origin_connector` and are never delivered to Tonbab's own
 subscription. POS orders never emit `order.created`.
 
+**Tax invoices:** when a shopper asks for a tax invoice at checkout (the
+tax ID is filled in), Khao Pad sends `order.tax_invoice_requested` once,
+right after `order.created`. Like every order event it carries only ids
+and states. Read the details from `tax_invoice_request` on
+`GET /api/v1/admin/orders/{id}` (needs `customers:read`).
+
 The manual pairing below still works for installs that paste the secrets
 by hand.
 
@@ -351,6 +357,7 @@ Failure responses:
 | 401    | `MISSING_SIGNATURE` / `INVALID_SIGNATURE` | HMAC absent or wrong                                               |
 | 401    | `MALFORMED_SIGNATURE` / `STALE_SIGNATURE` | v2 header unparseable, or `t` more than 5 minutes off              |
 | 401    | `SIGNATURE_V2_REQUIRED`                   | legacy header sent but only the inbound secret is stored           |
+| 403    | `ORDERS_IMPORT_OFF`                       | paired connector has "Brings in orders" (`orders.import`) off      |
 | 400    | `INVALID_JSON` / `MALFORMED_PAYLOAD`      | Signed but unusable envelope                                       |
 | 413    | `BATCH_TOO_LARGE`                         | Over 100 orders or 200 items/order                                 |
 

@@ -24,7 +24,7 @@
 	 * ## Content search (#160 C7)
 	 *
 	 * Queries of 2+ characters also hit GET /api/admin/search (debounced
-	 * 250 ms), and matching orders / products / articles render in
+	 * 250 ms), and matching orders / products / articles / content entries render in
 	 * headed groups BELOW the nav matches. The same role predicate the
 	 * nav filter uses gates each content group client-side (mirroring
 	 * the shop nav registration); the endpoint enforces it again
@@ -52,7 +52,7 @@
 	import { listNavGroups, type NavItem } from './sidebar-nav';
 	import { OPEN_PALETTE_EVENT } from './palette-event';
 	import * as m from '$lib/paraglide/messages';
-	import { FileText, Package, Search, ShoppingCart, X } from '@lucide/svelte';
+	import { Database, FileText, Package, Search, ShoppingCart, X } from '@lucide/svelte';
 	import { onMount, tick } from 'svelte';
 	import type { LucideIcon } from '@lucide/svelte';
 
@@ -144,13 +144,16 @@
 		if (kind === 'order') return roleAllows(ORDER_ROLES) && isPluginEnabled('shop', enabledPlugins);
 		if (kind === 'product')
 			return roleAllows(PRODUCT_ROLES) && isPluginEnabled('shop', enabledPlugins);
+		// Content entries are editor+, like the registry screens.
+		if (kind === 'entry') return roleAllows(PRODUCT_ROLES);
 		return kind === 'article';
 	}
 
 	const RECORD_ICONS: Record<Exclude<RecentKind, 'nav'>, LucideIcon> = {
 		order: ShoppingCart,
 		product: Package,
-		article: FileText
+		article: FileText,
+		entry: Database
 	};
 
 	/**
@@ -226,6 +229,13 @@
 		orders: Array<{ id: string; orderNumber: string; email: string; status: string }>;
 		products: Array<{ id: string; title: string; slug: string; status: string }>;
 		articles: Array<{ id: string; title: string }>;
+		entries?: Array<{
+			id: string;
+			collection: string;
+			title: string;
+			slug: string | null;
+			status: string;
+		}>;
 	};
 
 	let contentHits = $state<ContentHit[]>([]);
@@ -282,6 +292,21 @@
 						icon: FileText,
 						recordKind: 'article'
 					});
+				}
+				if (roleAllows(PRODUCT_ROLES)) {
+					for (const e of data.entries ?? []) {
+						hits.push({
+							href: resolve('/(admin)/admin/content/[collection]/[id]', {
+								collection: e.collection,
+								id: e.id
+							}),
+							label: e.title,
+							detail: e.collection,
+							section: m.admin_palette_group_entries(),
+							icon: Database,
+							recordKind: 'entry'
+						});
+					}
 				}
 				contentHits = hits;
 			} catch {

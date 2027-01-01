@@ -30,5 +30,27 @@ export default defineConfig({
     }),
     tailwindcss(),
     sveltekit(),
+    // Fewer, larger client chunks. Rollup splits code by "which routes
+    // import this", and every Paraglide message and Lucide icon is its own
+    // module, so the storefront loaded ~90 files per page (most under
+    // 500 bytes) plus a modulepreload link for each. Merging chunks below
+    // 5 kB, which Rollup does only where it does not change what code
+    // RUNS for an entry, cut that to ~30 with less JS transferred, and no
+    // rendered change. Client build only: on the server build, merged
+    // entries break SvelteKit's check of route exports.
+    {
+      name: "khaopad-client-chunking",
+      apply: "build",
+      config(config) {
+        if (config.build?.ssr) return;
+        return {
+          build: {
+            rollupOptions: {
+              output: { experimentalMinChunkSize: 5_000 },
+            },
+          },
+        };
+      },
+    },
   ],
 });
