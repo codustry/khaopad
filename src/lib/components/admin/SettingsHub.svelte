@@ -37,6 +37,7 @@
 	const DESCRIPTIONS: Record<string, () => string> = {
 		'/admin/shop/payments': m.admin_settings_desc_payments,
 		'/admin/shop/shipping': m.admin_settings_desc_shipping,
+		'/admin/settings/locations': m.admin_settings_desc_locations,
 		'/admin/users': m.admin_settings_desc_users,
 		'/admin/content': m.admin_settings_desc_content,
 		'/admin/specs': m.admin_settings_desc_specs,
