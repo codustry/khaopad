@@ -1536,6 +1536,7 @@ export class OrderService {
             this.d1,
             hold.variantId,
             hold.quantity,
+            { refType: "order", refId: order.id },
           );
         } else {
           for (const part of await expandVariantForInventory(
@@ -1547,6 +1548,7 @@ export class OrderService {
               this.d1,
               part.variantId,
               part.quantity,
+              { reason: "sale", refType: "order", refId: order.id },
             );
             // The hold lapsed and the shelf no longer covers this sale:
             // the units were sold to someone else meanwhile. The money is
@@ -1813,6 +1815,7 @@ export class OrderService {
             this.d1,
             item.variantId,
             item.quantity,
+            { refType: "order", refId: order.id },
           );
         } catch (err) {
           // Customer already charged — never fail a paid order over
@@ -2057,7 +2060,12 @@ export class OrderService {
             order.financialStatus === "paid" ||
             order.financialStatus === "partially_refunded"
           ) {
-            await restoreVariantOnHand(this.d1, item.variantId, item.quantity);
+            await restoreVariantOnHand(this.d1, item.variantId, item.quantity, {
+              reason: "return",
+              refType: "order",
+              refId: order.id,
+              note: "Order cancelled",
+            });
           }
         } else {
           await releaseVariantWithComponents(

@@ -22,9 +22,15 @@
  *     admin can see how many pre-orders are outstanding.
  */
 import { drizzle } from "drizzle-orm/d1";
-import { and, eq } from "drizzle-orm";
-import { shopInventoryItems, shopInventoryLevels } from "./schema";
+import { eq } from "drizzle-orm";
+import { shopInventoryItems } from "./schema";
 import { markVariantChanged } from "$lib/server/shop/cache-purge";
+import { applyMovement, type MovementMeta } from "./inventory-movements";
+
+/** Optional ledger context: what the movement points at and who did it. */
+export type StockRef = Partial<Omit<MovementMeta, "reason">> & {
+  reason?: MovementMeta["reason"];
+};
 
 export type ReservationOutcome =
   | { ok: true; onHand: number; reserved: number }
@@ -170,14 +176,16 @@ export async function releaseVariant(
  * Called on payment success. Net effect: stock leaves the store,
  * reservation slot freed up (so the "available" number stays truthful).
  *
- * Uses conditional UPDATE with `on_hand >= qty AND reserved >= qty`
- * to guard against races (although payment success shouldn't race
- * with anything, the belt-and-braces is cheap).
+ * Both counters clamp at zero (payment success shouldn't race with
+ * anything, but the belt-and-braces is cheap). The on_hand change is a
+ * `sale` movement in the ledger; the reserved change rides in the same
+ * batch.
  */
 export async function commitVariantSale(
   d1: D1Database,
   variantId: string,
   qty: number,
+  ref: StockRef = {},
 ): Promise<{ onHand: number; reserved: number }> {
   markVariantChanged(variantId);
   if (qty <= 0 || !Number.isInteger(qty)) {
@@ -185,56 +193,33 @@ export async function commitVariantSale(
       `commitVariantSale: qty must be a positive integer, got ${qty}`,
     );
   }
-  const db = drizzle(d1);
-  const item = await db
-    .select()
-    .from(shopInventoryItems)
-    .where(eq(shopInventoryItems.variantId, variantId))
-    .limit(1)
-    .get();
-  if (!item) throw new Error(`No inventory item for variant ${variantId}`);
+  await requireItem(d1, variantId);
 
-  // Read pre-state so we can log accounting divergence (reserved
-  // clamped means the reservation was mismatched — books off).
-  const pre = await db
-    .select()
-    .from(shopInventoryLevels)
-    .where(
-      and(
-        eq(shopInventoryLevels.itemId, item.id),
-        eq(shopInventoryLevels.locationId, "default"),
-      ),
-    )
-    .limit(1)
-    .get();
-  if (pre) {
-    if (pre.onHand < qty) {
-      // eslint-disable-next-line no-console
-      console.warn(
-        `[shop.inventory] commitVariantSale silently clamps on_hand for variant ${variantId}: on_hand=${pre.onHand}, qty=${qty}`,
-      );
-    }
-    if (pre.reserved < qty) {
-      // eslint-disable-next-line no-console
-      console.warn(
-        `[shop.inventory] commitVariantSale silently clamps reserved for variant ${variantId}: reserved=${pre.reserved}, qty=${qty}. Books likely off — reservation may have been double-released.`,
-      );
-    }
+  const result = await applyMovement(d1, {
+    ...ref,
+    reason: ref.reason ?? "sale",
+    variantId,
+    change: { delta: -qty },
+    floor: "clamp",
+    reservedDelta: -qty,
+  });
+  if (result.reason === "no_level") {
+    throw new Error(`No inventory level for variant ${variantId}`);
   }
-
-  const rows = await d1
-    .prepare(
-      `UPDATE shop_inventory_levels
-       SET on_hand = MAX(on_hand - ?1, 0),
-           reserved = MAX(reserved - ?1, 0)
-       WHERE item_id = ?2 AND location_id = 'default'
-       RETURNING on_hand AS onHand, reserved`,
-    )
-    .bind(qty, item.id)
-    .all<{ onHand: number; reserved: number }>();
-  const after = rows.results?.[0];
-  if (!after) throw new Error(`No inventory level for variant ${variantId}`);
-  return { onHand: after.onHand, reserved: after.reserved };
+  // Log accounting divergence (a clamp means the books were off).
+  if (result.previousOnHand < qty) {
+    // eslint-disable-next-line no-console
+    console.warn(
+      `[shop.inventory] commitVariantSale silently clamps on_hand for variant ${variantId}: on_hand=${result.previousOnHand}, qty=${qty}`,
+    );
+  }
+  if (result.previousReserved < qty) {
+    // eslint-disable-next-line no-console
+    console.warn(
+      `[shop.inventory] commitVariantSale silently clamps reserved for variant ${variantId}: reserved=${result.previousReserved}, qty=${qty}. Books likely off — reservation may have been double-released.`,
+    );
+  }
+  return { onHand: result.onHand, reserved: result.reserved };
 }
 
 /**
@@ -249,11 +234,13 @@ export async function commitVariantSale(
  * over the last unit; the physical sale already happened, so the books
  * follow reality). Missing inventory rows throw — the sync caller
  * reports that per order rather than silently dropping the deduction.
+ * Ledger reason defaults to `sale`; the POS sync passes `pos_sale`.
  */
 export async function deductVariantOnHand(
   d1: D1Database,
   variantId: string,
   qty: number,
+  ref: StockRef = {},
 ): Promise<{
   onHand: number;
   reserved: number;
@@ -266,52 +253,30 @@ export async function deductVariantOnHand(
       `deductVariantOnHand: qty must be a positive integer, got ${qty}`,
     );
   }
-  const db = drizzle(d1);
-  const item = await db
-    .select()
-    .from(shopInventoryItems)
-    .where(eq(shopInventoryItems.variantId, variantId))
-    .limit(1)
-    .get();
-  if (!item) throw new Error(`No inventory item for variant ${variantId}`);
+  await requireItem(d1, variantId);
 
-  // Log accounting divergence on clamp — same contract as
-  // commitVariantSale. A clamped deduction means POS and web genuinely
-  // raced over the last units; the physical sale already happened, so
+  const result = await applyMovement(d1, {
+    ...ref,
+    reason: ref.reason ?? "sale",
+    variantId,
+    change: { delta: -qty },
+    floor: "clamp",
+  });
+  if (result.reason === "no_level") {
+    throw new Error(`No inventory level for variant ${variantId}`);
+  }
+  // Same contract as commitVariantSale: the physical sale happened, so
   // the books follow reality, but the operator should hear about it.
-  const pre = await db
-    .select()
-    .from(shopInventoryLevels)
-    .where(
-      and(
-        eq(shopInventoryLevels.itemId, item.id),
-        eq(shopInventoryLevels.locationId, "default"),
-      ),
-    )
-    .limit(1)
-    .get();
-  if (pre && pre.onHand < qty) {
+  if (result.previousOnHand < qty) {
     // eslint-disable-next-line no-console
     console.warn(
-      `[shop.inventory] deductVariantOnHand silently clamps on_hand for variant ${variantId}: on_hand=${pre.onHand}, qty=${qty}`,
+      `[shop.inventory] deductVariantOnHand silently clamps on_hand for variant ${variantId}: on_hand=${result.previousOnHand}, qty=${qty}`,
     );
   }
-
-  const rows = await d1
-    .prepare(
-      `UPDATE shop_inventory_levels
-       SET on_hand = MAX(on_hand - ?1, 0)
-       WHERE item_id = ?2 AND location_id = 'default'
-       RETURNING on_hand AS onHand, reserved`,
-    )
-    .bind(qty, item.id)
-    .all<{ onHand: number; reserved: number }>();
-  const after = rows.results?.[0];
-  if (!after) throw new Error(`No inventory level for variant ${variantId}`);
   return {
-    onHand: after.onHand,
-    reserved: after.reserved,
-    shortBy: pre ? Math.max(qty - pre.onHand, 0) : 0,
+    onHand: result.onHand,
+    reserved: result.reserved,
+    shortBy: Math.max(qty - result.previousOnHand, 0),
   };
 }
 
@@ -322,11 +287,13 @@ export async function deductVariantOnHand(
  * untouched: external stock never participated in the web shop's
  * reservation flow, and releaseVariant() here would decrement live
  * web-customer reservations that were never ours to release.
+ * Ledger reason defaults to `return`.
  */
 export async function restoreVariantOnHand(
   d1: D1Database,
   variantId: string,
   qty: number,
+  ref: StockRef = {},
 ): Promise<{ onHand: number; reserved: number }> {
   markVariantChanged(variantId);
   if (qty <= 0 || !Number.isInteger(qty)) {
@@ -334,25 +301,26 @@ export async function restoreVariantOnHand(
       `restoreVariantOnHand: qty must be a positive integer, got ${qty}`,
     );
   }
-  const db = drizzle(d1);
-  const item = await db
-    .select()
+  await requireItem(d1, variantId);
+
+  const result = await applyMovement(d1, {
+    ...ref,
+    reason: ref.reason ?? "return",
+    variantId,
+    change: { delta: qty },
+  });
+  if (result.reason === "no_level") {
+    throw new Error(`No inventory level for variant ${variantId}`);
+  }
+  return { onHand: result.onHand, reserved: result.reserved };
+}
+
+async function requireItem(d1: D1Database, variantId: string): Promise<void> {
+  const item = await drizzle(d1)
+    .select({ id: shopInventoryItems.id })
     .from(shopInventoryItems)
     .where(eq(shopInventoryItems.variantId, variantId))
     .limit(1)
     .get();
   if (!item) throw new Error(`No inventory item for variant ${variantId}`);
-
-  const rows = await d1
-    .prepare(
-      `UPDATE shop_inventory_levels
-       SET on_hand = on_hand + ?1
-       WHERE item_id = ?2 AND location_id = 'default'
-       RETURNING on_hand AS onHand, reserved`,
-    )
-    .bind(qty, item.id)
-    .all<{ onHand: number; reserved: number }>();
-  const after = rows.results?.[0];
-  if (!after) throw new Error(`No inventory level for variant ${variantId}`);
-  return { onHand: after.onHand, reserved: after.reserved };
 }

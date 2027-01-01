@@ -307,7 +307,12 @@ async function applyAdjustment(
     }
   }
   try {
-    const result = await svc.adjustInventory(variantId, Math.trunc(delta));
+    const result = await svc.adjustInventory(variantId, Math.trunc(delta), {
+      reason: delta > 0 ? "adjust_received" : "adjust_correction",
+      refType: "product",
+      refId: productId,
+      actorId: userId,
+    });
     await logAudit(env.DB, userId, "inventory.adjusted", variantId, {
       delta,
       productId,

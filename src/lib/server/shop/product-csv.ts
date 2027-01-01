@@ -612,7 +612,12 @@ export async function applyProductImport(
             await svc.updateInventorySettings(variantId, { costSatang: ch.to });
           } else {
             const delta = ch.to - (ch.from ?? 0);
-            const after = await svc.adjustInventory(variantId, delta);
+            const after = await svc.adjustInventory(variantId, delta, {
+              reason: "count",
+              refType: "import",
+              note: "Product CSV import",
+              actorId: userId,
+            });
             await logAudit(env.DB, userId, "inventory.adjusted", variantId, {
               delta,
               productId: row.productId,

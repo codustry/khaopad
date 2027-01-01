@@ -53,6 +53,7 @@ import {
   commitVariantSale,
   releaseVariant,
   reserveVariant,
+  type StockRef,
   type ReservationOutcome,
 } from "./inventory";
 import { ShopValidationError } from "./service";
@@ -453,10 +454,18 @@ export async function commitVariantSaleWithComponents(
   d1: D1Database,
   variantId: string,
   qty: number,
+  ref: StockRef = {},
 ): Promise<void> {
   const parts = await expandVariantForInventory(d1, variantId, qty);
   for (const part of parts) {
-    await commitVariantSale(d1, part.variantId, part.quantity);
+    // Each component's ledger row points at the same order; a bundle
+    // line notes which bundle it came from.
+    await commitVariantSale(d1, part.variantId, part.quantity, {
+      ...ref,
+      note:
+        ref.note ??
+        (part.variantId !== variantId ? `Bundle ${variantId}` : null),
+    });
   }
 }
 

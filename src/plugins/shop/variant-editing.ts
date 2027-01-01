@@ -20,6 +20,7 @@
  * Writes that touch more than one row run in one `d1.batch()`, which D1
  * executes as a single transaction.
  */
+import { openingMovementStatement } from "./inventory-movements";
 import { drizzle } from "drizzle-orm/d1";
 import { and, eq, inArray } from "drizzle-orm";
 import { nanoid } from "nanoid";
@@ -460,6 +461,10 @@ export async function addVariant(
         `INSERT INTO shop_inventory_levels (item_id, location_id, on_hand, reserved) VALUES (?1, 'default', ?2, 0)`,
       )
       .bind(itemId, onHand),
+    // Ledger (0076): the new variant's starting stock is a movement.
+    ...[openingMovementStatement(d1, { variantId, onHand })].filter(
+      (st): st is D1PreparedStatement => st !== null,
+    ),
     d1
       .prepare(`UPDATE shop_products SET updated_at = ?1 WHERE id = ?2`)
       .bind(new Date().toISOString(), productId),

@@ -17,6 +17,7 @@
  *   - Refunds are deliberately not offered: they move real money through
  *     the payment provider and stay a human action in the admin.
  */
+import { isAdjustReason } from "$plugins/shop/inventory-movements";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { canEditArticle } from "$lib/server/auth/permissions";
@@ -477,7 +478,12 @@ const adjustInventory: McpTool = {
     sku: { type: "string" },
     delta: { type: "integer", minimum: -100000, maximum: 100000 },
     set_on_hand: { type: "integer", minimum: 0, maximum: 1000000 },
-    reason: { type: "string", maxLength: 200 },
+    reason: {
+      type: "string",
+      maxLength: 200,
+      description:
+        "A reason code (adjust_received, adjust_correction, adjust_damaged, adjust_theft, adjust_lost, count) or a short note.",
+    },
     confirm: confirmProp,
   }),
   annotations: WRITE,
@@ -528,7 +534,22 @@ const adjustInventory: McpTool = {
       },
       async () => {
         try {
-          const r = await new ShopService(ctx.d1).adjustInventory(v.id, change);
+          const reasonText = str(args, "reason", { max: 200 }) ?? null;
+          const r = await new ShopService(ctx.d1).adjustInventory(
+            v.id,
+            change,
+            {
+              // A known reason code is stored as the ledger reason; free
+              // text becomes the note on a correction.
+              reason: isAdjustReason(reasonText)
+                ? reasonText
+                : setTo !== undefined
+                  ? "count"
+                  : "adjust_correction",
+              note: isAdjustReason(reasonText) ? null : reasonText,
+              actorId: ctx.principal.user?.id ?? null,
+            },
+          );
           if (change > 0 && ctx.platform?.env) {
             background(
               ctx.platform,

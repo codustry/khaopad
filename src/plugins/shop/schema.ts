@@ -277,6 +277,40 @@ export const shopInventoryLevels = sqliteTable(
   }),
 );
 
+/**
+ * Stock movements ledger (0076, #368). One row per change to a level's
+ * `on_hand`, written in the same batch as the change by
+ * `applyMovement()` (inventory-movements.ts). Invariant: for every
+ * (variant, location), `on_hand` = SUM(delta). `reserved` changes are
+ * not movements: they never move stock.
+ */
+export const shopInventoryMovements = sqliteTable(
+  "shop_inventory_movements",
+  {
+    id: text("id").primaryKey(),
+    variantId: text("variant_id")
+      .notNull()
+      .references(() => shopProductVariants.id, { onDelete: "cascade" }),
+    locationId: text("location_id").notNull().default("default"),
+    delta: integer("delta").notNull(),
+    reason: text("reason").notNull(),
+    refType: text("ref_type"),
+    refId: text("ref_id"),
+    note: text("note"),
+    actorId: text("actor_id"),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => ({
+    variantIdx: index("shop_inventory_movements_variant_idx").on(
+      t.variantId,
+      t.locationId,
+      t.createdAt,
+    ),
+    refIdx: index("shop_inventory_movements_ref_idx").on(t.refType, t.refId),
+    createdIdx: index("shop_inventory_movements_created_idx").on(t.createdAt),
+  }),
+);
+
 // ─── Bundles (v4.1 D7, #165) ────────────────────────────────
 
 /**

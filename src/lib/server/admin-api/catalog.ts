@@ -32,6 +32,10 @@ import {
 import { listProductMediaFor } from "$plugins/shop/product-media";
 import { storefrontGallery } from "$lib/shop/gallery";
 import { AdminApiError } from "./errors";
+import {
+  applyMovement,
+  type MovementMeta,
+} from "$plugins/shop/inventory-movements";
 import { sourcesForProducts } from "$lib/server/connectors/product-sync/engine";
 import type { ConnectorProductRow } from "$lib/server/connectors/product-sync/schema";
 import type { ProductSyncSettings } from "$lib/server/connectors/product-sync/ownership";
@@ -472,6 +476,7 @@ export function parseSetOnHandBody(sku: string, body: unknown): SetOnHandInput {
 export async function setOnHand(
   d1: D1Database,
   input: SetOnHandInput,
+  meta?: Partial<MovementMeta>,
 ): Promise<SetOnHandResult> {
   const db = drizzle(d1);
   const variant = await db
@@ -507,46 +512,21 @@ export async function setOnHand(
     );
   }
 
-  // Make sure the default-location row exists (the AFTER INSERT trigger
-  // stamps updated_at).
-  await d1
-    .prepare(
-      `INSERT INTO shop_inventory_levels (item_id, location_id, on_hand, reserved)
-       VALUES (?1, ?2, 0, 0)
-       ON CONFLICT(item_id, location_id) DO NOTHING`,
-    )
-    .bind(item.id, DEFAULT_LOCATION)
-    .run();
-
-  const before = await d1
-    .prepare(
-      `SELECT on_hand, reserved, observed_at FROM shop_inventory_levels
-       WHERE item_id = ?1 AND location_id = ?2`,
-    )
-    .bind(item.id, DEFAULT_LOCATION)
-    .first<{ on_hand: number; reserved: number; observed_at: string | null }>();
-  const previous = before?.on_hand ?? 0;
-
-  // One conditional statement decides and writes, so two concurrent
-  // pushes cannot both apply out of order.
-  const res = input.observedAt
-    ? await d1
-        .prepare(
-          `UPDATE shop_inventory_levels
-           SET on_hand = ?3, observed_at = ?4
-           WHERE item_id = ?1 AND location_id = ?2
-             AND (observed_at IS NULL OR observed_at <= ?4)`,
-        )
-        .bind(item.id, DEFAULT_LOCATION, input.onHand, input.observedAt)
-        .run()
-    : await d1
-        .prepare(
-          `UPDATE shop_inventory_levels SET on_hand = ?3
-           WHERE item_id = ?1 AND location_id = ?2`,
-        )
-        .bind(item.id, DEFAULT_LOCATION, input.onHand)
-        .run();
-  const applied = (res.meta?.changes ?? 0) > 0;
+  // One batch creates the default-location row if missing, decides
+  // (observed_at guard), writes the ledger row and the new count, so two
+  // concurrent pushes cannot both apply out of order and the ledger
+  // always matches (applyMovement, 0076).
+  const moved = await applyMovement(d1, {
+    ...(meta ?? {}),
+    reason: meta?.reason ?? "sync",
+    variantId: variant.id,
+    locationId: DEFAULT_LOCATION,
+    change: { set: input.onHand },
+    observedAt: input.observedAt ?? null,
+    ensureLevel: true,
+  });
+  const previous = moved.previousOnHand;
+  const applied = moved.applied;
 
   const after = await inventoryBase(d1)
     .where(
