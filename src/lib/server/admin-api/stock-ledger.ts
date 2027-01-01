@@ -18,6 +18,7 @@ import {
   type AdjustError,
 } from "$lib/server/shop/inventory-admin";
 import { ADJUST_REASONS } from "$plugins/shop/inventory-movements";
+import { fulfilmentLocationId } from "$plugins/shop/locations";
 import { AdminApiError, type AdminApiErrorCode } from "./errors";
 
 type Deps = {
@@ -66,6 +67,11 @@ const ERRORS: Record<AdjustError, [number, AdminApiErrorCode, string]> = {
     "Stock is managed in Tonbab while it is connected. Change it there.",
   ],
   below_zero: [409, "below_zero", "Stock cannot go below 0."],
+  bad_location: [
+    400,
+    "invalid_request",
+    "location must be the id of an active location.",
+  ],
 };
 
 export async function adjustStockViaApi(
@@ -114,7 +120,7 @@ export async function adjustStockViaApi(
   return {
     sku,
     variant_id: res.variantId,
-    location: parsed.input.locationId,
+    location: res.locationId,
     previous_on_hand: res.previousOnHand,
     on_hand: res.onHand,
     reserved: res.reserved,
@@ -130,7 +136,9 @@ export async function listMovementsViaApi(
   url: URL,
 ) {
   const variant = await variantForSku(d1, sku);
-  const location = url.searchParams.get("location")?.slice(0, 64) || "default";
+  const location =
+    url.searchParams.get("location")?.slice(0, 64) ||
+    (await fulfilmentLocationId(d1));
   const rawLimit = Number(url.searchParams.get("limit") ?? 50);
   const limit = Number.isInteger(rawLimit)
     ? Math.min(Math.max(rawLimit, 1), 100)

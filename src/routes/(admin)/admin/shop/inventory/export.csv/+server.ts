@@ -1,7 +1,8 @@
 /**
  * GET /admin/shop/inventory/export.csv — the inventory table as CSV,
  * with the same filters as the page. The stock import reads `sku`,
- * `on_hand` and `location` back. Admin and super admin; read-only.
+ * `on_hand`, `location`, `reorder_point` and `reorder_qty` back. Admin
+ * and super admin; read-only.
  */
 import { error, redirect } from "@sveltejs/kit";
 import { hasRole } from "$lib/server/auth/permissions";

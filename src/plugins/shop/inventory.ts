@@ -26,14 +26,17 @@ import { eq } from "drizzle-orm";
 import { shopInventoryItems } from "./schema";
 import { markVariantChanged } from "$lib/server/shop/cache-purge";
 import { applyMovement, type MovementMeta } from "./inventory-movements";
+import { fulfilmentLocationId } from "./locations";
 
 /** Optional ledger context: what the movement points at and who did it. */
 export type StockRef = Partial<Omit<MovementMeta, "reason">> & {
   reason?: MovementMeta["reason"];
+  /** Where the stock moves. Defaults to the fulfilment location. */
+  locationId?: string;
 };
 
 export type ReservationOutcome =
-  | { ok: true; onHand: number; reserved: number }
+  | { ok: true; onHand: number; reserved: number; locationId: string }
   | { ok: false; reason: "OUT_OF_STOCK" | "NOT_TRACKED" | "NO_INVENTORY" };
 
 /**
@@ -57,6 +60,7 @@ export async function reserveVariant(
   d1: D1Database,
   variantId: string,
   qty: number,
+  locationId?: string,
 ): Promise<ReservationOutcome> {
   markVariantChanged(variantId);
   if (qty <= 0 || !Number.isInteger(qty)) {
@@ -75,6 +79,8 @@ export async function reserveVariant(
     .get();
   if (!item) return { ok: false, reason: "NO_INVENTORY" };
   if (!item.tracked) return { ok: false, reason: "NOT_TRACKED" };
+  // Checkout reserves from the default fulfilment location (0077).
+  const loc = locationId ?? (await fulfilmentLocationId(d1));
 
   // Continue-selling variants: bump reserved unconditionally.
   // RETURNING gives us the post-update counts atomically in the same
@@ -85,14 +91,19 @@ export async function reserveVariant(
       .prepare(
         `UPDATE shop_inventory_levels
          SET reserved = reserved + ?1
-         WHERE item_id = ?2 AND location_id = 'default'
+         WHERE item_id = ?2 AND location_id = ?3
          RETURNING on_hand AS onHand, reserved`,
       )
-      .bind(qty, item.id)
+      .bind(qty, item.id, loc)
       .all<{ onHand: number; reserved: number }>();
     const after = rows.results?.[0];
     if (!after) return { ok: false, reason: "NO_INVENTORY" };
-    return { ok: true, onHand: after.onHand, reserved: after.reserved };
+    return {
+      ok: true,
+      onHand: after.onHand,
+      reserved: after.reserved,
+      locationId: loc,
+    };
   }
 
   // Standard path: atomic conditional update. D1 serializes writes to
@@ -110,16 +121,21 @@ export async function reserveVariant(
       `UPDATE shop_inventory_levels
        SET reserved = reserved + ?1
        WHERE item_id = ?2
-         AND location_id = 'default'
+         AND location_id = ?3
          AND (on_hand - reserved) >= ?1
        RETURNING on_hand AS onHand, reserved`,
     )
-    .bind(qty, item.id)
+    .bind(qty, item.id, loc)
     .all<{ onHand: number; reserved: number }>();
 
   const after = rows.results?.[0];
   if (!after) return { ok: false, reason: "OUT_OF_STOCK" };
-  return { ok: true, onHand: after.onHand, reserved: after.reserved };
+  return {
+    ok: true,
+    onHand: after.onHand,
+    reserved: after.reserved,
+    locationId: loc,
+  };
 }
 
 /**
@@ -137,6 +153,7 @@ export async function releaseVariant(
   d1: D1Database,
   variantId: string,
   qty: number,
+  locationId?: string,
 ): Promise<{ onHand: number; reserved: number }> {
   markVariantChanged(variantId);
   if (qty <= 0 || !Number.isInteger(qty)) {
@@ -161,10 +178,10 @@ export async function releaseVariant(
     .prepare(
       `UPDATE shop_inventory_levels
        SET reserved = MAX(reserved - ?1, 0)
-       WHERE item_id = ?2 AND location_id = 'default'
+       WHERE item_id = ?2 AND location_id = ?3
        RETURNING on_hand AS onHand, reserved`,
     )
-    .bind(qty, item.id)
+    .bind(qty, item.id, locationId ?? (await fulfilmentLocationId(d1)))
     .all<{ onHand: number; reserved: number }>();
   const after = rows.results?.[0];
   if (!after) throw new Error(`No inventory level for variant ${variantId}`);
@@ -199,6 +216,7 @@ export async function commitVariantSale(
     ...ref,
     reason: ref.reason ?? "sale",
     variantId,
+    locationId: ref.locationId ?? (await fulfilmentLocationId(d1)),
     change: { delta: -qty },
     floor: "clamp",
     reservedDelta: -qty,
@@ -259,6 +277,7 @@ export async function deductVariantOnHand(
     ...ref,
     reason: ref.reason ?? "sale",
     variantId,
+    locationId: ref.locationId ?? (await fulfilmentLocationId(d1)),
     change: { delta: -qty },
     floor: "clamp",
   });
@@ -307,6 +326,7 @@ export async function restoreVariantOnHand(
     ...ref,
     reason: ref.reason ?? "return",
     variantId,
+    locationId: ref.locationId ?? (await fulfilmentLocationId(d1)),
     change: { delta: qty },
   });
   if (result.reason === "no_level") {

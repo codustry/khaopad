@@ -26,16 +26,29 @@ export function reasonLabel(reason: string): string {
   return (REASONS[reason] ?? (() => reason))();
 }
 
-export function locationLabel(id: string): string {
-  return id === "default" ? m.inv_location_default() : id;
+/**
+ * A location's display name. The seeded location keeps its translated
+ * name until someone renames it.
+ */
+export function locationLabel(l: { id: string; name: string }): string {
+  return l.id === "default" && l.name === "Main location"
+    ? m.inv_location_default()
+    : l.name;
 }
 
-/** Where a ledger row points: a label, plus the order or product to link to. */
+/** Where a ledger row points: a label, plus the record to link to. */
 export function historyRefLink(h: {
   refType: string | null;
   refId: string | null;
   refLabel: string | null;
-}): { label: string; orderId?: string; productId?: string } | null {
+}): {
+  label: string;
+  orderId?: string;
+  productId?: string;
+  purchaseOrderId?: string;
+  transferId?: string;
+  countId?: string;
+} | null {
   if (!h.refType) return null;
   switch (h.refType) {
     case "order":
@@ -51,6 +64,27 @@ export function historyRefLink(h: {
         ? {
             label: m.inv_history_product(),
             productId: h.refId,
+          }
+        : null;
+    case "purchase_order":
+      return h.refId
+        ? {
+            label: m.po_history_ref({ number: h.refLabel ?? h.refId }),
+            purchaseOrderId: h.refId,
+          }
+        : null;
+    case "transfer":
+      return h.refId
+        ? {
+            label: m.tr_history_ref({ number: h.refLabel ?? h.refId }),
+            transferId: h.refId,
+          }
+        : null;
+    case "stock_count":
+      return h.refId
+        ? {
+            label: m.sc_history_ref({ number: h.refLabel ?? h.refId }),
+            countId: h.refId,
           }
         : null;
     case "import":

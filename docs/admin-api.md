@@ -15,19 +15,19 @@ scopes the integration needs. Send it as:
 Authorization: Bearer kp_live_…
 ```
 
-| Scope                | Grants                                                                                                                      |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `orders:read`        | `GET /orders`, `GET /orders/{id}`                                                                                           |
-| `customers:read`     | Adds customer data to order responses. Without it, `email`, `customer`, addresses and `tax_invoice_request` are `null`.     |
-| `fulfillments:write` | `POST /orders/{id}/fulfillments`                                                                                            |
-| `payments:write`     | `POST /orders/{id}/payments` (marks an order paid). Never part of a default or connector grant: create a key for it.        |
-| `products:read`      | `GET /products`, `GET /products/{id}`, `GET /collections`                                                                   |
-| `inventory:read`     | `GET /inventory`, `GET /inventory/{sku}/movements`                                                                          |
-| `inventory:write`    | `PUT /inventory/{sku}`, `PUT /inventory`, `POST /inventory/{sku}/adjust`                                                    |
-| `orders:write`       | Reserved.                                                                                                                   |
-| `products:write`     | Reserved for product editing (used by the MCP server).                                                                      |
-| `discounts:read`     | `GET /discounts`, `GET /discounts/{id}`, `…/usage`, `GET /discounts/by-external/{external_id}`, `GET /discount-redemptions` |
-| `discounts:write`    | `PUT /discounts/by-external/{external_id}`, `…/codes`, `…/codes/disable`, `…/status`                                        |
+| Scope                | Grants                                                                                                                        |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `orders:read`        | `GET /orders`, `GET /orders/{id}`                                                                                             |
+| `customers:read`     | Adds customer data to order responses. Without it, `email`, `customer`, addresses and `tax_invoice_request` are `null`.       |
+| `fulfillments:write` | `POST /orders/{id}/fulfillments`                                                                                              |
+| `payments:write`     | `POST /orders/{id}/payments` (marks an order paid). Never part of a default or connector grant: create a key for it.          |
+| `products:read`      | `GET /products`, `GET /products/{id}`, `GET /collections`                                                                     |
+| `inventory:read`     | `GET /inventory`, `GET /inventory/{sku}/movements`, `GET /locations`                                                          |
+| `inventory:write`    | `PUT /inventory/{sku}`, `PUT /inventory`, `POST /inventory/{sku}/adjust`, `POST /locations`, `PUT` / `DELETE /locations/{id}` |
+| `orders:write`       | Reserved.                                                                                                                     |
+| `products:write`     | Reserved for product editing (used by the MCP server).                                                                        |
+| `discounts:read`     | `GET /discounts`, `GET /discounts/{id}`, `…/usage`, `GET /discounts/by-external/{external_id}`, `GET /discount-redemptions`   |
+| `discounts:write`    | `PUT /discounts/by-external/{external_id}`, `…/codes`, `…/codes/disable`, `…/status`                                          |
 
 Each scope grants exactly itself: `inventory:write` does not imply
 `inventory:read`. The content wildcard `*:read` covers only the content
@@ -276,8 +276,27 @@ price_owner, sync_title_description }`, and each variant carries
 
 ### `GET /inventory`
 
-Stock per SKU at the default location. Filters: `updated_since`, `sku`
+Stock per SKU at the default location (the one checkout reserves from;
+see `GET /locations`). Filters: `updated_since`, `sku`
 (comma list, at most 100).
+
+Each item also carries `reorder_point` and `reorder_qty` (5.3; `null`
+when not set, so the store's low-stock line of 5 applies).
+
+### `PUT /inventory/{sku}/reorder`
+
+```json
+{ "reorder_point": 6, "reorder_qty": 24 }
+```
+
+Sets the variant's reorder point (low stock when available, summed over
+every location, is at or below it) and reorder qty (what "Create PO for
+these" suggests). Send either or both; `null` clears a value. Whole
+numbers from 0 to 1,000,000, otherwise 400 `invalid_request`. Returns
+`{ sku, variant_id, reorder_point, reorder_qty, changed }`. Unknown SKU:
+404 `sku_not_found`; stock not tracked: 409 `not_tracked`; while Tonbab
+owns stock: 409 `conflict`. Audited as `inventory.reorder_updated` with
+before and after. Needs `inventory:write`.
 
 ### `PUT /inventory/{sku}`
 
@@ -289,7 +308,7 @@ Stock per SKU at the default location. Filters: `updated_since`, `sku`
 }
 ```
 
-Sets the **absolute** on-hand count (not a delta). `reserved` is left
+Sets the **absolute** on-hand count (not a delta) at the default location. `reserved` is left
 alone, so `available = on_hand − reserved`. When `observed_at` is sent,
 the newest observation wins: a request older than the last applied one
 returns 200 with `"applied": false, "reason": "stale_observed_at"`, so a
@@ -325,7 +344,9 @@ A manual change with a reason, as on the Products › Inventory page.
 Send exactly one of `delta` (a non-zero integer) or `set` (the new
 on-hand count, 0 or more). `reason` is one of `adjust_received`,
 `adjust_correction`, `adjust_damaged`, `adjust_theft`, `adjust_lost`,
-`count`. Optional `location` (default `default`). A change that would
+`count`. Optional `location`: the id of an active location (default:
+the default location). Stock can start at a location this way; an
+unknown or switched-off location returns 400 `invalid_request`. A change that would
 take stock below 0 returns 409 `below_zero`. While Tonbab owns stock,
 SKU'd variants return 409 `conflict`. Writes a ledger row, an audit
 entry and `inventory.adjusted`; an increase triggers back-in-stock
@@ -335,9 +356,272 @@ emails. Needs an `Idempotency-Key` like every POST.
 
 The stock ledger for one SKU, newest first: `id`, `delta`, `balance`
 (on hand after the row), `reason`, `ref_type`, `ref_id`, `note`,
-`created_at`. Query: `location` (default `default`), `limit` (1–100,
+`created_at`. Query: `location` (default: the default location), `limit` (1–100,
 default 50). Every change to on-hand is a row, so for each SKU and
 location on hand equals the sum of its deltas.
+
+### `GET /locations`
+
+Every stock location, default first: `id`, `name`, `address` (`line1`,
+`line2`, `district`, `province`, `postcode`, `country`, `phone`, all
+optional), `is_default`, `fulfils_online`, `active`, `on_hand` (units
+across tracked variants), `stocked_items`, `created_at`, `updated_at`.
+
+### `POST /locations`, `PUT /locations/{id}`, `DELETE /locations/{id}`
+
+```json
+{
+  "name": "Bang Na warehouse",
+  "address": { "province": "Bangkok" },
+  "fulfils_online": true
+}
+```
+
+`POST` creates (201) and `PUT` updates; fields left out of a `PUT` keep
+their value. Exactly one location is the default, and checkout reserves
+stock there: send `"is_default": true` to move the default (the old one
+stays as it was otherwise). The default must stay `active` and
+`fulfils_online`, and cannot be unset directly (409 `conflict`). Names
+are unique (409 `conflict`). `DELETE` works only for a location that
+never held stock; otherwise send `"active": false`. While Tonbab owns
+stock, every write returns 409 `conflict`. Each write is audited
+(`location.created`, `location.updated`, `location.deleted`).
+
+### `GET /suppliers`, `POST /suppliers`, `PUT /suppliers/{id}`, `DELETE /suppliers/{id}`
+
+```json
+{
+  "name": "Siam Glass Co.",
+  "tax_id": "0105536092641",
+  "branch": "00000",
+  "contact_name": "Khun Somchai",
+  "phone": "02 123 4567",
+  "address": { "line1": "99 Rama 9 Rd", "province": "Bangkok" },
+  "payment_terms": "30 days"
+}
+```
+
+Who you buy stock from. `GET` (`inventory:read`) lists them, active
+first: `id`, `name`, `tax_id`, `branch`, `contact_name`, `email`,
+`phone`, `address`, `payment_terms`, `notes`, `active`, `created_at`,
+`updated_at`. Writes need `inventory:write`. `tax_id` is a Thai tax ID
+(13 digits with a valid check digit; spaces and dashes are ignored) and
+`branch` is 5 digits (`00000` = head office, the default when a tax ID is
+given). Names are unique (409 `conflict`). Fields left out of a `PUT`
+keep their value. `DELETE` works only for a supplier no purchase order
+names; otherwise send `"active": false`. Audited as `supplier.created`,
+`supplier.updated`, `supplier.deleted`.
+
+### `GET /purchase-orders`, `GET /purchase-orders/{id}`
+
+Newest first. Query: `status` (`open` = draft, ordered or partial; or one
+of `draft`, `ordered`, `partial`, `received`, `closed`, `cancelled`),
+`supplier` (id), `q` (number, reference, supplier, SKU or title), `limit`
+(1–200, default 50). Each order: `id`, `number` (`PO-0001`), `status`,
+`supplier_id`, `supplier_name`, `location`, `expected_at`, `currency`,
+`reference`, `notes`, `units_ordered`, `units_received`, `total_satang`
+(qty × unit cost over lines with a cost) and the status timestamps. One
+order adds `lines` (`id`, `variant_id`, `sku`, `title`, `qty_ordered`,
+`qty_received`, `unit_cost_satang`) and `receipts` (`seq`, `units`,
+`note`, `created_at`). Lines keep the title and SKU they were ordered
+with.
+
+### `POST /purchase-orders`, `PUT /purchase-orders/{id}`, `DELETE /purchase-orders/{id}`
+
+```json
+{
+  "supplier_id": "sup_…",
+  "location": "default",
+  "expected_at": "2027-01-20",
+  "reference": "QT-2026-118",
+  "lines": [{ "sku": "TEE-M", "qty": 24, "unit_cost_satang": 12000 }]
+}
+```
+
+`POST` creates a **draft** (201). A line names a variant by `variant_id`
+or `sku`; the variant must track stock. `unit_cost_satang` is optional
+(leave it out when the cost is not known; then receiving leaves the
+variant cost alone). `location` defaults to the default location and
+must be active. A draft can change everything with `PUT`; an ordered or
+partly received order changes only `expected_at`, `reference` and
+`notes`. `DELETE` works only for a draft. Audited as
+`purchase_order.created`, `purchase_order.updated`,
+`purchase_order.deleted`.
+
+### `POST /purchase-orders/{id}/status`
+
+`{ "to": "ordered" | "closed" | "cancelled" }`. `ordered` needs at least
+one line and a supplier; from then on the remaining units count as
+**Incoming** on the Inventory page. `closed` stops waiting for the rest
+(from ordered, partial or received). `cancelled` works from draft or
+ordered, before anything is received. A move the status does not allow
+returns 409 `conflict`. Audited as `purchase_order.<to>`.
+
+### `POST /purchase-orders/{id}/receive`
+
+```json
+{ "lines": [{ "sku": "TEE-M", "qty": 10 }], "note": "First box" }
+```
+
+or `{ "all": true }` for everything still to come. Lines are matched by
+`line_id`, `variant_id` or `sku`. Stock goes up at the order's location
+as `po_receive` ledger rows. Every line, the receipt, the variant cost
+and the new status (`partial` or `received`) are written in one batch:
+all of it lands or none does. Receiving more than is still to come
+returns 409 `conflict`, and so does a second identical receive sent at
+the same time. The variant cost follows the store's cost method
+(moving average over stock on hand, or last cost); orders in another
+currency than THB leave it alone. Each line sends `inventory.adjusted`
+(reason `po_receive`) and an increase triggers back-in-stock emails.
+Audited as `purchase_order.received`. While Tonbab owns stock, every
+purchasing write returns 409 `conflict`.
+
+### `GET /transfers`, `GET /transfers/{id}`
+
+Newest first. Query: `status` (`open` = draft or in transit; or one of
+`draft`, `in_transit`, `received`, `cancelled`), `location` (id, either
+end), `q` (number, reference, SKU or title), `limit` (1–200, default
+50). Each transfer: `id`, `number` (`TR-0001`), `status`, `from`,
+`from_name`, `to`, `to_name`, `reference`, `notes`, `units`,
+`line_count` and the status timestamps. One transfer adds `lines` (`id`,
+`variant_id`, `sku`, `title`, `qty`, `qty_shipped`, `qty_received`,
+`available_at_source`) and `events` (`kind`: `shipped`, `received`,
+`cancelled`; `units`, `note`, `created_at`).
+
+### `POST /transfers`, `PUT /transfers/{id}`, `DELETE /transfers/{id}`
+
+```json
+{
+  "from": "default",
+  "to": "loc_…",
+  "reference": "Van 2",
+  "lines": [{ "sku": "TEE-M", "qty": 12 }]
+}
+```
+
+`POST` creates a **draft** (201). Both locations must be active and
+different. A line names a variant by `variant_id` or `sku`; the variant
+must track stock. A draft changes everything with `PUT` (fields left out
+keep their value); a transfer in transit changes only `reference` and
+`notes`. `DELETE` works only for a draft. Audited as `transfer.created`,
+`transfer.updated`, `transfer.deleted`.
+
+### `POST /transfers/{id}/status`
+
+`{ "to": "in_transit" | "received" | "cancelled", "note": "…" }`.
+
+- `in_transit` (ship): every line leaves the source as a `transfer_out`
+  ledger row. Each line needs that much **available** stock (on hand
+  minus committed) at the source, or the call returns 409 `below_zero`
+  with `details.lines` (SKUs) and nothing moves. While in transit the
+  units count as **Incoming** at the destination.
+- `received`: every line arrives at the destination as `transfer_in`.
+- `cancelled`: a draft just closes. In transit, the stock goes back to
+  the source (`transfer_in` there).
+
+Each step is one batch (the step row, every ledger row, the line counts
+and the status), so it lands whole or not at all. A second submit of
+the same step, or a receive and a cancel sent at once, returns 409
+`conflict` and books nothing. Each line sends `inventory.adjusted`
+(reason `transfer_out` or `transfer_in`, with `location`). Audited as
+`transfer.shipped`, `transfer.received`, `transfer.cancelled`, with
+before and after per line.
+
+### `GET /stock-counts`, `GET /stock-counts/{id}`
+
+Newest first. Query: `status` (`draft`, `applied`, `cancelled`),
+`location`, `limit`. Each count: `id`, `number` (`SC-0001`), `status`,
+`location`, `location_name`, `scope`, `notes`, `line_count`,
+`counted_count` and timestamps. One count adds `lines` (`id`,
+`variant_id`, `sku`, `title`, `expected` (on hand when the count
+started; after apply, just before it), `on_hand` (now), `counted` (null
+until counted) and `variance` (what applying would move now; once
+applied, what it moved)).
+
+### `POST /stock-counts`
+
+```json
+{ "location": "default", "scope": { "kind": "vendor", "vendor": "Acme" } }
+```
+
+Starts a count (201) of every tracked, active item in the scope:
+`{ "kind": "all" }` (the default), `{ "kind": "vendor", "vendor": "…" }`
+or `{ "kind": "variants", "variant_ids": ["…"] }` (1–500). At most 5000
+lines. Audited as `stock_count.created`.
+
+### `PUT /stock-counts/{id}`
+
+```json
+{
+  "lines": [
+    { "sku": "TEE-M", "counted": 17 },
+    { "line_id": "scl_…", "counted": null }
+  ]
+}
+```
+
+Saves counted quantities while the count is a draft. Lines are matched
+by `line_id`, `variant_id` or `sku`; `null` clears a line. Lines left
+out keep their value, so several people can count different shelves.
+Optional `notes`.
+
+### `POST /stock-counts/{id}/apply`, `POST /stock-counts/{id}/cancel`, `DELETE /stock-counts/{id}`
+
+`apply` (body optional: `{ "note": "…" }`) sets on hand at the count's
+location to the counted number for every counted line, as `count`
+ledger rows (`ref_type` `stock_count`). Lines nobody counted stay as
+they are; lines already matching write nothing. It is one batch and
+books once (a second apply returns 409 `conflict`). The response adds
+`changed_lines` and `moved_units`. Each changed line sends
+`inventory.adjusted` (reason `count`). Audited as `stock_count.applied`
+with before and after per line. `cancel` closes a draft without moving
+stock. `DELETE` removes a draft or cancelled count; an applied count
+stays (the ledger links to it). While Tonbab owns stock, every transfer
+and count write returns 409 `conflict`.
+
+### `GET /reports/low-stock`
+
+Tracked, active variants at or below their reorder point (or the
+store's line of 5 when none is set), furthest under first. Query:
+`limit` (1–200, default 50). Returns `{ total, data: [{ sku,
+variant_id, product_id, title, available, incoming, reorder_point,
+reorder_qty, effective_reorder_point, suggested_qty, managed }] }`.
+`available` and `incoming` (open purchase orders plus transfers in
+transit) are summed over every location. `suggested_qty` is
+`reorder_qty` when set, otherwise `max(1, 2 × reorder point − available
+− incoming)`.
+
+### `GET /reports/inventory-value`
+
+What stock on hand is worth: on hand × cost per item. Query: `by`
+(`location`, the default, or `vendor`) and, with `by=vendor`, an
+optional `location`. Returns `{ by, location, currency: "THB", data:
+[{ key, name, items, units, value_satang, items_without_cost }], totals:
+{ … } }`. Only tracked items of products that are not archived, and
+only levels above 0, count. Items without a cost count as 0 and are
+counted in `items_without_cost`. Aggregated in SQL.
+
+### `GET /reports/stock-movements`
+
+The stock ledger across all items, newest first. Query: `from`, `to`
+(`YYYY-MM-DD`, Bangkok days; default the last 30 days, at most 366),
+`reason` (a ledger reason), `location`, `sku` (exact; unknown: 404
+`sku_not_found`), `limit` (1–200, default 50), `cursor` (the previous
+page's `next_cursor`). Returns `{ from, to, data: [{ id, created_at,
+sku, variant_id, title, location, delta, reason, ref_type, ref_id,
+ref_label, note }], has_more, next_cursor }`. The first page (no
+`cursor`) also carries `summary: { movements, units_in, units_out,
+by_reason: [...] }`. Keyset paging over the `created_at` index; the
+ledger is never loaded whole.
+
+### `GET /settings/cost-method`, `PUT /settings/cost-method`
+
+How receiving a purchase order updates cost per item: `{ "method":
+"average" }` (moving average, the default) or `"last"` (the latest unit
+cost). `PUT` with the same body changes it (needs `inventory:write`);
+any other value returns 400 `invalid_request`. Audited as
+`settings.cost_method` with the method before. Costs already stored
+stay; the method applies to receipts from then on.
 
 ## Reusing the logic
 

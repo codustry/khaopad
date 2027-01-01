@@ -46,11 +46,11 @@ describe("buildSidebarTree on the real registry", async () => {
     expect(shape(buildSidebarTree(store, "store", "super_admin"))).toEqual([
       "/admin/dashboard",
       "/admin/shop/orders > /admin/shop/payments/slips",
-      "/admin/shop/products > /admin/shop/inventory, /admin/shop/collections, /admin/reviews",
+      "/admin/shop/products > /admin/shop/inventory, /admin/shop/purchase-orders, /admin/shop/collections, /admin/reviews",
       "/admin/shop/customers",
       "/admin/shop/discounts",
       "group:content > /admin/articles, /admin/pages, /admin/media, /admin/categories, /admin/comments, /admin/forms, /admin/subscribers, /admin/navigation, /admin/blocks, /admin/redirects",
-      "/admin/reports > /admin/reports/marketing, /admin/analytics",
+      "/admin/reports > /admin/reports/marketing, /admin/reports/stock, /admin/analytics",
     ]);
   });
 
@@ -143,6 +143,10 @@ describe("buildSidebarTree on the real registry", async () => {
       "/admin/reports/marketing",
     ]);
     expect(at("/admin/reports")).toEqual(["/admin/reports", null]);
+    expect(at("/admin/reports/stock/movements")).toEqual([
+      "/admin/reports",
+      "/admin/reports/stock",
+    ]);
     // Payments belongs to the Settings hub now; not a sidebar page.
     expect(at("/admin/shop/payments")).toBeNull();
     expect(at("/admin/settings")).toBeNull();
@@ -275,9 +279,10 @@ describe("buildDrawerTree: every screen two taps from More (#367)", async () => 
     const settings = tree.at(-1)!;
     expect(settings.href).toBe("/admin/settings");
     const kids = settings.children.map((c) => c.href);
-    expect(kids.slice(0, 3)).toEqual([
+    expect(kids.slice(0, 4)).toEqual([
       "/admin/shop/payments",
       "/admin/shop/shipping",
+      "/admin/settings/locations",
       "/admin/users",
     ]);
     expect(kids).toContain("/admin/settings/seo");

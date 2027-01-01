@@ -137,7 +137,8 @@ describe("parseAdjust", () => {
       }),
     ).toMatchObject({
       ok: true,
-      input: { mode: "delta", qty: -2, locationId: "default" },
+      // No location: adjustStock uses the fulfilment location.
+      input: { mode: "delta", qty: -2, locationId: undefined },
     });
     expect(
       parseAdjust({
@@ -209,7 +210,7 @@ describe("inventory table", () => {
       units: 13,
     });
     expect(inventoryCsv(rows).split("\r\n")[0]).toBe(
-      "﻿sku,product,variant,location,on_hand,committed,available",
+      "﻿sku,product,variant,location,on_hand,committed,available,incoming,reorder_point,reorder_qty",
     );
   });
 });

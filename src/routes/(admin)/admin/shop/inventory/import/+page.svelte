@@ -38,12 +38,27 @@
 		sku_missing: m.shop_csv_row_sku_missing,
 		duplicate_sku: m.shop_csv_row_duplicate_sku,
 		unknown_sku: m.inv_row_unknown_sku,
+		unknown_location: m.inv_row_unknown_location,
+		bad_location: m.inv_err_bad_location,
 		bad_qty: m.inv_row_bad_qty,
+		bad_reorder: m.inv_row_bad_reorder,
+		bad_value: m.inv_row_bad_reorder,
+		reorder_conflict: m.inv_row_reorder_conflict,
 		managed: () => m.inv_row_managed({ app }),
 		not_found: m.inv_err_not_found,
 		below_zero: m.inv_err_below_zero
 	};
 	const errorText = (code: string) => (ERRORS[code] ?? m.admin_toast_error)();
+	const locationName = (id: string) => {
+		const l = data.locations.find((x) => x.id === id);
+		return l ? locationLabel(l) : id;
+	};
+
+	/** "5 · order 24", or the store line when no point is set. */
+	const reorderText = (point: number | null, qty: number | null) =>
+		`${point === null ? m.inv_reorder_default({ count: n(data.lowStockThreshold) }) : n(point)}${
+			qty === null ? '' : ` · ${m.inv_reorder_qty_short({ count: n(qty) })}`
+		}`;
 
 	const KIND_LABEL: Record<Row['kind'], () => string> = {
 		update: m.shop_csv_kind_update,
@@ -71,14 +86,22 @@
 	<span class="block truncate font-medium">{r.title || r.sku || '—'}</span>
 	<span class="type-caption block truncate text-muted-foreground">
 		{#if r.sku}{m.shop_csv_sku({ sku: r.sku })}{/if}
-		{#if r.locationId !== 'default'}· {locationLabel(r.locationId)}{/if}
+		{#if data.locations.length > 1}· {locationName(r.locationId)}{/if}
 		<span class="sm:hidden">· {m.shop_csv_line({ line: String(r.line) })}</span>
 	</span>
 	{#if r.error}
 		<span class="type-caption mt-1 block text-[color:var(--admin-critical-text)]">{errorText(r.error)}</span>
 	{/if}
-	{#if r.kind === 'update' && r.from !== null && r.to !== null}
+	{#if r.kind === 'update' && r.from !== null && r.to !== null && r.to !== r.from}
 		<span class="type-caption mt-1 block">{m.inv_import_change({ from: n(r.from), to: n(r.to) })}</span>
+	{/if}
+	{#if r.kind === 'update' && r.reorder}
+		<span class="type-caption mt-1 block">
+			{m.inv_import_reorder_change({
+				from: reorderText(r.reorder.fromPoint, r.reorder.fromQty),
+				to: reorderText(r.reorder.toPoint, r.reorder.toQty)
+			})}
+		</span>
 	{/if}
 {/snippet}
 
@@ -160,6 +183,7 @@
 					<li>{m.inv_import_help_columns()}</li>
 					<li>{m.inv_import_help_sku()}</li>
 					<li>{m.inv_import_help_count()}</li>
+					<li>{m.inv_import_help_reorder()}</li>
 				</ul>
 				<form
 					method="POST"
