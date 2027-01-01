@@ -4,6 +4,7 @@ import {
   FIELD_EDITORS,
   fieldName,
   isRelational,
+  labelFor,
   parseFieldName,
 } from "./field-map";
 
@@ -105,5 +106,41 @@ describe("malformed keys", () => {
         `accepted malformed key ${JSON.stringify(bad)}`,
       ).toBeNull();
     }
+  });
+});
+
+describe("labelFor (#409)", () => {
+  const labels = JSON.stringify({ en: "Price", th: "ราคา" });
+
+  it("uses the admin's language", () => {
+    expect(labelFor(labels, "price", "th")).toBe("ราคา");
+    expect(labelFor(labels, "price", "en")).toBe("Price");
+  });
+
+  it("falls back to English, then to the API id", () => {
+    expect(labelFor(JSON.stringify({ en: "Price" }), "price", "th")).toBe(
+      "Price",
+    );
+    expect(
+      labelFor(JSON.stringify({ en: "Price", th: "  " }), "price", "th"),
+    ).toBe("Price");
+    expect(labelFor(JSON.stringify({ th: "ราคา" }), "price", "en")).toBe(
+      "price",
+    );
+    expect(labelFor(null, "price", "th")).toBe("price");
+    expect(labelFor("{not json", "price", "th")).toBe("price");
+  });
+
+  it("the entry editor passes the admin locale, not the content default", async () => {
+    const { readFileSync } = await import("node:fs");
+    const page = readFileSync(
+      new URL(
+        "../../../../routes/(admin)/admin/content/[collection]/[id]/+page.svelte",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    expect(page).not.toContain("uiLocale={data.defaultLocale}");
+    expect(page.match(/uiLocale=\{getLocale\(\)\}/g)).toHaveLength(2);
   });
 });
