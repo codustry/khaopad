@@ -15,7 +15,9 @@
 	 *
 	 * `owner` words the inherited family for where it comes from: a
 	 * content type for registry entries, the store default for shop
-	 * products (#194).
+	 * products (#194). A shop variant (#386) has no family picker — it
+	 * follows its product — and lists the product's value, marked, for
+	 * every spec it leaves unset.
 	 */
 	import * as m from '$lib/paraglide/messages';
 	import { enhance } from '$app/forms';
@@ -46,10 +48,11 @@
 		supportedLocales: string[];
 		specError?: string | null;
 		specSuccess?: string | null;
-		owner?: 'entry' | 'shop_product';
+		owner?: 'entry' | 'shop_product' | 'shop_variant';
 	} = $props();
 
 	const isProduct = $derived(owner === 'shop_product');
+	const isVariant = $derived(owner === 'shop_variant');
 
 	let submitting = $state(false);
 	/** Which declared attribute has its editor open. */
@@ -76,11 +79,38 @@
 		return v.unit ? `${range} ${v.unit}` : range;
 	}
 
+	/** Button wording: edit an own value, override the product's, or set one. */
+	function slotAction(slot: SpecPanelData['slots'][number]): string {
+		if (slot.values.length) return m.cms_edit();
+		if (slot.inherited.length) return m.admin_reg_spec_override();
+		return m.admin_reg_spec_set();
+	}
+
 	/** The unqualified, non-localized value pre-fills the editor. */
 	function primary(values: ValueRow[]): ValueRow | undefined {
 		return values.find((v) => v.qualifier === null && v.locale === null) ?? values[0];
 	}
 </script>
+
+<!-- #386: the product's values a variant falls back to. Read-only here. -->
+{#snippet inheritedList(values: ValueRow[])}
+	{#each values as v (`${v.attributeKey}|${v.qualifier ?? ''}|${v.locale ?? ''}`)}
+		<div class="type-body ink-subdued flex min-h-8 items-center gap-2" data-spec-inherited={v.attributeKey}>
+			<span class="min-w-0 flex-1 break-words tabular-nums">{formatValue(v)}</span>
+			{#if v.qualifier}
+				<span class="type-caption rounded border border-border bg-muted px-1.5 py-0.5" title={m.admin_reg_qualifier()}>
+					{v.qualifier}
+				</span>
+			{/if}
+			{#if v.locale}
+				<span class="type-caption rounded border border-border bg-muted px-1.5 py-0.5" title={m.admin_reg_locale()}>
+					{v.locale}
+				</span>
+			{/if}
+			<Badge status="inherited" label={m.admin_reg_spec_from_product()} tone="neutral" />
+		</div>
+	{/each}
+{/snippet}
 
 {#snippet valueList(values: ValueRow[])}
 	{#each values as v (`${v.attributeKey}|${v.qualifier ?? ''}|${v.locale ?? ''}`)}
@@ -238,8 +268,17 @@
 			<Banner tone="success">{specSuccess}</Banner>
 		{/if}
 
+		{#if isVariant}
+			<p class="type-help ink-subdued">{m.admin_reg_spec_variant_help()}</p>
+			<p class="type-body">
+				{spec.familyLabel
+					? m.admin_reg_spec_variant_family({ family: spec.familyLabel })
+					: m.admin_reg_spec_variant_family_none()}
+			</p>
+		{/if}
+
 		<!-- ── Family: inherited from the content type, or overridden here ── -->
-		{#if spec.families.length > 0}
+		{#if spec.families.length > 0 && !isVariant}
 			<form
 				method="POST"
 				action="?/setSpecFamily"
@@ -319,7 +358,7 @@
 											<Badge
 												status="required"
 												label={m.admin_reg_spec_required()}
-												tone={slot.values.length === 0 ? 'warning' : 'neutral'}
+												tone={slot.values.length === 0 && slot.inherited.length === 0 ? 'warning' : 'neutral'}
 											/>
 										{/if}
 									</div>
@@ -329,17 +368,18 @@
 											size="sm"
 											class="shrink-0"
 											onclick={() => (editing = slot.key)}
-											aria-label={`${slot.values.length ? m.cms_edit() : m.admin_reg_spec_set()} — ${slot.label}`}
+											aria-label={`${slotAction(slot)} — ${slot.label}`}
 										>
-											{slot.values.length ? m.cms_edit() : m.admin_reg_spec_set()}
+											{slotAction(slot)}
 										</Button>
 									{/if}
 								</div>
 
-								{#if slot.values.length === 0}
+								{#if slot.values.length === 0 && slot.inherited.length === 0}
 									<p class="type-body ink-subdued">{m.admin_reg_spec_not_set()}</p>
 								{:else}
 									{@render valueList(slot.values)}
+									{@render inheritedList(slot.inherited)}
 								{/if}
 
 								{#if editing === slot.key}
@@ -350,7 +390,7 @@
 										class="space-y-3 rounded-lg border border-border p-3"
 									>
 										<input type="hidden" name="attributeKey" value={slot.key} />
-										{@render valueInputs(slot, primary(slot.values), `spec-${slot.key}`)}
+										{@render valueInputs(slot, primary(slot.values) ?? primary(slot.inherited), `spec-${slot.key}`)}
 										<div class="flex flex-wrap justify-end gap-2">
 											<Button type="button" variant="ghost" onclick={() => (editing = null)}>
 												{m.cms_cancel()}
@@ -379,6 +419,7 @@
 							<li class="space-y-1 py-2">
 								<p class="type-label">{group.label}</p>
 								{@render valueList(group.values)}
+								{@render inheritedList(group.inherited)}
 							</li>
 						{/each}
 					</ul>

@@ -34,6 +34,12 @@ export interface SpecAttributeView {
 export interface SpecSlot extends SpecAttributeView {
   required: boolean;
   values: EntityValueRow[];
+  /**
+   * #386: the parent's values this entity falls back to — a shop
+   * variant shows its product's value for every (qualifier, locale) it
+   * leaves unset. Empty when there is no parent.
+   */
+  inherited: EntityValueRow[];
 }
 
 export interface SpecPanelData {
@@ -50,7 +56,14 @@ export interface SpecPanelData {
   /** Keys of required slots that have no value yet. */
   missingRequired: string[];
   /** Stored values for attributes the family does not declare (all values when there is no family). */
-  otherValues: { key: string; label: string; values: EntityValueRow[] }[];
+  otherValues: {
+    key: string;
+    label: string;
+    values: EntityValueRow[];
+    inherited: EntityValueRow[];
+  }[];
+  /** #386: the entity values fall back to, when it has one (a variant's product). */
+  inheritsFrom: { entityType: string; entityId: string } | null;
   /** Every attribute, for the "show all attributes" picker. */
   attributes: SpecAttributeView[];
   /** Unit pick-lists per measure family (units.ts is server-only). */
@@ -88,19 +101,26 @@ export async function loadSpecPanel(
     entityId: string;
     declaredFamilyKey?: string | null;
     locale: string;
+    /** #386: fall back to this entity's values where ours are unset. */
+    inheritFrom?: { entityType: string; entityId: string } | null;
   },
 ): Promise<SpecPanelData> {
-  const [defs, familyRows, labels, values, resolved] = await Promise.all([
-    service.listAttributes(),
-    service.listFamilies(),
-    service.attributeLabels(opts.locale),
-    service.listEntityValues(opts.entityType, opts.entityId),
-    service.resolveEntityFamily(
-      opts.entityType,
-      opts.entityId,
-      opts.declaredFamilyKey,
-    ),
-  ]);
+  const parent = opts.inheritFrom ?? null;
+  const [defs, familyRows, labels, values, resolved, parentValues] =
+    await Promise.all([
+      service.listAttributes(),
+      service.listFamilies(),
+      service.attributeLabels(opts.locale),
+      service.listEntityValues(opts.entityType, opts.entityId),
+      service.resolveEntityFamily(
+        opts.entityType,
+        opts.entityId,
+        opts.declaredFamilyKey,
+      ),
+      parent
+        ? service.listEntityValues(parent.entityType, parent.entityId)
+        : Promise.resolve([] as EntityValueRow[]),
+    ]);
 
   const view = (a: (typeof defs)[number]): SpecAttributeView => ({
     key: a.key,
@@ -119,22 +139,39 @@ export async function loadSpecPanel(
     list.push(v);
     valuesByKey.set(v.attributeKey, list);
   }
+  // Parent values this entity does not override, slot by slot.
+  const slotId = (v: EntityValueRow) =>
+    `${v.attributeKey}|${v.qualifier ?? ""}|${v.locale ?? ""}`;
+  const ownSlots = new Set(values.map(slotId));
+  const inheritedByKey = new Map<string, EntityValueRow[]>();
+  for (const v of parentValues) {
+    if (ownSlots.has(slotId(v))) continue;
+    const list = inheritedByKey.get(v.attributeKey) ?? [];
+    list.push(v);
+    inheritedByKey.set(v.attributeKey, list);
+  }
 
   const slots: SpecSlot[] = resolved.familyKey
     ? (await service.familyAttributeList(resolved.familyKey)).map((r) => ({
         ...view(r.attribute),
         required: r.required,
         values: valuesByKey.get(r.attribute.key) ?? [],
+        inherited: inheritedByKey.get(r.attribute.key) ?? [],
       }))
     : [];
   const inFamily = new Set(slots.map((s) => s.key));
 
   const otherValues = defs
-    .filter((a) => !inFamily.has(a.key) && valuesByKey.has(a.key))
+    .filter(
+      (a) =>
+        !inFamily.has(a.key) &&
+        (valuesByKey.has(a.key) || inheritedByKey.has(a.key)),
+    )
     .map((a) => ({
       key: a.key,
       label: labels.get(a.key) ?? a.key,
-      values: valuesByKey.get(a.key)!,
+      values: valuesByKey.get(a.key) ?? [],
+      inherited: inheritedByKey.get(a.key) ?? [],
     }));
 
   const families = familyRows.map((f) => ({
@@ -157,9 +194,12 @@ export async function loadSpecPanel(
     overrideKey: resolved.overrideKey,
     slots,
     missingRequired: slots
-      .filter((s) => s.required && s.values.length === 0)
+      .filter(
+        (s) => s.required && s.values.length === 0 && s.inherited.length === 0,
+      )
       .map((s) => s.key),
     otherValues,
+    inheritsFrom: parent,
     attributes: defs.map(view),
     unitsByFamily: Object.fromEntries(
       Object.entries(FAMILIES).map(([family, def]) => [

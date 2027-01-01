@@ -9,6 +9,8 @@
 	import ProductForm, { type ProductFormState } from '../ProductForm.svelte';
 	import ProductSyncCard from '../ProductSyncCard.svelte';
 	import SpecPanel from '$lib/components/admin/specs/SpecPanel.svelte';
+	import { buttonVariants } from '$lib/components/admin/kit';
+	import { resolve } from '$app/paths';
 	import type { PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ProductFormState } = $props();
@@ -73,6 +75,34 @@
 					specError={specForm?.specError ?? null}
 					specSuccess={specForm?.specSuccess ?? null}
 				/>
+			{/if}
+			{#if data.variantSpecCounts}
+				{@const counts = data.variantSpecCounts}
+				<Card title={m.shop_variant_specs_title()} description={m.shop_variant_specs_help()} id="variant-specs">
+					<ul class="divide-y divide-border border-y border-border">
+						{#each data.product.variants as variant (variant.id)}
+							{@const own = counts[variant.id] ?? 0}
+							<li class="flex flex-wrap items-center gap-x-3 gap-y-1 py-3" data-variant-specs={variant.id}>
+								<div class="min-w-0 flex-1">
+									<p class="type-label truncate">{variant.titleCached || m.shop_variant_specs_default()}</p>
+									<p class="type-caption ink-subdued truncate">
+										{#if variant.sku}<span class="font-mono">{variant.sku}</span> ·{/if}
+										{own > 0 ? m.shop_variant_specs_own({ count: String(own) }) : m.shop_variant_specs_none()}
+									</p>
+								</div>
+								<a
+									href={resolve('/(admin)/admin/shop/products/[id]/variants/[variantId]/specs', {
+										id: data.product.id,
+										variantId: variant.id
+									})}
+									class={buttonVariants({ variant: 'outline', size: 'sm' })}
+								>
+									{m.shop_variant_specs_edit()}<span class="sr-only"> — {variant.titleCached || variant.sku}</span>
+								</a>
+							</li>
+						{/each}
+					</ul>
+				</Card>
 			{/if}
 		{/snippet}
 		{#snippet syncCard()}
