@@ -108,7 +108,9 @@
     "shop_csv_help_columns": "Names the CSV column headers the import reads; they must be typed as-is.",
     "shop_csv_stock_owned_banner": "Names the \"stock\" CSV column header, which must be typed as-is.",
     "shop_spec_csv_help_match": "Names the CSV column \"slug\", which must be typed as is.",
-    "shop_spec_csv_help_values": "Names the CSV column \"family\", which must be typed as is."
+    "shop_spec_csv_help_values": "Names the CSV column \"family\", which must be typed as is.",
+    "inv_import_help_columns": "CSV column names (sku, on_hand, location) must be typed exactly as shown.",
+    "inv_import_err_no_on_hand": "CSV column name on_hand must be typed exactly as shown."
   },
   "files": {
     "src/routes/(admin)/admin/hello/+page.svelte": "Reference plugin page, available only in development."

@@ -27,7 +27,13 @@
 
 export const RECENT_MAX = 6;
 
-export const RECENT_KINDS = ["nav", "order", "product", "article"] as const;
+export const RECENT_KINDS = [
+  "nav",
+  "order",
+  "product",
+  "article",
+  "entry",
+] as const;
 
 export type RecentKind = (typeof RECENT_KINDS)[number];
 
