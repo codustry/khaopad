@@ -3252,5 +3252,21 @@
   "shop_home_pm_off": "Off",
   "shop_home_webhook_last": "Last payment notice from {provider}",
   "shop_home_webhook_never": "Never received",
-  "shop_home_payments_settings": "Payment settings"
+  "shop_home_payments_settings": "Payment settings",
+  "admin_reg_spec_from_product": "From product",
+  "admin_reg_spec_override": "Set for this variant",
+  "admin_reg_spec_variant_help": "An empty spec uses the product's value. Set a value here only when this variant is different. Remove it to use the product's value again.",
+  "admin_reg_spec_variant_family": "Spec family: {family}. It comes from the product.",
+  "admin_reg_spec_variant_family_none": "The product has no spec family. You can add a value for any attribute.",
+  "shop_variant_specs_title": "Variant specs",
+  "shop_variant_specs_help": "Each variant uses the product's specs. Set a spec on a variant only when it is different.",
+  "shop_variant_specs_own": "Own values: {count}",
+  "shop_variant_specs_none": "Uses the product's specs",
+  "shop_variant_specs_edit": "Edit specs",
+  "shop_variant_specs_page_title": "Specs: {variant}",
+  "shop_variant_specs_back": "Back to product",
+  "shop_variant_specs_default": "Default",
+  "shop_product_specifications": "Specifications",
+  "shop_product_spec_yes": "Yes",
+  "shop_product_spec_no": "No"
 }

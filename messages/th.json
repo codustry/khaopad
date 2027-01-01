@@ -3252,5 +3252,21 @@
   "shop_home_pm_off": "ปิด",
   "shop_home_webhook_last": "แจ้งชำระล่าสุดจาก {provider}",
   "shop_home_webhook_never": "ยังไม่เคยได้รับ",
-  "shop_home_payments_settings": "ตั้งค่าการรับเงิน"
+  "shop_home_payments_settings": "ตั้งค่าการรับเงิน",
+  "admin_reg_spec_from_product": "จากสินค้า",
+  "admin_reg_spec_override": "ตั้งค่าเฉพาะตัวเลือกนี้",
+  "admin_reg_spec_variant_help": "สเปกที่ว่างจะใช้ค่าของสินค้า กรอกค่าที่นี่เฉพาะเมื่อตัวเลือกนี้ต่างจากสินค้า ลบค่าออกเพื่อกลับไปใช้ค่าของสินค้า",
+  "admin_reg_spec_variant_family": "ชุดสเปก: {family} ใช้ตามสินค้า",
+  "admin_reg_spec_variant_family_none": "สินค้านี้ยังไม่มีชุดสเปก กรอกค่าของแอตทริบิวต์ใดก็ได้",
+  "shop_variant_specs_title": "สเปกของตัวเลือกสินค้า",
+  "shop_variant_specs_help": "ทุกตัวเลือกใช้สเปกของสินค้า ตั้งสเปกของตัวเลือกเฉพาะเมื่อแตกต่าง",
+  "shop_variant_specs_own": "ค่าของตัวเอง {count} รายการ",
+  "shop_variant_specs_none": "ใช้สเปกของสินค้า",
+  "shop_variant_specs_edit": "แก้ไขสเปก",
+  "shop_variant_specs_page_title": "สเปก: {variant}",
+  "shop_variant_specs_back": "กลับไปที่สินค้า",
+  "shop_variant_specs_default": "ค่าเริ่มต้น",
+  "shop_product_specifications": "ข้อมูลจำเพาะ",
+  "shop_product_spec_yes": "ใช่",
+  "shop_product_spec_no": "ไม่ใช่"
 }

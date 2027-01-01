@@ -139,6 +139,15 @@ export const load: PageServerLoad = async ({
       }),
     )
     .catch(() => null);
+  // #386: how many spec values each variant stores of its own. Only
+  // listed when there is more than one variant; best-effort like `spec`.
+  const variantSpecCounts =
+    spec && product.variants.length > 1
+      ? await createAttributeService(env)
+          .ownValueCounts("shop_variant", variantIds)
+          .then((counts) => Object.fromEntries(counts))
+          .catch(() => null)
+      : null;
   // Products saved before the gallery existed open with their featured
   // image as the only gallery image.
   const galleryOrFeatured =
@@ -154,6 +163,7 @@ export const load: PageServerLoad = async ({
   return {
     product,
     spec,
+    variantSpecCounts,
     supportedLocales: (env.SUPPORTED_LOCALES ?? "en,th")
       .split(",")
       .map((l: string) => l.trim())
