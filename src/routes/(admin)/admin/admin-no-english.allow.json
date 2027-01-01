@@ -110,7 +110,9 @@
     "shop_spec_csv_help_match": "Names the CSV column \"slug\", which must be typed as is.",
     "admin_spec_csv_help_match_entries": "Names the entry slug, the registry's own term shown next to the field.",
     "admin_spec_csv_row_entry_not_found": "Names the entry slug, the registry's own term shown next to the field.",
-    "shop_spec_csv_help_values": "Names the CSV column \"family\", which must be typed as is."
+    "shop_spec_csv_help_values": "Names the CSV column \"family\", which must be typed as is.",
+    "inv_import_help_columns": "CSV column names (sku, on_hand, location) must be typed exactly as shown.",
+    "inv_import_err_no_on_hand": "CSV column name on_hand must be typed exactly as shown."
   },
   "files": {
     "src/routes/(admin)/admin/hello/+page.svelte": "Reference plugin page, available only in development."
@@ -155,6 +157,9 @@
       "https://": "Kit component, prop or CSS class name, shown as a code identifier in the developer catalogue (super_admin only)."
     },
     "src/lib/components/admin/specs/SpecCsvImport.svelte": {
+      "· &nbsp;( ) &nbsp;[ ]": "Separators around the qualifier and locale codes; no words."
+    },
+    "src/routes/(admin)/admin/shop/products/import-specs/+page.svelte": {
       "· &nbsp;( ) &nbsp;[ ]": "Separators around the qualifier and locale codes; no words."
     }
   }

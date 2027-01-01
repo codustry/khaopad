@@ -29,6 +29,20 @@
 import type { ContentProvider } from "$lib/server/content/types";
 import type { ConnectorRecord } from "./types";
 
+/**
+ * What a connector can do. Each one an install has switched on changes
+ * behaviour in Khao Pad (#407):
+ *
+ * - `orders.import`: the connector may push orders in (Tonbab: POS
+ *   pushes to /api/sync/tonbab; refused with 403 when off).
+ * - `orders.export`: `order.*` events reach the connector's webhook
+ *   subscription (see ./event-capabilities.ts).
+ * - `products.sync`: product pushes are accepted (product-sync engine).
+ * - `inventory.sync`: the connector owns stock counts (`stockOwner()`).
+ * - `accounting.post`: deprecated. Nothing in Khao Pad checks it; it is
+ *   kept only so existing third-party manifests still load. Do not
+ *   declare it in new connectors.
+ */
 export const CONNECTOR_CAPABILITIES = [
   "orders.import",
   "orders.export",

@@ -28,6 +28,7 @@ import { dbErrorMessage } from "$lib/db-error";
  *    same last unit, exactly one succeeds; the other gets a clean
  *    OUT_OF_STOCK line-level error. Never sleep-and-retry.
  */
+import { atFulfilmentLocation, fulfilmentLocationId } from "./locations";
 import { drizzle } from "drizzle-orm/d1";
 import { and, eq, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
@@ -309,9 +310,12 @@ export class CartService {
           .select()
           .from(shopInventoryLevels)
           .where(
-            inArray(
-              shopInventoryLevels.itemId,
-              inventoryItems.map((i) => i.id),
+            and(
+              inArray(
+                shopInventoryLevels.itemId,
+                inventoryItems.map((i) => i.id),
+              ),
+              atFulfilmentLocation(shopInventoryLevels.locationId),
             ),
           )
           .all()
@@ -965,7 +969,11 @@ export class CartService {
       expiresAt: string;
       releasedAt: null;
       releaseReason: null;
+      locationId: string;
     }> = [];
+    // Every line reserves from the location checkout sells from (0077);
+    // the hold row remembers it for release and commit.
+    const location = await fulfilmentLocationId(this.d1);
     const rolledBack: Array<{ variantId: string; quantity: number }> = [];
     const rollback = async () => {
       for (const back of rolledBack) {
@@ -974,6 +982,7 @@ export class CartService {
             this.d1,
             back.variantId,
             back.quantity,
+            location,
           );
         } catch {
           /* best-effort rollback */
@@ -987,6 +996,7 @@ export class CartService {
           this.d1,
           item.variantId,
           item.quantity,
+          location,
         );
         if (!outcome.ok) {
           if (outcome.reason === "NOT_TRACKED") {
@@ -1001,6 +1011,7 @@ export class CartService {
               expiresAt,
               releasedAt: null,
               releaseReason: null,
+              locationId: location,
             });
             continue;
           }
@@ -1023,6 +1034,7 @@ export class CartService {
           expiresAt,
           releasedAt: null,
           releaseReason: null,
+          locationId: location,
         });
       }
     } catch (err) {
@@ -1158,6 +1170,7 @@ export class CartService {
           this.d1,
           hold.variantId,
           hold.quantity,
+          hold.locationId,
         );
       } catch {
         /* nothing was held */
@@ -1226,6 +1239,7 @@ export class CartService {
       now.getTime() + RESERVATION_TTL_MS,
     ).toISOString();
     let reacquired = 0;
+    const location = await fulfilmentLocationId(this.d1);
     for (const [cartItemId, rows] of byLine) {
       if (rows.some((r) => r.releasedAt === null)) continue;
       if (rows.some((r) => r.releaseReason === "committed")) continue;
@@ -1234,8 +1248,8 @@ export class CartService {
       const claim = await this.d1
         .prepare(
           `INSERT INTO shop_inventory_reservations
-             (id, cart_item_id, variant_id, quantity, reserved_at, expires_at, order_id)
-           SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+             (id, cart_item_id, variant_id, quantity, reserved_at, expires_at, order_id, location_id)
+           SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8
            WHERE NOT EXISTS (
              SELECT 1 FROM shop_inventory_reservations
              WHERE order_id = ?7 AND cart_item_id = ?2 AND released_at IS NULL
@@ -1249,6 +1263,7 @@ export class CartService {
           nowIso,
           expiresAt,
           orderId,
+          location,
         )
         .run();
       if (((claim.meta as { changes?: number })?.changes ?? 0) === 0) continue;
@@ -1256,6 +1271,7 @@ export class CartService {
         this.d1,
         lapsed.variantId,
         lapsed.quantity,
+        location,
       );
       if (!outcome.ok && outcome.reason !== "NOT_TRACKED") {
         await this.db
@@ -1315,7 +1331,12 @@ export class CartService {
         .run();
       if (((claim.meta as { changes?: number })?.changes ?? 0) === 0) continue;
       try {
-        await releaseVariantWithComponents(this.d1, r.variantId, r.quantity);
+        await releaseVariantWithComponents(
+          this.d1,
+          r.variantId,
+          r.quantity,
+          r.locationId,
+        );
         released++;
       } catch {
         // Reservation refers to a deleted variant — the ledger row is
