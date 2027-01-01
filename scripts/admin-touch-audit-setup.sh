@@ -22,6 +22,8 @@ fi
 # The local D1 name comes from wrangler.toml (sites rename it); D1_DB_NAME overrides.
 DB_NAME="${D1_DB_NAME:-$(awk -F'"' '/^database_name[[:space:]]*=/{print $2; exit}' wrangler.toml)}"
 DB_NAME="${DB_NAME:-khaopad-db}"
+# The seed scripts below read D1_DB_NAME too.
+export D1_DB_NAME="$DB_NAME"
 
 pnpm run db:migrate
 pnpm run db:seed
