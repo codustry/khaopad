@@ -15,19 +15,19 @@ scopes the integration needs. Send it as:
 Authorization: Bearer kp_live_…
 ```
 
-| Scope                | Grants                                                                                                                      |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `orders:read`        | `GET /orders`, `GET /orders/{id}`                                                                                           |
-| `customers:read`     | Adds customer data to order responses. Without it, `email`, `customer`, addresses and `tax_invoice_request` are `null`.     |
-| `fulfillments:write` | `POST /orders/{id}/fulfillments`                                                                                            |
-| `payments:write`     | `POST /orders/{id}/payments` (marks an order paid). Never part of a default or connector grant: create a key for it.        |
-| `products:read`      | `GET /products`, `GET /products/{id}`, `GET /collections`                                                                   |
-| `inventory:read`     | `GET /inventory`, `GET /inventory/{sku}/movements`                                                                          |
-| `inventory:write`    | `PUT /inventory/{sku}`, `PUT /inventory`, `POST /inventory/{sku}/adjust`                                                    |
-| `orders:write`       | Reserved.                                                                                                                   |
-| `products:write`     | Reserved for product editing (used by the MCP server).                                                                      |
-| `discounts:read`     | `GET /discounts`, `GET /discounts/{id}`, `…/usage`, `GET /discounts/by-external/{external_id}`, `GET /discount-redemptions` |
-| `discounts:write`    | `PUT /discounts/by-external/{external_id}`, `…/codes`, `…/codes/disable`, `…/status`                                        |
+| Scope                | Grants                                                                                                                        |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `orders:read`        | `GET /orders`, `GET /orders/{id}`                                                                                             |
+| `customers:read`     | Adds customer data to order responses. Without it, `email`, `customer`, addresses and `tax_invoice_request` are `null`.       |
+| `fulfillments:write` | `POST /orders/{id}/fulfillments`                                                                                              |
+| `payments:write`     | `POST /orders/{id}/payments` (marks an order paid). Never part of a default or connector grant: create a key for it.          |
+| `products:read`      | `GET /products`, `GET /products/{id}`, `GET /collections`                                                                     |
+| `inventory:read`     | `GET /inventory`, `GET /inventory/{sku}/movements`, `GET /locations`                                                          |
+| `inventory:write`    | `PUT /inventory/{sku}`, `PUT /inventory`, `POST /inventory/{sku}/adjust`, `POST /locations`, `PUT` / `DELETE /locations/{id}` |
+| `orders:write`       | Reserved.                                                                                                                     |
+| `products:write`     | Reserved for product editing (used by the MCP server).                                                                        |
+| `discounts:read`     | `GET /discounts`, `GET /discounts/{id}`, `…/usage`, `GET /discounts/by-external/{external_id}`, `GET /discount-redemptions`   |
+| `discounts:write`    | `PUT /discounts/by-external/{external_id}`, `…/codes`, `…/codes/disable`, `…/status`                                          |
 
 Each scope grants exactly itself: `inventory:write` does not imply
 `inventory:read`. The content wildcard `*:read` covers only the content
@@ -276,7 +276,8 @@ price_owner, sync_title_description }`, and each variant carries
 
 ### `GET /inventory`
 
-Stock per SKU at the default location. Filters: `updated_since`, `sku`
+Stock per SKU at the default location (the one checkout reserves from;
+see `GET /locations`). Filters: `updated_since`, `sku`
 (comma list, at most 100).
 
 ### `PUT /inventory/{sku}`
@@ -289,7 +290,7 @@ Stock per SKU at the default location. Filters: `updated_since`, `sku`
 }
 ```
 
-Sets the **absolute** on-hand count (not a delta). `reserved` is left
+Sets the **absolute** on-hand count (not a delta) at the default location. `reserved` is left
 alone, so `available = on_hand − reserved`. When `observed_at` is sent,
 the newest observation wins: a request older than the last applied one
 returns 200 with `"applied": false, "reason": "stale_observed_at"`, so a
@@ -325,7 +326,9 @@ A manual change with a reason, as on the Products › Inventory page.
 Send exactly one of `delta` (a non-zero integer) or `set` (the new
 on-hand count, 0 or more). `reason` is one of `adjust_received`,
 `adjust_correction`, `adjust_damaged`, `adjust_theft`, `adjust_lost`,
-`count`. Optional `location` (default `default`). A change that would
+`count`. Optional `location`: the id of an active location (default:
+the default location). Stock can start at a location this way; an
+unknown or switched-off location returns 400 `invalid_request`. A change that would
 take stock below 0 returns 409 `below_zero`. While Tonbab owns stock,
 SKU'd variants return 409 `conflict`. Writes a ledger row, an audit
 entry and `inventory.adjusted`; an increase triggers back-in-stock
@@ -335,9 +338,36 @@ emails. Needs an `Idempotency-Key` like every POST.
 
 The stock ledger for one SKU, newest first: `id`, `delta`, `balance`
 (on hand after the row), `reason`, `ref_type`, `ref_id`, `note`,
-`created_at`. Query: `location` (default `default`), `limit` (1–100,
+`created_at`. Query: `location` (default: the default location), `limit` (1–100,
 default 50). Every change to on-hand is a row, so for each SKU and
 location on hand equals the sum of its deltas.
+
+### `GET /locations`
+
+Every stock location, default first: `id`, `name`, `address` (`line1`,
+`line2`, `district`, `province`, `postcode`, `country`, `phone`, all
+optional), `is_default`, `fulfils_online`, `active`, `on_hand` (units
+across tracked variants), `stocked_items`, `created_at`, `updated_at`.
+
+### `POST /locations`, `PUT /locations/{id}`, `DELETE /locations/{id}`
+
+```json
+{
+  "name": "Bang Na warehouse",
+  "address": { "province": "Bangkok" },
+  "fulfils_online": true
+}
+```
+
+`POST` creates (201) and `PUT` updates; fields left out of a `PUT` keep
+their value. Exactly one location is the default, and checkout reserves
+stock there: send `"is_default": true` to move the default (the old one
+stays as it was otherwise). The default must stay `active` and
+`fulfils_online`, and cannot be unset directly (409 `conflict`). Names
+are unique (409 `conflict`). `DELETE` works only for a location that
+never held stock; otherwise send `"active": false`. While Tonbab owns
+stock, every write returns 409 `conflict`. Each write is audited
+(`location.created`, `location.updated`, `location.deleted`).
 
 ## Reusing the logic
 

@@ -75,7 +75,7 @@
 					{
 						param: 'location',
 						label: m.inv_filter_location(),
-						options: data.locations.map((l) => ({ value: l, label: locationLabel(l) }))
+						options: data.locations.map((l) => ({ value: l.id, label: locationLabel(l) }))
 					}
 				]
 			: [])
@@ -98,6 +98,8 @@
 	let reason = $state<Reason>('adjust_received');
 	let note = $state('');
 	let adjustError = $state<string | null>(null);
+	// Moving stock into another location starts a level there.
+	let adjustLocation = $state('');
 	let saving = $state(false);
 
 	function openAdjust(r: Row | null) {
@@ -107,12 +109,13 @@
 		qty = '';
 		reason = 'adjust_received';
 		note = '';
+		adjustLocation = r?.locationId ?? '';
 		adjustError = null;
 		adjustOpen = true;
 	}
 
 	const preview = $derived.by(() => {
-		if (!target) return null;
+		if (!target || adjustLocation !== target.locationId) return null;
 		const q = Number(qty);
 		if (qty.trim() === '' || !Number.isInteger(q)) return null;
 		const to = mode === 'set' ? q : target.onHand + q;
@@ -124,7 +127,8 @@
 		bad_reason: m.inv_err_bad_reason,
 		not_found: m.inv_err_not_found,
 		managed: () => m.inv_err_managed({ app: data.stockOwner ?? 'Tonbab' }),
-		below_zero: m.inv_err_below_zero
+		below_zero: m.inv_err_below_zero,
+		bad_location: m.inv_err_bad_location
 	};
 	const errorText = (code: unknown) => (ERRORS[String(code)] ?? m.admin_toast_error)();
 
@@ -145,7 +149,11 @@
 		try {
 			const common = { mode, qty: qty.trim(), reason, note };
 			const result = target
-				? await post('?/adjust', { ...common, variantId: target.variantId, locationId: target.locationId })
+				? await post('?/adjust', {
+						...common,
+						variantId: target.variantId,
+						locationId: adjustLocation || target.locationId
+					})
 				: await post('?/bulk', { ...common, ids: bulkKeys });
 			if (result.type === 'failure') {
 				adjustError = errorText(result.data?.error);
@@ -248,7 +256,7 @@
 	<span class="block max-w-[24rem] truncate">{r.productTitle}</span>
 	<span class="block max-w-[24rem] truncate type-caption font-normal text-muted-foreground">
 		{#if r.variantTitle}{r.variantTitle}{/if}
-		{#if data.locations.length > 1}{#if r.variantTitle}<span aria-hidden="true" class="mx-1">·</span>{/if}{locationLabel(r.locationId)}{/if}
+		{#if data.locations.length > 1}{#if r.variantTitle}<span aria-hidden="true" class="mx-1">·</span>{/if}{locationLabel({ id: r.locationId, name: r.locationName })}{/if}
 		{#if r.managed}
 			<span class="ml-1 text-[color:var(--admin-attention-text)]">{m.inv_managed_badge({ app: data.stockOwner ?? 'Tonbab' })}</span>
 		{/if}
@@ -453,6 +461,17 @@
 		</FormField>
 		{#if preview}
 			<p class="type-body text-muted-foreground" aria-live="polite">{preview}</p>
+		{/if}
+		{#if target && data.locations.length > 1}
+			<FormField label={m.inv_location()} help={m.inv_location_help()}>
+				{#snippet control(a)}
+					<Select id={a.id} aria-describedby={a.describedBy} name="locationId" bind:value={adjustLocation}>
+						{#each data.locations as l (l.id)}
+							<option value={l.id}>{locationLabel(l)}</option>
+						{/each}
+					</Select>
+				{/snippet}
+			</FormField>
 		{/if}
 		<FormField label={m.inv_reason()} required>
 			{#snippet control(a)}

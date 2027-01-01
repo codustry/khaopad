@@ -37,6 +37,8 @@ import { WRITE_TOOLS } from "./write-tools";
 import { payLinkOffered, payLinkUrl } from "$lib/server/shop/order-access";
 import { DEFAULT_LOCALE } from "$lib/i18n";
 import { loadHistory } from "$lib/server/shop/inventory-admin";
+import { listLocationSummaries } from "$lib/server/shop/locations-admin";
+import { fulfilmentLocationId } from "$plugins/shop/locations";
 
 export interface ToolContext {
   principal: McpPrincipal;
@@ -727,7 +729,9 @@ const listStockMovements: McpTool = {
       .get();
     if (!v) throw new ToolInputError("no such variant");
     const limit = int(args, "limit", { min: 1, max: 50, fallback: 20 })!;
-    const location = str(args, "location", { max: 64 }) ?? "default";
+    const location =
+      str(args, "location", { max: 64 }) ??
+      (await fulfilmentLocationId(ctx.d1));
     const rows = await loadHistory(ctx.d1, v.id, location, limit);
     return {
       text:
@@ -750,6 +754,40 @@ const listStockMovements: McpTool = {
           ref_id: r.refId,
           note: r.note,
           created_at: r.createdAt,
+        })),
+      },
+    };
+  },
+};
+
+const listLocationsTool: McpTool = {
+  name: "list_locations",
+  title: "Stock locations",
+  description:
+    "Every stock location (shop, warehouse) with units on hand. The default location is where checkout takes stock from.",
+  inputSchema: obj({}),
+  annotations: READ,
+  minRole: "admin",
+  keyScope: "inventory:read",
+  needsShop: true,
+  async run(ctx) {
+    const rows = await listLocationSummaries(ctx.d1);
+    return {
+      text: rows
+        .map(
+          (l) =>
+            `- ${l.name} (${l.id})${l.isDefault ? " — default" : ""}${l.active ? "" : " — off"}${l.fulfilsOnline ? "" : " — no online orders"}: ${l.onHand} on hand`,
+        )
+        .join("\n"),
+      structured: {
+        items: rows.map((l) => ({
+          id: l.id,
+          name: l.name,
+          is_default: l.isDefault,
+          fulfils_online: l.fulfilsOnline,
+          active: l.active,
+          on_hand: l.onHand,
+          stocked_items: l.stocked,
         })),
       },
     };
@@ -1015,6 +1053,7 @@ export const READ_TOOLS: McpTool[] = [
   getProduct,
   getInventory,
   listStockMovements,
+  listLocationsTool,
   listOrders,
   getOrder,
   salesSummary,

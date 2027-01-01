@@ -17,6 +17,7 @@
  * fields product sync owns for a linked variant (price, cost, title)
  * are skipped the same way.
  */
+import { atFulfilmentLocation } from "$plugins/shop/locations";
 import { and, eq, inArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { logAudit } from "$lib/server/audit";
@@ -98,7 +99,7 @@ export async function exportProductsCsv(d1: D1Database): Promise<string> {
     db
       .select()
       .from(shopInventoryLevels)
-      .where(eq(shopInventoryLevels.locationId, "default"))
+      .where(atFulfilmentLocation(shopInventoryLevels.locationId))
       .all(),
   ]);
   const title = new Map<string, { en?: string; th?: string }>();
@@ -353,7 +354,7 @@ async function loadExisting(
         shopInventoryLevels,
         and(
           eq(shopInventoryLevels.itemId, shopInventoryItems.id),
-          eq(shopInventoryLevels.locationId, "default"),
+          atFulfilmentLocation(shopInventoryLevels.locationId),
         ),
       )
       .leftJoin(

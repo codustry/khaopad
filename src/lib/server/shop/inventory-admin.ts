@@ -24,6 +24,11 @@ import {
   type MovementReason,
   type MovementRefType,
 } from "$plugins/shop/inventory-movements";
+import {
+  fulfilmentLocationId,
+  isActiveLocation,
+  listLocations,
+} from "$plugins/shop/locations";
 import { LOW_STOCK_THRESHOLD } from "./admin-products";
 
 export { ADJUST_REASONS, LOW_STOCK_THRESHOLD };
@@ -47,6 +52,7 @@ export type InventoryRow = {
   sku: string | null;
   vendor: string | null;
   locationId: string;
+  locationName: string;
   onHand: number;
   /** Held for pending checkouts (Shopify "Committed"). */
   reserved: number;
@@ -83,6 +89,7 @@ type RawRow = {
   titleEn: string | null;
   slug: string;
   locationId: string;
+  locationName: string | null;
   onHand: number;
   reserved: number;
   variantMedia: string | null;
@@ -104,7 +111,8 @@ export async function loadInventoryRows(
       `SELECT v.id AS variantId, v.product_id AS productId, v.sku,
               v.title_cached AS variantTitle, p.vendor, p.slug,
               lt.title AS titleLocal, le.title AS titleEn,
-              l.location_id AS locationId, l.on_hand AS onHand, l.reserved,
+              l.location_id AS locationId, sl.name AS locationName,
+              l.on_hand AS onHand, l.reserved,
               v.media_id AS variantMedia, p.featured_media_id AS productMedia,
               (SELECT COUNT(*) FROM shop_product_variants s
                 WHERE s.product_id = v.product_id AND s.status = 'active') AS siblings
@@ -114,6 +122,7 @@ export async function loadInventoryRows(
        JOIN shop_products p ON p.id = v.product_id AND p.status <> 'archived'
        LEFT JOIN shop_product_localizations lt ON lt.product_id = p.id AND lt.locale = ?1
        LEFT JOIN shop_product_localizations le ON le.product_id = p.id AND le.locale = 'en'
+       LEFT JOIN shop_locations sl ON sl.id = l.location_id
        ORDER BY COALESCE(lt.title, le.title, p.slug) COLLATE NOCASE, v.position, l.location_id
        LIMIT ?2`,
     )
@@ -128,6 +137,7 @@ export async function loadInventoryRows(
     sku: r.sku,
     vendor: r.vendor,
     locationId: r.locationId,
+    locationName: r.locationName ?? r.locationId,
     onHand: r.onHand,
     reserved: r.reserved,
     available: r.onHand - r.reserved,
@@ -185,12 +195,18 @@ export type AdjustInput = {
 };
 
 export type AdjustError =
-  "bad_qty" | "bad_reason" | "not_found" | "managed" | "below_zero";
+  | "bad_qty"
+  | "bad_reason"
+  | "not_found"
+  | "managed"
+  | "below_zero"
+  | "bad_location";
 
 export type AdjustOutcome =
   | {
       ok: true;
       variantId: string;
+      locationId: string;
       previousOnHand: number;
       onHand: number;
       reserved: number;
@@ -225,7 +241,7 @@ export function parseAdjust(raw: {
   const location =
     typeof raw.locationId === "string" && raw.locationId
       ? raw.locationId.slice(0, 64)
-      : DEFAULT_LOCATION_ID;
+      : undefined;
   const note =
     typeof raw.note === "string" && raw.note.trim()
       ? raw.note.trim().slice(0, 500)
@@ -286,10 +302,17 @@ export async function adjustStock(
   if (own && variant.sku) {
     return { ok: false, variantId: input.variantId, error: "managed" };
   }
+  // No location given: the one checkout sells from. A named location
+  // must be active; stock can start there (the level row is created).
+  const location = input.locationId ?? (await fulfilmentLocationId(d1));
+  if (input.locationId && !(await isActiveLocation(d1, location))) {
+    return { ok: false, variantId: variant.id, error: "bad_location" };
+  }
   markVariantChanged(variant.id);
   const moved = await applyMovement(d1, {
     variantId: variant.id,
-    locationId: input.locationId ?? DEFAULT_LOCATION_ID,
+    locationId: location,
+    ensureLevel: true,
     reason: input.reason as MovementReason,
     change: input.mode === "set" ? { set: input.qty } : { delta: input.qty },
     note: input.note ?? null,
@@ -310,7 +333,7 @@ export async function adjustStock(
       ...(deps.apiKeyId ? { apiKeyId: deps.apiKeyId } : {}),
       productId: variant.productId,
       sku: variant.sku,
-      location: input.locationId ?? DEFAULT_LOCATION_ID,
+      location,
       reason: input.reason,
       mode: input.mode,
       delta: moved.delta,
@@ -342,6 +365,7 @@ export async function adjustStock(
   return {
     ok: true,
     variantId: variant.id,
+    locationId: location,
     previousOnHand: moved.previousOnHand,
     onHand: moved.onHand,
     reserved: moved.reserved,
@@ -457,7 +481,7 @@ export function inventoryCsv(rows: InventoryRow[]): string {
       r.sku,
       r.productTitle,
       r.variantTitle,
-      r.locationId,
+      r.locationName,
       r.onHand,
       r.reserved,
       r.available,
@@ -473,7 +497,12 @@ export type StockCsvError =
   | "no_on_hand_column";
 
 export type StockPlanRowError =
-  "sku_missing" | "unknown_sku" | "bad_qty" | "duplicate_sku" | "managed";
+  | "sku_missing"
+  | "unknown_sku"
+  | "unknown_location"
+  | "bad_qty"
+  | "duplicate_sku"
+  | "managed";
 
 export type StockPlanRow = {
   line: number;
@@ -546,10 +575,24 @@ export async function planStockImport(
       .filter((r) => r.sku)
       .map((r) => [`${r.sku}\u0000${r.locationId}`, r]),
   );
+  // Any row of a SKU, for stock that starts at a new location.
+  const bySku = new Map<string, InventoryRow>();
+  for (const r of current) if (r.sku && !bySku.has(r.sku)) bySku.set(r.sku, r);
+  // The location column takes an id or a name (the export writes names).
+  const locations = (await listLocations(d1)).filter((l) => l.active);
+  const locationByKey = new Map<string, string>();
+  for (const l of locations) {
+    locationByKey.set(l.id.toLowerCase(), l.id);
+    locationByKey.set(l.name.toLowerCase(), l.id);
+  }
+  const fallback = await fulfilmentLocationId(d1);
   const seen = new Set<string>();
   const out: StockPlanRow[] = [];
   for (const r of rows) {
-    const locationId = r.location || DEFAULT_LOCATION_ID;
+    const resolved = r.location
+      ? locationByKey.get(r.location.toLowerCase())
+      : fallback;
+    const locationId = resolved ?? r.location;
     const base: StockPlanRow = {
       line: r.line,
       sku: r.sku,
@@ -564,24 +607,30 @@ export async function planStockImport(
       out.push({ ...base, error: "sku_missing" });
       continue;
     }
+    if (!resolved) {
+      out.push({ ...base, error: "unknown_location" });
+      continue;
+    }
     const key = `${r.sku}\u0000${locationId}`;
     if (seen.has(key)) {
       out.push({ ...base, error: "duplicate_sku" });
       continue;
     }
     seen.add(key);
-    const hit = byKey.get(key);
+    const level = byKey.get(key);
+    const hit = level ?? bySku.get(r.sku);
     if (!hit) {
       out.push({ ...base, error: "unknown_sku" });
       continue;
     }
+    const from = level ? level.onHand : 0;
     const titled = {
       ...base,
       title: hit.variantTitle
         ? `${hit.productTitle} · ${hit.variantTitle}`
         : hit.productTitle,
       variantId: hit.variantId,
-      from: hit.onHand,
+      from,
     };
     const qty = Number(r.onHand);
     if (
@@ -600,7 +649,7 @@ export async function planStockImport(
     out.push({
       ...titled,
       to: qty,
-      kind: qty === hit.onHand ? "unchanged" : "update",
+      kind: qty === from ? "unchanged" : "update",
     });
   }
   const counts = { update: 0, unchanged: 0, error: 0 };

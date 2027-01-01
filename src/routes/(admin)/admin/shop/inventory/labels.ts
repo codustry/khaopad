@@ -26,8 +26,14 @@ export function reasonLabel(reason: string): string {
   return (REASONS[reason] ?? (() => reason))();
 }
 
-export function locationLabel(id: string): string {
-  return id === "default" ? m.inv_location_default() : id;
+/**
+ * A location's display name. The seeded location keeps its translated
+ * name until someone renames it.
+ */
+export function locationLabel(l: { id: string; name: string }): string {
+  return l.id === "default" && l.name === "Main location"
+    ? m.inv_location_default()
+    : l.name;
 }
 
 /** Where a ledger row points: a label, plus the order or product to link to. */

@@ -1,4 +1,5 @@
 import { redirect, error, fail } from "@sveltejs/kit";
+import { atFulfilmentLocation } from "$plugins/shop/locations";
 import { drizzle } from "drizzle-orm/d1";
 import { alias } from "drizzle-orm/sqlite-core";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
@@ -107,7 +108,10 @@ async function loadShopSection(
       .from(shopInventoryLevels)
       .innerJoin(
         shopInventoryItems,
-        eq(shopInventoryItems.id, shopInventoryLevels.itemId),
+        and(
+          eq(shopInventoryItems.id, shopInventoryLevels.itemId),
+          atFulfilmentLocation(shopInventoryLevels.locationId),
+        ),
       )
       .innerJoin(
         shopProductVariants,

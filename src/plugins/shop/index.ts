@@ -28,16 +28,17 @@
  * shop tables + admin CRUD land in follow-up sub-PRs.
  */
 import {
-  ShoppingCart,
-  Package,
-  Boxes,
-  Ticket,
-  Wallet,
-  Truck,
-  ReceiptText,
   BarChart3,
+  Boxes,
+  MapPin,
   Megaphone,
+  Package,
+  ReceiptText,
+  ShoppingCart,
+  Ticket,
+  Truck,
   Users,
+  Wallet,
   Warehouse,
 } from "@lucide/svelte";
 import { defineKhaopadPlugin } from "$lib/plugins/types";
@@ -176,6 +177,16 @@ registerNavItem("admin", {
   href: "/admin/shop/shipping",
   label: m.shop_shipadm_title,
   icon: Truck,
+  roles: ["super_admin", "admin"],
+  plugin: "shop",
+});
+
+// #368: stock locations. Set up once, like Shipping, so it sits in the
+// Settings hub under Store. Checkout reserves from the default one.
+registerNavItem("admin", {
+  href: "/admin/settings/locations",
+  label: m.loc_title,
+  icon: MapPin,
   roles: ["super_admin", "admin"],
   plugin: "shop",
 });

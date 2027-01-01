@@ -7,6 +7,7 @@
  * super admin only. While Tonbab owns stock, SKU'd rows are read-only.
  * Logic: $lib/server/shop/inventory-admin.
  */
+import { listLocations } from "$plugins/shop/locations";
 import { error, fail, redirect } from "@sveltejs/kit";
 import { hasRole } from "$lib/server/auth/permissions";
 import { parsePage } from "$lib/pagination";
@@ -65,10 +66,11 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
   const query = parseInventoryQuery(url.searchParams);
   const page = parsePage(url.searchParams.get("page"));
   const { sort, dir } = parseSort(url, SORTABLE);
-  const [all, owner, savedViews] = await Promise.all([
+  const [all, owner, savedViews, locations] = await Promise.all([
     loadInventoryRows(env.DB, locals.locale ?? "en"),
     stockOwner(env.DB),
     listSavedViews(env.DB, user.id, "inventory"),
+    listLocations(env.DB),
   ]);
   const matching = sortRows(
     filterInventoryRows(all, query),
@@ -88,7 +90,10 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
     vendors: [
       ...new Set(all.map((r) => r.vendor).filter((v): v is string => !!v)),
     ].sort(),
-    locations: [...new Set(all.map((r) => r.locationId))].sort(),
+    // Active locations, default first: the filter and the adjust dialog.
+    locations: locations
+      .filter((l) => l.active)
+      .map((l) => ({ id: l.id, name: l.name, isDefault: l.isDefault })),
     lowStockThreshold: LOW_STOCK_THRESHOLD,
     reasons: ADJUST_REASONS,
     stockOwner: owner?.name ?? null,

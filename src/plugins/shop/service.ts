@@ -11,6 +11,7 @@ import { dbErrorMessage } from "$lib/db-error";
  * modes are debuggable. Every write is a single db.batch() where
  * possible (single D1 round-trip + atomic).
  */
+import { atFulfilmentLocation, fulfilmentLocationId } from "./locations";
 import {
   markProductChanged,
   markProductSlugChanged,
@@ -37,11 +38,7 @@ import {
   type ShopProduct,
 } from "./schema";
 import { type Satang } from "./money";
-import {
-  applyMovement,
-  DEFAULT_LOCATION_ID,
-  type MovementMeta,
-} from "./inventory-movements";
+import { applyMovement, type MovementMeta } from "./inventory-movements";
 import { refreshProductIndex } from "./search";
 // #165. Note the import cycle with bundles.ts (which imports
 // ShopValidationError from here): benign under ESM because neither
@@ -313,7 +310,12 @@ export class ShopService {
       ? await this.db
           .select()
           .from(shopInventoryLevels)
-          .where(inArray(shopInventoryLevels.itemId, itemIds))
+          .where(
+            and(
+              inArray(shopInventoryLevels.itemId, itemIds),
+              atFulfilmentLocation(shopInventoryLevels.locationId),
+            ),
+          )
           .all()
       : [];
     const itemByVariant = new Map(items.map((i) => [i.variantId, i]));
@@ -466,7 +468,10 @@ export class ShopService {
                   )
                   .leftJoin(
                     shopInventoryLevels,
-                    eq(shopInventoryLevels.itemId, shopInventoryItems.id),
+                    and(
+                      eq(shopInventoryLevels.itemId, shopInventoryItems.id),
+                      atFulfilmentLocation(shopInventoryLevels.locationId),
+                    ),
                   )
                   .where(
                     inArray(
@@ -731,6 +736,8 @@ export class ShopService {
     const inventoryLevelInserts: Array<
       typeof shopInventoryLevels.$inferInsert
     > = [];
+    // New stock starts at the location checkout sells from (0077).
+    const fulfilmentLocation = await fulfilmentLocationId(this.d1);
 
     input.variants.forEach((v, vi) => {
       const variantId = v.id ?? nanoid();
@@ -768,7 +775,7 @@ export class ShopService {
       });
       inventoryLevelInserts.push({
         itemId,
-        locationId: "default",
+        locationId: fulfilmentLocation,
         onHand: v.initialOnHand ?? 0,
         reserved: 0,
       });
@@ -851,7 +858,7 @@ export class ShopService {
         .map((o) => ({
           id: nanoid(),
           variantId: o.variantId,
-          locationId: DEFAULT_LOCATION_ID,
+          locationId: fulfilmentLocation,
           delta: o.onHand,
           reason: "adjust_received",
           note: "Initial stock",
@@ -1178,9 +1185,12 @@ export class ShopService {
           .select()
           .from(shopInventoryLevels)
           .where(
-            inArray(
-              shopInventoryLevels.itemId,
-              trackedItems.map((i) => i.id),
+            and(
+              inArray(
+                shopInventoryLevels.itemId,
+                trackedItems.map((i) => i.id),
+              ),
+              atFulfilmentLocation(shopInventoryLevels.locationId),
             ),
           )
           .all()
@@ -1481,7 +1491,7 @@ export class ShopService {
   async adjustInventory(
     variantId: string,
     delta: number,
-    meta: Partial<MovementMeta> = {},
+    meta: Partial<MovementMeta> & { locationId?: string } = {},
   ): Promise<{ onHand: number; reserved: number; movementId: string | null }> {
     markVariantChanged(variantId);
     const item = await this.db
@@ -1499,6 +1509,7 @@ export class ShopService {
       ...meta,
       reason: meta.reason ?? "adjust_correction",
       variantId,
+      locationId: meta.locationId ?? (await fulfilmentLocationId(this.d1)),
       change: { delta: Math.trunc(delta) },
     });
     if (result.reason === "no_level") {

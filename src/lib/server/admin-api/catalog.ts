@@ -8,6 +8,10 @@
  * Kept free of request handling so other callers (routes, an MCP
  * server, connectors) can reuse it.
  */
+import {
+  atFulfilmentLocation,
+  fulfilmentLocationId,
+} from "$plugins/shop/locations";
 import { drizzle } from "drizzle-orm/d1";
 import {
   and,
@@ -101,7 +105,7 @@ async function stockByVariant(
       shopInventoryLevels,
       and(
         eq(shopInventoryLevels.itemId, shopInventoryItems.id),
-        eq(shopInventoryLevels.locationId, DEFAULT_LOCATION),
+        atFulfilmentLocation(shopInventoryLevels.locationId),
       ),
     )
     .where(inArray(shopInventoryItems.variantId, variantIds))
@@ -331,7 +335,7 @@ export async function listInventory(
   filters: { skus: string[] | null },
 ): Promise<Page<unknown>> {
   const where: SQL[] = [
-    eq(shopInventoryLevels.locationId, DEFAULT_LOCATION),
+    atFulfilmentLocation(shopInventoryLevels.locationId),
     isNotNull(shopProductVariants.sku),
   ];
   if (filters.skus) {
@@ -516,11 +520,13 @@ export async function setOnHand(
   // (observed_at guard), writes the ledger row and the new count, so two
   // concurrent pushes cannot both apply out of order and the ledger
   // always matches (applyMovement, 0076).
+  // The stock master's count is for the location checkout sells from.
+  const location = await fulfilmentLocationId(d1);
   const moved = await applyMovement(d1, {
     ...(meta ?? {}),
     reason: meta?.reason ?? "sync",
     variantId: variant.id,
-    locationId: DEFAULT_LOCATION,
+    locationId: location,
     change: { set: input.onHand },
     observedAt: input.observedAt ?? null,
     ensureLevel: true,
@@ -532,7 +538,7 @@ export async function setOnHand(
     .where(
       and(
         eq(shopInventoryLevels.itemId, item.id),
-        eq(shopInventoryLevels.locationId, DEFAULT_LOCATION),
+        atFulfilmentLocation(shopInventoryLevels.locationId),
       ),
     )
     .get();

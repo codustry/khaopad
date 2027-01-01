@@ -6,6 +6,7 @@
  * it again against current stock and writes each change as a `count`
  * movement. Admin and super admin.
  */
+import { listLocations } from "$plugins/shop/locations";
 import { error, fail, redirect } from "@sveltejs/kit";
 import { hasRole } from "$lib/server/auth/permissions";
 import { stockOwner } from "$lib/server/connectors/tonbab";
@@ -29,8 +30,15 @@ export const load: PageServerLoad = async ({ locals, platform }) => {
   guard(locals.user);
   const env = platform?.env;
   if (!env) throw error(503, "Platform not ready");
-  const owner = await stockOwner(env.DB);
-  return { stockOwner: owner?.name ?? null, maxBytes: STOCK_CSV_MAX_BYTES };
+  const [owner, locations] = await Promise.all([
+    stockOwner(env.DB),
+    listLocations(env.DB),
+  ]);
+  return {
+    stockOwner: owner?.name ?? null,
+    maxBytes: STOCK_CSV_MAX_BYTES,
+    locations: locations.map((l) => ({ id: l.id, name: l.name })),
+  };
 };
 
 async function readCsv(fd: FormData): Promise<string | null | "too_large"> {

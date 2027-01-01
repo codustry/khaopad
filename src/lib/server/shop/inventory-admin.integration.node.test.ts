@@ -137,7 +137,8 @@ describe("parseAdjust", () => {
       }),
     ).toMatchObject({
       ok: true,
-      input: { mode: "delta", qty: -2, locationId: "default" },
+      // No location: adjustStock uses the fulfilment location.
+      input: { mode: "delta", qty: -2, locationId: undefined },
     });
     expect(
       parseAdjust({

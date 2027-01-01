@@ -38,12 +38,18 @@
 		sku_missing: m.shop_csv_row_sku_missing,
 		duplicate_sku: m.shop_csv_row_duplicate_sku,
 		unknown_sku: m.inv_row_unknown_sku,
+		unknown_location: m.inv_row_unknown_location,
+		bad_location: m.inv_err_bad_location,
 		bad_qty: m.inv_row_bad_qty,
 		managed: () => m.inv_row_managed({ app }),
 		not_found: m.inv_err_not_found,
 		below_zero: m.inv_err_below_zero
 	};
 	const errorText = (code: string) => (ERRORS[code] ?? m.admin_toast_error)();
+	const locationName = (id: string) => {
+		const l = data.locations.find((x) => x.id === id);
+		return l ? locationLabel(l) : id;
+	};
 
 	const KIND_LABEL: Record<Row['kind'], () => string> = {
 		update: m.shop_csv_kind_update,
@@ -71,7 +77,7 @@
 	<span class="block truncate font-medium">{r.title || r.sku || '—'}</span>
 	<span class="type-caption block truncate text-muted-foreground">
 		{#if r.sku}{m.shop_csv_sku({ sku: r.sku })}{/if}
-		{#if r.locationId !== 'default'}· {locationLabel(r.locationId)}{/if}
+		{#if data.locations.length > 1}· {locationName(r.locationId)}{/if}
 		<span class="sm:hidden">· {m.shop_csv_line({ line: String(r.line) })}</span>
 	</span>
 	{#if r.error}

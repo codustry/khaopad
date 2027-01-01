@@ -278,6 +278,28 @@ export const shopInventoryLevels = sqliteTable(
 );
 
 /**
+ * Stock locations (0077, #368). `shop_inventory_levels.location_id`
+ * and the ledger's `location_id` point here. Exactly one row is the
+ * default (partial unique index); checkout reserves from it. The seeded
+ * row keeps the id `default`. See locations.ts.
+ */
+export const shopLocations = sqliteTable("shop_locations", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  addressJson: text("address_json").notNull().default("{}"),
+  isDefault: integer("is_default", { mode: "boolean" })
+    .notNull()
+    .default(false),
+  fulfilsOnline: integer("fulfils_online", { mode: "boolean" })
+    .notNull()
+    .default(true),
+  active: integer("active", { mode: "boolean" }).notNull().default(true),
+  position: integer("position").notNull().default(0),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+});
+
+/**
  * Stock movements ledger (0076, #368). One row per change to a level's
  * `on_hand`, written in the same batch as the change by
  * `applyMovement()` (inventory-movements.ts). Invariant: for every

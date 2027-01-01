@@ -68,6 +68,7 @@ const ROUTES = [
   { name: "products", path: "/admin/shop/products" },
   { name: "inventory", path: "/admin/shop/inventory" },
   { name: "inventory-import", path: "/admin/shop/inventory/import" },
+  { name: "locations", path: "/admin/settings/locations" },
   { name: "payments", path: "/admin/shop/payments" },
   { name: "discounts", path: "/admin/shop/discounts" },
   { name: "shipping", path: "/admin/shop/shipping" },
