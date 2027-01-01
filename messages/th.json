@@ -3797,5 +3797,6 @@
   "stock_report_newest": "ล่าสุด",
   "stock_report_older": "เก่ากว่า",
   "stock_report_by_reason": "สรุปตามเหตุผล",
-  "stock_report_moves_note": "วันที่ตามเวลาประเทศไทย ช่วงยาวสุด 366 วัน ไฟล์ CSV ได้สูงสุด 100,000 แถว"
+  "stock_report_moves_note": "วันที่ตามเวลาประเทศไทย ช่วงยาวสุด 366 วัน ไฟล์ CSV ได้สูงสุด 100,000 แถว",
+  "cms_err_en_required": "ต้องกรอกชื่อและเนื้อหาภาษาอังกฤษ"
 }

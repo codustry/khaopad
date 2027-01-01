@@ -1,3 +1,4 @@
+import * as m from "$lib/paraglide/messages";
 import { dbErrorMessage } from "$lib/db-error";
 import { background } from "$lib/server/background";
 import { error, fail, redirect } from "@sveltejs/kit";
@@ -233,7 +234,7 @@ export const actions: Actions = {
 
     if (!titleEn || !bodyEn) {
       return fail(400, {
-        error: "English title and body are required.",
+        error: m.cms_err_en_required(),
         values: {
           titleEn,
           excerptEn,
@@ -251,6 +252,7 @@ export const actions: Actions = {
           categoryId,
           tagIds,
           publishedAtLocal,
+          commentsMode,
         },
       });
     }
@@ -272,6 +274,7 @@ export const actions: Actions = {
       categoryId,
       tagIds,
       publishedAtLocal,
+      commentsMode,
     };
     if (!nextStatusParsed) {
       return fail(400, { error: INVALID_STATUS_ERROR, values });

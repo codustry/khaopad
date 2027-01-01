@@ -3797,5 +3797,6 @@
   "stock_report_newest": "Newest",
   "stock_report_older": "Older",
   "stock_report_by_reason": "By reason",
-  "stock_report_moves_note": "Dates are in Thailand time. The longest range is 366 days. The CSV holds up to 100,000 rows."
+  "stock_report_moves_note": "Dates are in Thailand time. The longest range is 366 days. The CSV holds up to 100,000 rows.",
+  "cms_err_en_required": "English title and body are required."
 }
