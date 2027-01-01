@@ -9,7 +9,7 @@
 import Database from "better-sqlite3";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { d1Shim, migratedDatabase } from "$lib/server/testing/sqlite-d1";
 import {
   finalizeRedemption,
@@ -630,6 +630,21 @@ describe("codes", () => {
   });
 
   it("disables codes (burn), exactly the fixture: held_by_order keeps the unpaid order's use", async () => {
+    // The shared contract fixture's codes expire at 2027-01-01T16:59:59Z.
+    // Pin the clock before that, or the reservation below fails once the
+    // real date passes it. Only Date is faked; timers and I/O run as usual.
+    vi.useFakeTimers({
+      toFake: ["Date"],
+      now: new Date("2026-12-30T00:00:00Z"),
+    });
+    try {
+      await burnCase();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  async function burnCase() {
     const { id } = await setup();
     await call(codesRoute, {
       key: writer,
@@ -688,7 +703,7 @@ describe("codes", () => {
         )
         .get(),
     ).toEqual({ status: "disabled", disabled_reason: "used_elsewhere" });
-  });
+  }
 
   it("status pauses the whole promotion, the fixture's shape", async () => {
     const { id } = await setup();
