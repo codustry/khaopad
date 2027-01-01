@@ -26,8 +26,9 @@ import { dbErrorMessage } from "$lib/db-error";
  *     (append-only, idempotency-keyed) — never a mutated counter.
  *   - Lifecycle transitions emit domain events (order.created,
  *     order.paid, order.fulfilled, order.delivered, order.cancelled,
- *     order.refunded) through an injected emitter — routes wire it to
- *     the core webhook dispatcher; tests stub it.
+ *     order.refunded, order.tax_invoice_requested) through an injected
+ *     emitter — routes wire it to the core webhook dispatcher; tests
+ *     stub it.
  *
  * v3.16 (Phase C — C1/C2/C10):
  *   - Every transition also appends a shop_order_events timeline row
@@ -992,7 +993,16 @@ export class OrderService {
       .where(eq(shopOrders.id, orderId))
       .limit(1)
       .get();
-    if (created) this.emit("order.created", this.eventPayload(created));
+    if (created) {
+      this.emit("order.created", this.eventPayload(created));
+      // #406: the buyer asked for a tax invoice at checkout (tax ID in
+      // the billing address). Sent once, right after order.created. Like
+      // every order event it carries no PII: the receiver reads the
+      // details from `tax_invoice_request` on GET /orders/{id}.
+      if (input.billingAddress?.taxId?.trim()) {
+        this.emit("order.tax_invoice_requested", this.eventPayload(created));
+      }
+    }
     if (discountId) await this.emitDiscountUses("discount.reserved", orderId);
     await this.logEvent({
       orderId,

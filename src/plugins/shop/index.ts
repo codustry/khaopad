@@ -47,7 +47,7 @@ import {
   registerNavGroup,
   registerNavItem,
   shopGroupOrder,
-} from "$lib/components/admin/sidebar-nav";
+} from "$lib/components/admin/nav-registry";
 import * as m from "$lib/paraglide/messages";
 import { registerWebhookEvent } from "$lib/plugins/webhook-events";
 
@@ -70,6 +70,8 @@ registerWebhookEvent("order.fulfilled");
 registerWebhookEvent("order.delivered");
 registerWebhookEvent("order.cancelled");
 registerWebhookEvent("order.refunded");
+// #406: the buyer asked for a tax invoice at checkout.
+registerWebhookEvent("order.tax_invoice_requested");
 // Promotions v2 (0071): uses of connector-managed codes, and local
 // pauses of connector-managed promotions.
 registerWebhookEvent("discount.reserved");

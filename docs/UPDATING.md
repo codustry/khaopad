@@ -19,6 +19,7 @@ deploy around it.
 - [Updating by hand](#updating-by-hand)
 - [Migration rule for releases (expand/contract)](#migration-rule-for-releases-expandcontract)
 - [Release notes for upgraders](#release-notes-for-upgraders)
+  - [5.3](#53)
   - [5.2](#52)
   - [5.1](#51)
 - [When something goes wrong](#when-something-goes-wrong)
@@ -165,7 +166,8 @@ In the site repository:
   - `PRODUCTION_PUBLIC_URL`, e.g. `https://www.example.com`. Publish
     requires it, because the health check probes it.
   - `RUN_D1_MIGRATIONS=true` to migrate staging during Prepare and on
-    normal deploys. Publish always migrates.
+    normal deploys. Publish always migrates. Every deploy that migrates
+    records a D1 bookmark first (see [5.3](#53)).
   - `CI_RUNS_ON` (optional), e.g. `["self-hosted","mac"]`, to run the
     install, checks and build of Prepare, Publish and CI on your own
     self-hosted runner. Unset means GitHub-hosted. Ignored on public
@@ -383,7 +385,9 @@ its description which phase each statement belongs to.
 The GitHub release notes list what is new. This section lists only what
 you must do, or must know, when you move a site up to that release.
 
-### 5.3 — stock management
+### 5.3
+
+#### Stock management
 
 5.3 adds stand-alone stock management: a movements ledger, Products ›
 Inventory, locations, suppliers and purchase orders, transfers, stock
@@ -450,6 +454,46 @@ Nothing else needs doing. Things existing admins will notice:
   location), `inventory.reorder_updated`, `location.*`, `supplier.*`,
   `purchase_order.*`, `transfer.*`, `stock_count.*` and
   `settings.cost_method`.
+
+#### Deploys: a restore point on every migrating deploy
+
+**Every deploy that migrates records a restore point first.** Before 5.3
+only one-click **Publish** took a D1 Time Travel bookmark. Now a normal
+`deploy.yml` run with `RUN_D1_MIGRATIONS=true` does too, and writes it to
+the run summary with the restore command. On production, no bookmark means
+no migration and no deploy, so the token must have **D1 — Edit** (it
+already needed it to migrate). On staging a missing bookmark is only a
+warning.
+
+**Migrations retry when D1 is overloaded.** `D1 DB is overloaded ...
+[code: 7429]` is retried up to 4 tries (waits of 15, 30 and 60 s) by
+`scripts/khaopad-d1-migrate.sh`. Other errors still fail at once. If your
+site's `deploy.yml` has its own edits to the migration step, merge by hand
+and keep the script call.
+
+#### CI: self-hosted runners without node-gyp
+
+**Self-hosted runners no longer need `node-gyp`.** `package.json` now
+lists `better-sqlite3` under `pnpm.neverBuiltDependencies`; it loads its
+prebuilt binary instead. CI, the deploy gate and Prepare check that it
+loads (`scripts/check-better-sqlite3.mjs`) before the tests. If your site
+added its own workaround, remove it when you merge 5.3:
+
+- a `pnpm.neverBuiltDependencies` entry of your own: keep one copy (a
+  merge conflict in `package.json` here is expected);
+- a workflow step that puts `node-gyp` on `PATH`: delete it.
+
+#### Public pages: fewer JS files
+
+**Public pages load about a third as many JS files.** Nothing to do, and
+nothing looks different. If your site has its own plugin that imports
+`registerNavGroup` or `registerNavItem` from
+`$lib/components/admin/sidebar-nav`, change the import to
+`$lib/components/admin/nav-registry`. The old import still works, but it
+keeps the whole admin menu in your storefront's JavaScript.
+
+**The RSS `<link rel="alternate">` appears only when the site has
+published articles.** `/feed.xml` itself is unchanged.
 
 ### 5.2
 

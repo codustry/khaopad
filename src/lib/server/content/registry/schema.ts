@@ -138,6 +138,9 @@ export const FIELD_TYPES = [
   "slug",
   "enum",
   "json",
+  // #386: an ordered list of {key, value} rows — a plain spec table
+  // without the typed-measurement machinery of attribute_values.
+  "keyvalue",
   "media",
   "relation",
   "component",
@@ -256,6 +259,13 @@ export const entries = sqliteTable(
       t.collectionId,
       t.status,
       t.updatedAt,
+    ),
+    // The admin list's "All" tab: newest first, id breaks ties so
+    // OFFSET paging is stable (migration 0079).
+    updatedIdx: index("entries_collection_updated_idx").on(
+      t.collectionId,
+      t.updatedAt,
+      t.id,
     ),
     publishedIdx: index("entries_published_idx").on(
       t.collectionId,

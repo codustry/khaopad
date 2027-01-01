@@ -573,6 +573,68 @@ describe("#109/#113 — transitions write the axes and emit domain events", () =
     expect(payload).not.toHaveProperty("shippingAddressJson");
   });
 
+  it("#406: a tax invoice request at checkout emits order.tax_invoice_requested after order.created", async () => {
+    seedVariant(sqlite, "var-1");
+    seedCheckoutCart(sqlite, "cart-1", {
+      items: [{ variantId: "var-1", qty: 1 }],
+    });
+    const address = {
+      name: "Somchai",
+      line1: "1 Road",
+      city: "Bangkok",
+      postalCode: "10110",
+      countryCode: "TH",
+    };
+    const { orderId, orderNumber } = await svc.createFromCart({
+      cartId: "cart-1",
+      email: "buyer@example.com",
+      providerName: "beam",
+      shippingAddress: address,
+      billingAddress: {
+        ...address,
+        entityName: "Example Co., Ltd.",
+        taxId: "0105555555555",
+        branchCode: "00000",
+      },
+    });
+    expect(events.map((e) => e.event)).toEqual([
+      "order.created",
+      "order.tax_invoice_requested",
+    ]);
+    const { payload } = events[1];
+    expect(payload).toMatchObject({
+      orderId,
+      orderNumber,
+      channel: "online_store",
+      financialStatus: "pending",
+    });
+    // Same rule as every order event: no PII. Receivers read the
+    // details from the order (`tax_invoice_request`).
+    expect(JSON.stringify(payload)).not.toContain("0105555555555");
+    expect(payload).not.toHaveProperty("email");
+  });
+
+  it("#406: no tax ID (or a blank one) → no order.tax_invoice_requested", async () => {
+    seedVariant(sqlite, "var-1");
+    seedCheckoutCart(sqlite, "cart-1", {
+      items: [{ variantId: "var-1", qty: 1 }],
+    });
+    await svc.createFromCart({
+      cartId: "cart-1",
+      email: "buyer@example.com",
+      providerName: "beam",
+      billingAddress: {
+        name: "Somchai",
+        line1: "1 Road",
+        city: "Bangkok",
+        postalCode: "10110",
+        countryCode: "TH",
+        taxId: "  ",
+      },
+    });
+    expect(events.map((e) => e.event)).toEqual(["order.created"]);
+  });
+
   it("free-shipping discounts allocate ZERO to goods lines", async () => {
     // The discount belongs to the shipping charge (totals.ts makes the
     // same split). Spreading it across goods lines would understate

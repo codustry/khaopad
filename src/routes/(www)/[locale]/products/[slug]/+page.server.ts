@@ -30,6 +30,8 @@ import { storefrontGallery } from "$lib/shop/gallery";
 import { ReviewService } from "$plugins/reviews/service";
 import type { PageServerLoad } from "./$types";
 import { requireShopEnabled } from "$lib/server/plugins/enabled";
+import { createAttributeService } from "$lib/server/content/attributes";
+import { storefrontSpecRows } from "$lib/shop/spec-display";
 
 export const load: PageServerLoad = async ({
   params,
@@ -79,7 +81,7 @@ export const load: PageServerLoad = async ({
   // Reviews (#160 D2) degrade the same way as recommendations: a
   // broken reviews query must never take down the product page.
   const reviewSvc = new ReviewService(env.DB);
-  const [descriptionHtml, related, reviews, reviewAggregate, gallery] =
+  const [descriptionHtml, related, reviews, reviewAggregate, gallery, specs] =
     await Promise.all([
       localization.descriptionMarkdown
         ? Promise.resolve(renderMarkdown(localization.descriptionMarkdown))
@@ -102,7 +104,30 @@ export const load: PageServerLoad = async ({
         console.error("listProductMedia failed", err);
         return [];
       }),
+      // Specs (#386): each variant's datasheet, its own values with the
+      // product's filling the gaps, so switching variants swaps the table
+      // without a request. Degrades to no table, never to a broken page.
+      createAttributeService(env)
+        .variantDatasheets(
+          product.id,
+          activeVariants.map((v) => v.id),
+          locale,
+        )
+        .catch((err) => {
+          console.error("variantDatasheets failed", err);
+          return {};
+        }),
     ]);
+  const specWords = {
+    yes: m.shop_product_spec_yes({}, { locale }),
+    no: m.shop_product_spec_no({}, { locale }),
+  };
+  const specsByVariant = Object.fromEntries(
+    Object.entries(specs).map(([id, groups]) => [
+      id,
+      storefrontSpecRows(groups, specWords),
+    ]),
+  );
 
   // JSON-LD payload — one Offer per active variant OR AggregateOffer
   // when there are ≥2. Availability keys off computed available count.
@@ -245,6 +270,8 @@ export const load: PageServerLoad = async ({
     localization,
     localizationFellBack,
     descriptionHtml,
+    // Variant id → spec rows. A variant without an entry has no specs.
+    specsByVariant,
     // "You may also like" strip (#160 A5). Titles resolved to the
     // request locale server-side (en fallback, matching the page's own
     // localization rule) so the client renders plain strings.

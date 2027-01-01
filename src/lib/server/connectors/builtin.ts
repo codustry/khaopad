@@ -39,11 +39,16 @@ export const tonbabConnector = defineConnector({
     en: "POS sales, marketplace orders, stock and accounting. Tonbab books web orders in its ledger and VAT reports, and keeps stock counts in step.",
     th: "ยอดขายหน้าร้าน (POS) ออเดอร์มาร์เก็ตเพลส สต็อก และบัญชี ต้นแบบบันทึกออเดอร์เว็บเข้าบัญชีและรายงานภาษี และอัปเดตสต็อกให้ตรงกัน",
   },
+  // Each capability is a switch that changes behaviour (#407):
+  // orders.export → order.* events reach Tonbab's subscription;
+  // orders.import → POS pushes to /api/sync/tonbab are accepted;
+  // inventory.sync → Tonbab owns stock counts (stockOwner()).
+  // accounting.post is not listed: booking sales is done inside Tonbab
+  // and there is nothing in Khao Pad for it to switch.
   capabilities: [
     "orders.export",
     "orders.import",
     "inventory.sync",
-    "accounting.post",
     // Product sync (contracts/connectors/product-sync.md): Tonbab pushes
     // the fields it owns. Off until a super admin turns it on.
     "products.sync",

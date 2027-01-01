@@ -491,6 +491,20 @@
       "when": 1798269410000,
       "tag": "0080_reorder_points",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "6",
+      "when": 1798790400000,
+      "tag": "0081_entries_list_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "6",
+      "when": 1798790401000,
+      "tag": "0082_connector_variant_links_per_connector",
+      "breakpoints": true
     }
   ]
 }

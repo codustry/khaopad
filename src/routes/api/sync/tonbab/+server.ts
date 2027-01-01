@@ -15,6 +15,10 @@
  *         incomplete; retrying without operator action cannot help,
  *         but 503 signals "temporarily not ready" honestly)
  *   401 — missing, malformed, stale or invalid signature
+ *   403 — `ORDERS_IMPORT_OFF`: Tonbab is paired as a connector and an
+ *         admin switched off "Brings in orders from this system"
+ *         (`orders.import`, #407). Nothing is applied. Installs paired
+ *         by hand, with no connector row, are not gated.
  *   400 — signed but unparseable/malformed envelope
  *   413 — batch exceeds MAX_ORDERS_PER_BATCH / MAX_ITEMS_PER_ORDER
  *         (`BATCH_TOO_LARGE`; split and resend)
@@ -67,6 +71,23 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
     return json({ ok: false, code: verified.code }, { status: 401 });
   }
 
+  // #407: the connector's `orders.import` capability is the switch for
+  // POS pushes. Checked after the signature so an unsigned caller
+  // learns nothing about the pairing.
+  const connector = await getActiveConnectorByKind(env.DB, "tonbab").catch(
+    () => null,
+  );
+  if (connector && !connector.capabilities.includes("orders.import")) {
+    return json(
+      {
+        ok: false,
+        code: "ORDERS_IMPORT_OFF",
+        message: "Order import is switched off for this connector in Khao Pad.",
+      },
+      { status: 403 },
+    );
+  }
+
   const parsed = parseTonbabSyncBody(rawBody);
   if (!parsed.ok) {
     // 413 for size, 400 for shape. The batch is rejected WHOLE — a
@@ -85,9 +106,6 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
   // When the Tonbab connector is paired, events caused by this push
   // carry its id as `origin_connector`, so they are never sent back to
   // Tonbab (no echo).
-  const connector = await getActiveConnectorByKind(env.DB, "tonbab").catch(
-    () => null,
-  );
   const orderSvc = new OrderService(env.DB, {
     emitEvent: (event, payload) =>
       background(

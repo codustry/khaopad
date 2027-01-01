@@ -24,6 +24,7 @@ export type EditorKind =
   | "datetime"
   | "select"
   | "json"
+  | "keyvalue"
   | "media"
   | "relation"
   | "component";
@@ -69,6 +70,7 @@ export const FIELD_EDITORS: Record<FieldType, FieldRenderSpec> = {
     editor: "json",
     hint: "Raw JSON. Validated on save.",
   },
+  keyvalue: { editor: "keyvalue" },
   media: { editor: "media", relational: false },
   relation: { editor: "relation", relational: true },
   component: { editor: "component", relational: true },
@@ -135,8 +137,12 @@ export function labelFor(
   if (!labelsJson) return apiId;
   try {
     const parsed = JSON.parse(labelsJson) as Record<string, unknown>;
-    const hit = parsed[locale] ?? parsed.en;
-    return typeof hit === "string" && hit ? hit : apiId;
+    // The admin's language first, then English, then the API id. An
+    // empty translation counts as missing (#409).
+    for (const hit of [parsed[locale], parsed.en]) {
+      if (typeof hit === "string" && hit.trim()) return hit;
+    }
+    return apiId;
   } catch {
     return apiId;
   }

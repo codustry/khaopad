@@ -259,7 +259,7 @@
 						<p class="type-help mt-2 text-muted-foreground">{m.po_payment_terms_note({ terms: supplier.paymentTerms })}</p>
 					{/if}
 					<p class="type-help mt-2">
-						<a class="underline underline-offset-2" href={resolve('/(admin)/admin/shop/suppliers')}>{m.po_manage_suppliers()}</a>
+						<a class="inline-flex min-h-11 items-center underline underline-offset-2 md:min-h-0" href={resolve('/(admin)/admin/shop/suppliers')}>{m.po_manage_suppliers()}</a>
 					</p>
 				</Card>
 			{/if}
