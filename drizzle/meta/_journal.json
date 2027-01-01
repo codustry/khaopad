@@ -456,6 +456,13 @@
       "when": 1798269405000,
       "tag": "0075_collection_attribute_family",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "6",
+      "when": 1798790400000,
+      "tag": "0079_entries_list_index",
+      "breakpoints": true
     }
   ]
 }

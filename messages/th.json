@@ -2847,7 +2847,6 @@
   "admin_reg_add_field_first": "เพิ่มฟิลด์ก่อน แล้วจึงสร้างรายการ",
   "admin_reg_no_entries": "รายการที่สร้างจะแสดงที่นี่",
   "admin_reg_no_entries_title": "ยังไม่มีรายการ",
-  "admin_reg_showing_recent": "แสดง {count} รายการที่อัปเดตล่าสุด",
   "admin_reg_yes": "ใช่",
   "admin_reg_no": "ไม่ใช่",
   "admin_reg_versions_title": "ระบบเก็บสำเนาไว้ทุกครั้งที่บันทึก",
@@ -3252,5 +3251,11 @@
   "shop_home_pm_off": "ปิด",
   "shop_home_webhook_last": "แจ้งชำระล่าสุดจาก {provider}",
   "shop_home_webhook_never": "ยังไม่เคยได้รับ",
-  "shop_home_payments_settings": "ตั้งค่าการรับเงิน"
+  "shop_home_payments_settings": "ตั้งค่าการรับเงิน",
+  "admin_entries_search": "ค้นหาจากชื่อหรือลิงก์ (slug)",
+  "admin_entries_reindex": "สร้างดัชนีค้นหาใหม่",
+  "admin_entries_reindex_help": "รายการที่นำเข้าด้วยสคริปต์อาจค้นหาจากชื่อไม่เจอ กดสร้างดัชนีใหม่หนึ่งครั้งเพื่อแก้",
+  "admin_entries_reindex_done": "สร้างดัชนีค้นหาใหม่แล้ว จัดทำดัชนีชื่อ {count} รายการ",
+  "admin_entries_reindexing": "กำลังสร้าง…",
+  "admin_palette_group_entries": "รายการเนื้อหา"
 }
