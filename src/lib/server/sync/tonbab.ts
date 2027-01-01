@@ -37,6 +37,7 @@ import { shopProductVariants } from "$plugins/shop/schema";
 import { ShopValidationError } from "$plugins/shop/service";
 import { syncLog } from "./schema";
 import { verifySignatureV2 } from "$lib/server/webhooks/signature";
+import { stockOwner } from "$lib/server/connectors/tonbab";
 
 export const TONBAB_SOURCE = "tonbab";
 export const TONBAB_SYNC_ACTOR = "tonbab-sync";
@@ -517,7 +518,13 @@ async function processUpsert(
   // a repairing replay (header row existed but items were lost mid-
   // create, so the deduction never happened); plain replays returned
   // above, so retries can't double-decrement.
-  if (paid) {
+  //
+  // While Tonbab owns stock (`stockOwner()`, #405), the sale is recorded
+  // (the order above) but the local level is left alone: Tonbab sends
+  // the new level itself as a `sync` movement, so deducting here too
+  // would count one sale twice.
+  const tonbabOwnsStock = paid ? Boolean(await stockOwner(d1)) : false;
+  if (paid && !tonbabOwnsStock) {
     for (const item of order.items) {
       const variant = bySku.get(item.sku)!;
       try {

@@ -1545,3 +1545,75 @@ describe("audit MINOR 9 — batch size caps", () => {
     ).toBe(0);
   });
 });
+
+// ─── #405: POS sales while Tonbab owns stock ────────────────
+
+describe("POS sale while Tonbab owns stock (#405)", () => {
+  function pairTonbabWithStock() {
+    const now = "2026-08-12T00:00:00.000Z";
+    sqlite
+      .prepare(
+        `INSERT INTO connectors (id, kind, status, capabilities, created_at, updated_at)
+         VALUES ('c1', 'tonbab', 'active', '["orders.import","inventory.sync"]', ?, ?)`,
+      )
+      .run(now, now);
+  }
+
+  function movements(variantId: string) {
+    return sqlite
+      .prepare(
+        `SELECT delta, reason FROM shop_inventory_movements WHERE variant_id = ?`,
+      )
+      .all(variantId) as Array<{ delta: number; reason: string }>;
+  }
+
+  it("records the sale but leaves the local level to Tonbab", async () => {
+    seedVariant("var-1", "SKU-A");
+    pairTonbabWithStock();
+    const res = await processTonbabSync(d1, orderSvc(), upsertBody("TB-1"));
+    expect(res[0]).toMatchObject({ ok: true, replayed: false });
+
+    const order = sqlite
+      .prepare(
+        `SELECT channel, financial_status FROM shop_orders WHERE external_id = 'TB-1'`,
+      )
+      .get() as { channel: string; financial_status: string };
+    expect(order).toEqual({ channel: "tonbab_pos", financial_status: "paid" });
+    // Level unchanged and no pos_sale movement: Tonbab's own `sync`
+    // movement will carry the new level.
+    expect(inventoryLevel("var-1")).toEqual({ onHand: 100, reserved: 0 });
+    expect(movements("var-1").filter((m) => m.reason === "pos_sale")).toEqual(
+      [],
+    );
+  });
+
+  it("a cancel does not raise the level either", async () => {
+    seedVariant("var-1", "SKU-A");
+    pairTonbabWithStock();
+    await processTonbabSync(d1, orderSvc(), upsertBody("TB-1"));
+    const res = await processTonbabSync(d1, orderSvc(), {
+      source: "tonbab",
+      orders: [{ externalId: "TB-1", action: "transition", to: "cancelled" }],
+    } as TonbabSyncBody);
+    expect(res[0].ok).toBe(true);
+    expect(inventoryLevel("var-1")).toEqual({ onHand: 100, reserved: 0 });
+    expect(movements("var-1").filter((m) => m.reason === "return")).toEqual([]);
+  });
+
+  it("with inventory.sync off, Khao Pad owns stock and the sale deducts", async () => {
+    seedVariant("var-1", "SKU-A");
+    const now = "2026-08-12T00:00:00.000Z";
+    sqlite
+      .prepare(
+        `INSERT INTO connectors (id, kind, status, capabilities, created_at, updated_at)
+         VALUES ('c1', 'tonbab', 'active', '["orders.import"]', ?, ?)`,
+      )
+      .run(now, now);
+    await processTonbabSync(d1, orderSvc(), upsertBody("TB-1"));
+    expect(inventoryLevel("var-1")).toEqual({ onHand: 98, reserved: 0 });
+    expect(movements("var-1")).toContainEqual({
+      delta: -2,
+      reason: "pos_sale",
+    });
+  });
+});
