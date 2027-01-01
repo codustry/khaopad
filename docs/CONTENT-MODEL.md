@@ -191,6 +191,8 @@ Three places can hold product-like data. Pick by what the data must do.
 | Spec attributes (`attribute_values`)  | Typed values: numbers, measurements with units, options, yes/no, text | Datasheets, compare tables, faceted filters. Measurements are stored in the family's standard unit, so "0.1 mbar" and "10 Pa" sort and filter as the same number |
 | Domain tables (your own migration)    | Data with its own lifecycle, foreign keys or heavy joins              | Orders, stock, anything another table references by FK                                                                                                           |
 
+**Key and value rows** (`keyvalue` registry field, #386) sit between the first two rows: an ordered list of `{ "key": "...", "value": "..." }` pairs, stored as a JSON array in the entry document. Use it for a plain spec table that is only shown, never filtered or compared. Both sides are trimmed text; blank rows are dropped; a value needs a key; at most 200 rows. Mark the field localized when the table differs per language. It cannot be promoted to an indexed column. When a number must sort or filter, use spec attributes instead.
+
 ### Spec attributes
 
 - An **attribute** (`/admin/specs`) has a machine key (`ultimate_pressure`), a data type and, for a measurement, a measure family (`pressure`, stored in Pa).
