@@ -135,8 +135,12 @@ export function labelFor(
   if (!labelsJson) return apiId;
   try {
     const parsed = JSON.parse(labelsJson) as Record<string, unknown>;
-    const hit = parsed[locale] ?? parsed.en;
-    return typeof hit === "string" && hit ? hit : apiId;
+    // The admin's language first, then English, then the API id. An
+    // empty translation counts as missing (#409).
+    for (const hit of [parsed[locale], parsed.en]) {
+      if (typeof hit === "string" && hit.trim()) return hit;
+    }
+    return apiId;
   } catch {
     return apiId;
   }
