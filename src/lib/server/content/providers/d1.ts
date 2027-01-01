@@ -2374,9 +2374,39 @@ export class D1ContentProvider implements ContentProvider {
       .from(schema.webhooks)
       .where(eq(schema.webhooks.enabled, true))
       .all();
-    return rows
+    const hooks = rows
       .map((r) => this.toWebhook(r))
       .filter((w) => w.events.includes(event));
+    // #407: connector-owned subscriptions carry their connector's
+    // capabilities, so the dispatcher can skip events a switched-off
+    // capability names (e.g. order.* without orders.export).
+    const ids = [
+      ...new Set(hooks.map((w) => w.connectorId).filter(Boolean)),
+    ] as string[];
+    if (ids.length === 0) return hooks;
+    const owners = await this.db
+      .select({
+        id: schema.connectors.id,
+        capabilities: schema.connectors.capabilities,
+      })
+      .from(schema.connectors)
+      .where(inArray(schema.connectors.id, ids))
+      .all();
+    const caps = new Map(
+      owners.map((o) => {
+        try {
+          const parsed = JSON.parse(o.capabilities);
+          return [o.id, Array.isArray(parsed) ? parsed.map(String) : []];
+        } catch {
+          return [o.id, [] as string[]];
+        }
+      }),
+    );
+    return hooks.map((w) =>
+      w.connectorId
+        ? { ...w, connectorCapabilities: caps.get(w.connectorId) ?? null }
+        : w,
+    );
   }
 
   async createWebhook(data: WebhookCreateInput): Promise<WebhookRecord> {

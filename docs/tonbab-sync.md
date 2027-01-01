@@ -357,6 +357,7 @@ Failure responses:
 | 401    | `MISSING_SIGNATURE` / `INVALID_SIGNATURE` | HMAC absent or wrong                                               |
 | 401    | `MALFORMED_SIGNATURE` / `STALE_SIGNATURE` | v2 header unparseable, or `t` more than 5 minutes off              |
 | 401    | `SIGNATURE_V2_REQUIRED`                   | legacy header sent but only the inbound secret is stored           |
+| 403    | `ORDERS_IMPORT_OFF`                       | paired connector has "Brings in orders" (`orders.import`) off      |
 | 400    | `INVALID_JSON` / `MALFORMED_PAYLOAD`      | Signed but unusable envelope                                       |
 | 413    | `BATCH_TOO_LARGE`                         | Over 100 orders or 200 items/order                                 |
 
